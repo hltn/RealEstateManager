@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CrmSettings, CustomerStatusItem } from '@crm/types/crm';
+import type { CrmSettings, CustomerStatusItem } from '../types/crm';
 import {
   createEmptyDraft,
   createEmptyUserDraft,

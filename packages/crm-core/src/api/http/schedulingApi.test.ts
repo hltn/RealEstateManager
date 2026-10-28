@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AxiosInstance } from 'axios';
+import { configureCrmCore } from '../../config';
 
+// Tiêm client giả qua configureCrmCore (thay cho vi.mock đường dẫn tương đối tới axios của web).
 const request = vi.fn();
-vi.mock('../../../../api/axios', () => ({ default: { request: (config: unknown) => request(config) } }));
+const configureFakeClient = (): void =>
+  configureCrmCore({ httpClient: { request: (config: unknown) => request(config) } as unknown as AxiosInstance, useAuthUser: () => null });
 
 import { resetIdempotencyKeys } from './crmHttp';
 import { fetchAppointments, postAppointment } from './schedulingApi';
@@ -27,6 +31,7 @@ const appointmentDto = {
 };
 
 beforeEach(() => {
+  configureFakeClient();
   request.mockReset();
   request.mockResolvedValue({ data: { data: appointmentDto } });
   resetIdempotencyKeys();

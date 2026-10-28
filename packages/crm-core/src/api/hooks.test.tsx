@@ -1,13 +1,20 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useAuthStore } from '../../../stores/auth.store';
+import type { AxiosInstance } from 'axios';
+import { configureCrmCore, type CrmCoreAuthUser } from '../config';
 import { getDefaultAppointmentWindow, useCrmActor } from './hooks';
 import { canBulkAssign, canExportCustomers, canImportCustomers, canManageProjects, canViewProjectCatalog, canViewReports, canViewSettings } from './access';
 
-const login = (role: 'ADMIN' | 'EDITOR' | 'MANAGER' | 'STAFF', extra: { teamId?: string | null; managedTeamIds?: string[] } = {}) =>
-  useAuthStore.getState().setAuth('token', { _id: 'u1', email: 'a@b.vn', displayName: 'A', role, ...extra });
+// Người dùng "đăng nhập" giả, tiêm vào crm-core qua configureCrmCore (thay cho auth store của web).
+let authUser: CrmCoreAuthUser | null = null;
+const login = (role: 'ADMIN' | 'EDITOR' | 'MANAGER' | 'STAFF', extra: { teamId?: string | null; managedTeamIds?: string[] } = {}) => {
+  authUser = { _id: 'u1', displayName: 'A', role, ...extra };
+};
 
-beforeEach(() => useAuthStore.getState().clearAuth());
+beforeEach(() => {
+  authUser = null;
+  configureCrmCore({ httpClient: { request: async () => ({ data: {} }) } as unknown as AxiosInstance, useAuthUser: () => authUser });
+});
 
 describe('useCrmActor: người dùng thật từ /auth/me', () => {
   it('Quản lý mang nhóm quản lý; tham chiếu ổn định khi store đổi phần không liên quan', () => {
@@ -15,7 +22,8 @@ describe('useCrmActor: người dùng thật từ /auth/me', () => {
     const { result, rerender } = renderHook(() => useCrmActor());
     const first = result.current;
     expect(first).toEqual({ userId: 'u1', role: 'MANAGER', teamId: 't1', managedTeamIds: ['t1', 't2'] });
-    useAuthStore.getState().markInitialized();
+    // Đổi phần không liên quan (object người dùng mới, cùng giá trị) -> tham chiếu actor vẫn ổn định.
+    authUser = { ...authUser! };
     rerender();
     expect(result.current).toBe(first);
   });

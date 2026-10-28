@@ -7,6 +7,7 @@ import { AppWrapper } from './components/common/PageMeta.tsx'
 import { ThemeProvider } from './context/ThemeContext.tsx'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './queryClient'
+import './modules/crm/bootstrap'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

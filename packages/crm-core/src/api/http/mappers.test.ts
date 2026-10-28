@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PersonaFieldDefinition } from '@crm/types/crm';
+import type { PersonaFieldDefinition } from '../../types/crm';
 import { buildCareLogBody } from './careApi';
 import { toArea, toPersonaField, toProject, toStatusTone } from './catalogMappers';
 import { toAppointment, toCareLog, toDailyTask, toCustomerDetail, toCustomerPersona, toHistoryEntry, toPersonaValueBody } from './customerMappers';
