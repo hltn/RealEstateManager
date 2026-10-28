@@ -237,8 +237,10 @@ services:
   # ── React Admin (Nginx) ───────────────────────────────────────────────────────
   frontend:
     build:
-      context: ./RealEstateAdminApp
-      dockerfile: Dockerfile
+      # Context = GỐC repo (từ M9.2 Admin dùng npm workspaces: một lock ở gốc + package @stnd/crm-core ở packages/).
+      # Cái gì vào context do .dockerignore Ở GỐC quyết định (loại .env, .git, docs, backend...).
+      context: .
+      dockerfile: RealEstateAdminApp/Dockerfile
       args:
         VITE_API_URL: /api/v1
         # Cờ Vite NHÚNG LÚC BUILD: đổi CRM_ENABLED/CRM_ATTACHMENTS_ENABLED thì phải build lại frontend (--build).
