@@ -1,0 +1,129 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# CI (Q14 = GitHub Actions). Thiết kế: docs/07_Frontend_Mobile/03_Thiet_Ke_Kien_Truc_App_Di_Dong_CRM.md mục 5.3.
+# Phạm vi M9.2b: web Admin + packages dùng chung (@stnd/crm-core, @stnd/design-tokens) + build ảnh Docker Admin.
+# CHƯA gồm (làm cùng M9.3+ khi app có mã): jest + tsc của RealEstateApp, `expo export`, `expo install --check`,
+# và test backend (backend có lock riêng, ngoài workspaces).
+# Không dùng secret, không deploy, không push ảnh. Chạy trên Ubuntu để lộ lỗi hoa/thường tên file mà Windows che.
+# ─────────────────────────────────────────────────────────────────────────────
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev-m2]
+
+# Quyền tối thiểu cho GITHUB_TOKEN: chỉ đọc mã nguồn.
+permissions:
+  contents: read
+
+# Có commit mới trên cùng nhánh/PR thì hủy lượt chạy cũ.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Ghim theo SHA commit của tag chính thức (comment ghi tag để dễ nâng cấp).
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: RealEstateAdminApp/.nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # Cài từ lock GỐC (workspaces: RealEstateAdminApp, RealEstateApp, packages/*); lock lệch package.json thì lỗi.
+      - name: Cài phụ thuộc (npm ci)
+        run: npm ci --no-audit --no-fund
+
+      # Một bản react, react-dom, @tanstack/react-query (rủi ro R1/R4). Chạy sớm để lệch bản báo lỗi ngay.
+      - name: Kiểm một bản react, react-dom, react-query
+        run: |
+          npm ls react react-dom @tanstack/react-query
+          node scripts/ci/check-single-versions.mjs
+
+      - name: Lint Admin (oxlint)
+        run: npm run lint --workspace=RealEstateAdminApp
+
+      - name: Lint crm-core (oxlint, cùng cấu hình Admin)
+        run: npx oxlint --config RealEstateAdminApp/.oxlintrc.json packages/crm-core/src
+
+      - name: Typecheck Admin (tsc -b)
+        run: npx tsc -b
+        working-directory: RealEstateAdminApp
+
+      - name: Typecheck Admin e2e
+        run: npm run typecheck:e2e --workspace=RealEstateAdminApp
+
+      - name: Typecheck crm-core (mã và test)
+        run: |
+          npm run typecheck --workspace=@stnd/crm-core
+          npm run typecheck:test --workspace=@stnd/crm-core
+
+      # Mẫu số chung thấp nhất (rủi ro R2): package cũng được Expo (TS 5.9) đọc.
+      # Cài riêng ra thư mục tạm rồi gọi thẳng tsc của nó: `npx -p typescript@5.9.3 tsc` vẫn ưu tiên tsc 6.0 cục bộ (đã kiểm).
+      - name: Typecheck crm-core bằng TypeScript 5.9
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ts59" typescript@5.9.3 --no-audit --no-fund
+          node "$RUNNER_TEMP/ts59/node_modules/typescript/bin/tsc" -v
+          node "$RUNNER_TEMP/ts59/node_modules/typescript/bin/tsc" -p packages/crm-core/tsconfig.json
+
+      - name: Test Admin (vitest)
+        run: npm test --workspace=RealEstateAdminApp
+
+      - name: Test crm-core (vitest)
+        run: npm test --workspace=@stnd/crm-core
+
+      - name: Test design-tokens (node --test)
+        run: npm test --workspace=@stnd/design-tokens
+
+      - name: Token sinh lại khớp file đã commit
+        run: npm run tokens:check
+
+      - name: Build Admin (tsc -b + vite build)
+        run: npm run build --workspace=RealEstateAdminApp
+
+  # Build ảnh Admin đúng như `docker compose build frontend` (context = gốc repo). Không push, không chạy container.
+  docker-admin:
+    name: Build ảnh Docker Admin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Giá trị build-arg giống docker-compose.yml (cờ CRM mặc định tắt).
+      - name: Docker build (frontend)
+        run: >
+          docker build
+          --file RealEstateAdminApp/Dockerfile
+          --tag stnd-admin:ci
+          --build-arg VITE_API_URL=/api/v1
+          --build-arg VITE_CRM_ENABLED=false
+          --build-arg VITE_FEATURE_CRM_ATTACHMENTS=false
+          --build-arg VITE_CRM_MOCK_REPORTS=false
+          --build-arg VITE_CRM_MOCK_IMPORT_EXPORT=false
+          .
+
+      # Ảnh runtime chỉ được chứa dist + nginx: không node_modules, không mã nguồn, không toolchain RN/Expo, không .env.
+      # Liệt kê hệ tệp bằng `docker export | tar -t` (không chạy container: nginx cần host `backend` mới khởi động được).
+      - name: Kiểm nội dung ảnh
+        run: |
+          docker create --name admin-ci stnd-admin:ci
+          docker export admin-ci | tar -t > image-files.txt
+          grep -q '^usr/share/nginx/html/index.html$' image-files.txt
+          grep -q '^usr/share/nginx/html/assets/.*\.js$' image-files.txt
+          if grep -E '(^|/)(node_modules|RealEstateApp|\.env[^/]*)(/|$)' image-files.txt; then
+            echo "Ảnh chứa node_modules / RealEstateApp / .env" >&2
+            exit 1
+          fi
