@@ -18,6 +18,9 @@ export default defineConfig({
     }),
   ],
   resolve: {
+    // @stnd/crm-core (workspace, nằm ngoài thư mục Admin) import react/react-query: bắt buộc dùng đúng MỘT bản của Admin
+    // để tránh "Invalid hook call" / QueryClient khác bản (rủi ro R1/R4 của M9).
+    dedupe: ['react', 'react-dom', '@tanstack/react-query'],
     alias: {
       // [Prototype] Module CRM alias
       '@crm': fileURLToPath(new URL('./src/modules/crm', import.meta.url)),
