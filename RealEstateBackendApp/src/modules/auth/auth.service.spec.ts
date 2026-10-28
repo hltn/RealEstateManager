@@ -726,18 +726,36 @@ describe('AuthService (contract mục 16.1)', () => {
         expect(refreshTokenModel.updateOne).toHaveBeenCalledTimes(1);
       });
 
-      it('M-1: WEB thua CAS → vẫn revokeFamily + 401 (web không bao giờ được ân hạn)', async () => {
-        refreshTokenModel.findOne.mockReturnValue(chainable(live));
+      it('M-1: WEB thua CAS → KHÔNG BAO GIỜ vào đường ân hạn (dù người thắng vừa xoay trong ân hạn), revokeFamily + 401', async () => {
+        // Bẫy: nếu code lỡ cho web fallback, lần đọc lại sẽ thấy token "vừa xoay trong ân hạn" và sẽ cấp token.
+        refreshTokenModel.findOne
+          .mockReturnValueOnce(chainable(live))
+          .mockReturnValue(chainable(rotatedExisting()));
         refreshTokenModel.findOneAndUpdate.mockReturnValue(chainable(null));
+        liveFamily('winner-new-hash');
+        const graceSpy = jest.spyOn(service as any, 'refreshWithinGrace');
         const revokeSpy = jest
           .spyOn(service, 'revokeFamily')
           .mockResolvedValue(undefined);
 
-        await expect(service.refresh(RAW)).rejects.toThrow(
-          'Refresh token reuse detected',
-        );
+        for (const options of [undefined, { allowRotationGrace: false }]) {
+          refreshTokenModel.findOne
+            .mockReset()
+            .mockReturnValueOnce(chainable(live))
+            .mockReturnValue(chainable(rotatedExisting()));
+          await expect(service.refresh(RAW, options)).rejects.toThrow(
+            'Refresh token reuse detected',
+          );
+        }
+
+        expect(graceSpy).not.toHaveBeenCalled();
+        expect(revokeSpy).toHaveBeenCalledTimes(2);
         expect(revokeSpy).toHaveBeenCalledWith('fam-1');
+        // Web không đọc lại token, không chụp phiên, không cấp token thứ hai.
         expect(refreshTokenModel.find).not.toHaveBeenCalled();
+        expect(refreshTokenModel.findOne).toHaveBeenCalledTimes(1);
+        expect(refreshTokenModel.create).toHaveBeenCalledTimes(2); // 1 token tạm mỗi lần, đều bị bỏ
+        expect(refreshTokenModel.updateOne).toHaveBeenCalledTimes(2);
       });
 
       it('M-1: mobile thua CAS nhưng token bị thu hồi KHÔNG do xoay (logout/đổi mật khẩu xen giữa) → revokeFamily + 401', async () => {
@@ -756,6 +774,92 @@ describe('AuthService (contract mục 16.1)', () => {
         ).rejects.toThrow('Refresh token reuse detected');
         expect(revokeSpy).toHaveBeenCalledWith('fam-1');
         expect(refreshTokenModel.find).not.toHaveBeenCalled();
+      });
+
+      describe('lỗi DB giữa create và CAS → không để token mồ côi', () => {
+        const boom = new Error('mongo down');
+        const failingChain = () => ({
+          lean: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockRejectedValue(boom),
+        });
+        const discardedHashes = () =>
+          refreshTokenModel.updateOne.mock.calls.map(
+            (call: any[]) => call[0].tokenHash,
+          );
+
+        it('nhánh xoay thường: CAS ném lỗi → thu hồi token vừa tạo (đúng hash đã create) rồi ném lại LỖI GỐC, không revokeFamily', async () => {
+          refreshTokenModel.findOne.mockReturnValue(chainable(live));
+          refreshTokenModel.findOneAndUpdate.mockReturnValue(failingChain());
+          const revokeSpy = jest
+            .spyOn(service, 'revokeFamily')
+            .mockResolvedValue(undefined);
+
+          await expect(
+            service.refresh(RAW, { allowRotationGrace: true }),
+          ).rejects.toBe(boom);
+
+          const createdHash =
+            refreshTokenModel.create.mock.calls[0][0].tokenHash;
+          expect(discardedHashes()).toEqual([createdHash]);
+          expect(refreshTokenModel.updateOne).toHaveBeenCalledWith(
+            { tokenHash: createdHash },
+            { $set: { isRevoked: true } },
+          );
+          expect(revokeSpy).not.toHaveBeenCalled();
+        });
+
+        it('nhánh xoay thường (web): cùng hành vi, lỗi gốc được giữ nguyên', async () => {
+          refreshTokenModel.findOne.mockReturnValue(chainable(live));
+          refreshTokenModel.findOneAndUpdate.mockReturnValue(failingChain());
+
+          await expect(service.refresh(RAW)).rejects.toBe(boom);
+          expect(discardedHashes()).toHaveLength(1);
+        });
+
+        it('dọn dẹp cũng lỗi → vẫn ném LỖI GỐC (không bị che), ghi logger.error', async () => {
+          refreshTokenModel.findOne.mockReturnValue(chainable(live));
+          refreshTokenModel.findOneAndUpdate.mockReturnValue(failingChain());
+          refreshTokenModel.updateOne.mockReturnValue({
+            exec: jest.fn().mockRejectedValue(new Error('cleanup failed')),
+          });
+
+          await expect(service.refresh(RAW)).rejects.toBe(boom);
+          expect(logger.error).toHaveBeenCalledWith(
+            expect.stringContaining('cleanup failed'),
+          );
+        });
+
+        it('vòng ân hạn: CAS đầu tiên ném lỗi (chưa thay token sống nào) → thu hồi token vừa tạo rồi ném lại lỗi gốc', async () => {
+          refreshTokenModel.findOne.mockReturnValue(
+            chainable(rotatedExisting()),
+          );
+          liveFamily('live-1');
+          refreshTokenModel.findOneAndUpdate.mockReturnValue(failingChain());
+
+          await expect(
+            service.refresh(RAW, { allowRotationGrace: true }),
+          ).rejects.toBe(boom);
+
+          const createdHash =
+            refreshTokenModel.create.mock.calls[0][0].tokenHash;
+          expect(discardedHashes()).toEqual([createdHash]);
+        });
+
+        it('vòng ân hạn: đã thay được 1 token sống rồi CAS sau ném lỗi → GIỮ token kế nhiệm (bỏ đi sẽ làm phiên chết), ném lại lỗi gốc', async () => {
+          refreshTokenModel.findOne.mockReturnValue(
+            chainable(rotatedExisting()),
+          );
+          liveFamily('live-1', 'live-2');
+          refreshTokenModel.findOneAndUpdate
+            .mockReturnValueOnce(chainable({ isRevoked: false }))
+            .mockReturnValueOnce(failingChain());
+
+          await expect(
+            service.refresh(RAW, { allowRotationGrace: true }),
+          ).rejects.toBe(boom);
+
+          expect(refreshTokenModel.updateOne).not.toHaveBeenCalled();
+        });
       });
 
       it('M-2: thua mọi CAS ở lần 1 (request khác xoay trước) → bỏ token vừa tạo, chụp lại phiên, lần 2 thắng — mỗi lần thử chỉ để lại tối đa 1 token sống', async () => {

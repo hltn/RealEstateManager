@@ -286,20 +286,27 @@ export class AuthService implements OnModuleInit {
     const newHash = this.hashToken(newRawToken);
     await this.createLiveToken(newHash, existing.userId, existing.familyId);
 
-    const old = await this.refreshTokenModel
-      .findOneAndUpdate(
-        { tokenHash, isRevoked: false }, // CAS guard
-        {
-          $set: {
-            isRevoked: true,
-            replacedByTokenHash: newHash,
-            rotatedAt: new Date(),
+    let old: { _id?: unknown } | null;
+    try {
+      old = await this.refreshTokenModel
+        .findOneAndUpdate(
+          { tokenHash, isRevoked: false }, // CAS guard
+          {
+            $set: {
+              isRevoked: true,
+              replacedByTokenHash: newHash,
+              rotatedAt: new Date(),
+            },
           },
-        },
-        { returnDocument: 'before' },
-      )
-      .lean()
-      .exec();
+          { returnDocument: 'before' },
+        )
+        .lean()
+        .exec();
+    } catch (error) {
+      // Lỗi DB giữa create và CAS: token kế tiếp chưa trao cho ai → thu hồi, không để token mồ côi sống cạnh token cũ.
+      await this.discardAfterFailure(newHash);
+      throw error;
+    }
 
     if (!old) {
       // Thua race — token đã bị request khác "vồ" trước. Token vừa tạo chưa ai giữ → thu hồi bỏ đi.
@@ -352,6 +359,19 @@ export class AuthService implements OnModuleInit {
     await this.refreshTokenModel
       .updateOne({ tokenHash }, { $set: { isRevoked: true } })
       .exec();
+  }
+
+  /**
+   * Dọn token chưa trao khi gặp lỗi bất ngờ. Lỗi dọn dẹp chỉ được ghi log, không được che lỗi gốc (caller ném lại lỗi gốc).
+   */
+  private async discardAfterFailure(tokenHash: string): Promise<void> {
+    try {
+      await this.discardUnissuedToken(tokenHash);
+    } catch (cleanupError) {
+      this.logger.error(
+        `Failed to discard unissued refresh token: ${String(cleanupError)}`,
+      );
+    }
   }
 
   /**
@@ -430,22 +450,29 @@ export class AuthService implements OnModuleInit {
 
       const rotatedAt = new Date();
       let replacedCount = 0;
-      for (const liveToken of liveTokens) {
-        const replaced = await this.refreshTokenModel
-          .findOneAndUpdate(
-            { tokenHash: liveToken.tokenHash, isRevoked: false },
-            {
-              $set: {
-                isRevoked: true,
-                replacedByTokenHash: newHash,
-                rotatedAt,
+      try {
+        for (const liveToken of liveTokens) {
+          const replaced = await this.refreshTokenModel
+            .findOneAndUpdate(
+              { tokenHash: liveToken.tokenHash, isRevoked: false },
+              {
+                $set: {
+                  isRevoked: true,
+                  replacedByTokenHash: newHash,
+                  rotatedAt,
+                },
               },
-            },
-            { returnDocument: 'before' },
-          )
-          .lean()
-          .exec();
-        if (replaced) replacedCount += 1;
+              { returnDocument: 'before' },
+            )
+            .lean()
+            .exec();
+          if (replaced) replacedCount += 1;
+        }
+      } catch (error) {
+        // Chưa thay được token sống nào → token mới là mồ côi, bỏ đi. Nếu ĐÃ thay ≥1 token sống thì token mới là
+        // người kế nhiệm duy nhất của phiên: giữ lại (bỏ đi sẽ làm phiên không còn token sống), client thử lại trong ân hạn.
+        if (replacedCount === 0) await this.discardAfterFailure(newHash);
+        throw error;
       }
 
       if (replacedCount > 0) {

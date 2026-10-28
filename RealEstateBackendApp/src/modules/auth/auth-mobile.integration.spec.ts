@@ -652,6 +652,27 @@ describe('Auth mobile D6 / B1-B5 (AuthModule + UsersModule thật)', () => {
       expect(statuses).toEqual([201, 201, 201, 201, 201, 201]);
     });
 
+    it('lỗi DB giữa create và CAS → 500 nhưng KHÔNG để token mồ côi: vẫn đúng 1 token sống và token cũ còn dùng được', async () => {
+      const login = await loginMobile('grace@qa.test');
+      const tokenA = login.body.refreshToken;
+      const model = connection.model('RefreshToken');
+      const spy = jest
+        .spyOn(model, 'findOneAndUpdate')
+        .mockImplementationOnce((() => {
+          throw new Error('mongo hiccup');
+        }) as never);
+      try {
+        const failed = await refreshMobile(tokenA);
+        expect(failed.status).toBe(500);
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(await liveTokensOfFamily(tokenA)).toBe(1);
+      expect((await tokenDoc(tokenA)).isRevoked).toBe(false);
+      expect((await refreshMobile(tokenA)).status).toBe(201);
+    });
+
     it('WEB không được ân hạn: xoay rồi dùng lại ngay => 401 reuse (ân hạn không rò sang web)', async () => {
       const web = await loginWeb('grace@qa.test');
       const oldCookie = cookieValue(web.setCookie);
@@ -881,7 +902,14 @@ describe('Auth mobile D6 / B1-B5 (AuthModule + UsersModule thật)', () => {
                 { userId: doc.userId, isRevoked: false },
                 { $set: { isRevoked: true } },
               );
-        const model = (app.get(AuthService) as any).refreshTokenModel;
+        // Model là private của service: lấy qua unknown để đổi `create` tạm thời (không dùng `as any` thừa).
+        const { refreshTokenModel: model } = app.get<AuthService>(
+          AuthService,
+        ) as unknown as {
+          refreshTokenModel: {
+            create: (...args: unknown[]) => Promise<unknown>;
+          };
+        };
         const originalCreate = model.create.bind(model);
         let fired = false;
         model.create = async (...args: unknown[]) => {
