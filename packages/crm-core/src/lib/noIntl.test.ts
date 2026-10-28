@@ -72,6 +72,14 @@ describe('formatLongDateVi khớp toLocaleDateString("vi-VN") cho mọi ngày 20
     expect(formatLongDateVi('21/10/2026')).toBe('');
     expect(formatLongDateVi('')).toBe('');
   });
+
+  it('khóa ngày sai lịch (tháng 00/13, ngày 00/32, 31/02, 29/02 năm không nhuận) -> chuỗi rỗng, KHÔNG lăn sang tháng khác', () => {
+    for (const key of ['2026-13-01', '2026-00-10', '2026-10-00', '2026-10-32', '2026-02-31', '2025-02-29', '2026-04-31']) {
+      expect(formatLongDateVi(key), key).toBe('');
+    }
+    expect(formatLongDateVi('2024-02-29')).toBe('Thứ Năm, 29 tháng 2, 2024');
+    expect(formatLongDateVi('2026-12-31')).toBe('Thứ Năm, 31 tháng 12, 2026');
+  });
 });
 
 describe('formatNumberVi / formatMoneyVnd khớp toLocaleString("vi-VN")', () => {
@@ -92,6 +100,26 @@ describe('formatNumberVi / formatMoneyVnd khớp toLocaleString("vi-VN")', () =>
     expect(formatNumberVi(-1234.5, 2)).toBe((-1234.5).toLocaleString('vi-VN', { maximumFractionDigits: 2 }));
     expect(formatNumberVi(Number.NaN)).toBe('');
     expect(formatNumberVi(Number.POSITIVE_INFINITY)).toBe('');
+  });
+
+  it('số âm rất nhỏ làm tròn về 0 và -0 vẫn mang dấu "-0" như Intl', () => {
+    for (const value of [-0.001, -0.004, -1e-7, -0]) {
+      for (const digits of [0, 2]) {
+        expect(formatNumberVi(value, digits), `${value} / ${digits}`).toBe(value.toLocaleString('vi-VN', { maximumFractionDigits: digits }));
+      }
+    }
+    expect(formatNumberVi(-0.001, 2)).toBe('-0');
+  });
+
+  it('số rất lớn (≥ 2^53, kể cả ≥ 1e20 và ≥ 1e21 dạng mũ) ra đủ chữ số như Intl, không "NaN"', () => {
+    const samples = [2 ** 53, 2 ** 53 + 2, 1e20, 1.5e20, 123456789012345680000, 1e21, 1.2345678901234567e25, 9.99e30, -1e20, -1.2345678901234567e25];
+    for (const value of samples) {
+      for (const digits of [0, 2]) {
+        const result = formatNumberVi(value, digits);
+        expect(result, `${value} / ${digits}`).not.toContain('NaN');
+        expect(result, `${value} / ${digits}`).toBe(value.toLocaleString('vi-VN', { maximumFractionDigits: digits }));
+      }
+    }
   });
 
   it('formatMoneyVnd: tỷ/triệu như trước', () => {

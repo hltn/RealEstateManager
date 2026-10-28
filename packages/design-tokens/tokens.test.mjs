@@ -1,13 +1,18 @@
 // Chặn lệch token giữa web (khối @theme của index.css) và app di động (tailwind.config.generated.cjs).
-// Chạy: `npm test -w @stnd/design-tokens` (node:test, không cần vitest).
+// Chạy: `npm test -w @stnd/design-tokens` (node:test, không cần vitest). CI nối `npm run tokens:check` ở gốc repo.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { describe, it } from 'node:test';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { CSS_PATH, GENERATED_PATH, generateFromCss } from './extract-theme.mjs';
 import { extractThemeBlock, parseTheme } from './theme-parser.mjs';
 
 const require = createRequire(import.meta.url);
+const SCRIPT = fileURLToPath(new URL('./extract-theme.mjs', import.meta.url));
 const css = readFileSync(CSS_PATH, 'utf8').replace(/\r\n/g, '\n');
 const committed = readFileSync(GENERATED_PATH, 'utf8').replace(/\r\n/g, '\n');
 
@@ -19,24 +24,75 @@ describe('chống lệch web <-> mobile (sinh lại == file đã commit)', () =>
       'tailwind.config.generated.cjs lệch index.css: chạy `npm run extract -w @stnd/design-tokens` rồi commit (hoặc hoàn tác sửa token ở một phía).',
     );
   });
+});
 
-  it('ĐỎ khi sửa một token màu ở phía web (index.css) mà không sinh lại', () => {
-    const edited = css.replace('--color-brand-500: #465fff;', '--color-brand-500: #465ffe;');
-    assert.notEqual(edited, css, 'mẫu sửa không áp dụng được: token brand-500 đã đổi? cập nhật test');
-    assert.notEqual(generateFromCss(edited), committed);
+// Các test dưới đây chạy CHÍNH script thật (`extract-theme.mjs --check`) như CI sẽ chạy, trên BẢN SAO TẠM của hai phía đã bị sửa
+// một token, và đòi hỏi script thoát mã 1. Có đối chứng dương (bản sao không sửa thì thoát mã 0) nên script luôn đỏ/xanh đúng lúc.
+describe('script --check đỏ khi một phía bị sửa token (chạy thật trên bản sao tạm)', () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'stnd-tokens-'));
+  after(() => rmSync(workDir, { recursive: true, force: true }));
+
+  /** Ghi bản sao (đã sửa) của một phía rồi chạy `--check` với phía kia để nguyên (file thật). */
+  const runCheck = ({ cssText = css, generatedText = committed }) => {
+    const cssFile = join(workDir, 'index.css');
+    const generatedFile = join(workDir, 'tailwind.config.generated.cjs');
+    writeFileSync(cssFile, cssText);
+    writeFileSync(generatedFile, generatedText);
+    return spawnSync(process.execPath, [SCRIPT, '--check', '--css', cssFile, '--generated', generatedFile], { encoding: 'utf8' });
+  };
+
+  /** Áp một phép sửa và đảm bảo nó thật sự đổi nội dung (mẫu sửa hỏng thì test báo ngay, không im lặng xanh). */
+  const mutate = (text, from, to) => {
+    assert.ok(text.includes(from), `mẫu sửa không áp dụng được (không thấy "${from}"): cập nhật test`);
+    return text.replace(from, to);
+  };
+
+  it('đối chứng dương: hai bản sao KHÔNG sửa thì --check thoát mã 0', () => {
+    const result = runCheck({});
+    assert.equal(result.status, 0, result.stderr);
   });
 
-  it('ĐỎ khi sửa một token ở phía mobile (file sinh ra) mà index.css giữ nguyên', () => {
-    const edited = committed.replace('"500": "#465fff"', '"500": "#000000"');
-    assert.notEqual(edited, committed, 'mẫu sửa không áp dụng được: cập nhật test');
-    assert.notEqual(generateFromCss(css), edited);
+  it('sửa màu ở phía web (index.css): --check thoát mã 1 và nêu cách khắc phục', () => {
+    const result = runCheck({ cssText: mutate(css, '--color-brand-500: #465fff;', '--color-brand-500: #465ffe;') });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /lệch index\.css/);
   });
 
-  it('ĐỎ khi thêm/xóa một token (đổi cỡ chữ và đổi chiều cao dòng)', () => {
-    assert.notEqual(generateFromCss(css.replace('--text-theme-sm: 14px;', '--text-theme-sm: 15px;')), committed);
-    assert.notEqual(generateFromCss(css.replace('--text-theme-sm--line-height: 20px;', '--text-theme-sm--line-height: 21px;')), committed);
-    assert.notEqual(generateFromCss(css.replace('--color-theme-pink-500: #ee46bc;', '--color-theme-pink-500: #ee46bc;\n  --color-theme-teal-500: #14b8a6;')), committed);
-    assert.notEqual(generateFromCss(css.replace('  --color-theme-pink-500: #ee46bc;\n', '')), committed);
+  it('sửa màu ở phía mobile (file sinh ra) khi index.css giữ nguyên: --check thoát mã 1', () => {
+    const result = runCheck({ generatedText: mutate(committed, '"500": "#465fff"', '"500": "#000000"') });
+    assert.equal(result.status, 1);
+  });
+
+  it('đổi cỡ chữ hoặc chiều cao dòng ở web: --check thoát mã 1', () => {
+    assert.equal(runCheck({ cssText: mutate(css, '--text-theme-sm: 14px;', '--text-theme-sm: 15px;') }).status, 1);
+    assert.equal(runCheck({ cssText: mutate(css, '--text-theme-sm--line-height: 20px;', '--text-theme-sm--line-height: 21px;') }).status, 1);
+  });
+
+  it('thêm hoặc xóa một token ở web mà chưa sinh lại: --check thoát mã 1', () => {
+    const added = mutate(css, '--color-theme-pink-500: #ee46bc;', '--color-theme-pink-500: #ee46bc;\n  --color-theme-teal-500: #14b8a6;');
+    assert.equal(runCheck({ cssText: added }).status, 1);
+    assert.equal(runCheck({ cssText: mutate(css, '  --color-theme-pink-500: #ee46bc;\n', '') }).status, 1);
+  });
+
+  it('sinh lại từ CSS đã sửa (--out) ra file khác file đã commit, và sinh lại từ CSS gốc ra đúng file đã commit', () => {
+    const cssFile = join(workDir, 'edited.css');
+    const outFile = join(workDir, 'out.cjs');
+    writeFileSync(cssFile, mutate(css, '--color-brand-500: #465fff;', '--color-brand-500: #465ffe;'));
+    const edited = spawnSync(process.execPath, [SCRIPT, '--css', cssFile, '--out', outFile], { encoding: 'utf8' });
+    assert.equal(edited.status, 0, edited.stderr);
+    const regenerated = readFileSync(outFile, 'utf8');
+    assert.notEqual(regenerated, committed);
+    assert.match(regenerated, /"500": "#465ffe"/);
+
+    writeFileSync(cssFile, css);
+    assert.equal(spawnSync(process.execPath, [SCRIPT, '--css', cssFile, '--out', outFile], { encoding: 'utf8' }).status, 0);
+    assert.equal(readFileSync(outFile, 'utf8'), committed);
+  });
+
+  it('CSS hỏng: script thoát mã 2 (không sinh file rỗng, không báo "khớp" nhầm)', () => {
+    const result = runCheck({ cssText: 'body { color: red }' });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /@theme/);
   });
 });
 

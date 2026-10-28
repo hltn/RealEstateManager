@@ -160,7 +160,10 @@ const WEEKDAY_LONG_LABELS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư
 export const formatLongDateVi = (dateKey: string): string => {
   const match = DATE_KEY_PATTERN.exec(dateKey);
   if (!match) return '';
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  // Khóa sai lịch (tháng 00/13, ngày 31/02...) -> '' thay vì lăn sang tháng khác.
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return '';
   return `${WEEKDAY_LONG_LABELS[date.getUTCDay()]}, ${date.getUTCDate()} tháng ${date.getUTCMonth() + 1}, ${date.getUTCFullYear()}`;
 };
 

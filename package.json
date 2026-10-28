@@ -11,5 +11,9 @@
     "react-dom": "19.1.0",
     "@types/react": "~19.1.0",
     "@types/react-dom": "~19.1.0"
+  },
+  "scripts": {
+    "tokens:check": "npm run check -w @stnd/design-tokens",
+    "tokens:extract": "npm run extract -w @stnd/design-tokens"
   }
 }
