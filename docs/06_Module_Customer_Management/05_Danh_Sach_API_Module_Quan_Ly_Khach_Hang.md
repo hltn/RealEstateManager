@@ -14,7 +14,7 @@
 | `Authorization: Bearer <accessToken>` | Mọi route trừ `@Public` | Access token sống ngắn (15 phút), có sẵn |
 | `X-Request-ID` | Nên gửi (FE/App sinh UUID) | Correlation ID; server tự sinh nếu thiếu và trả lại trong response header |
 | `X-Idempotency-Key` | Có, với các route đánh dấu **[IK]** | UUID mỗi lần bấm; lặp lại cùng key trong 5 phút ⇒ trả lại response cũ; đang xử lý ⇒ 409 `IDEMPOTENCY_IN_PROGRESS`. Tên header theo code hiện có |
-| `X-Client-Type: web \| mobile` | Có với `/auth/*` từ app | Quyết định trả refresh token bằng cookie (web) hay body (mobile) — **[Giả định D6]** |
+| `X-Client-Type: mobile` | Có với `/auth/*` từ app di động | **Hợp đồng D6 (đã triển khai M9.1):** đúng giá trị `mobile` (không phân biệt hoa/thường) ⇒ refresh token đi/đến qua **body**, **không** `Set-Cookie`. Thiếu header hoặc giá trị khác ⇒ coi là web: chỉ cookie httpOnly, **không bao giờ** có `refreshToken` trong body. Chi tiết ở mục 2.1 |
 
 ### 1.2 Response thành công
 
@@ -80,11 +80,27 @@
 
 ### 2.1 Auth — dùng lại (4)
 
+> **Hợp đồng D6 (M9.1, đã làm): web và mobile dùng chung 3 route, tách theo header `X-Client-Type`.**
+>
+> | | Web (không header / giá trị khác `mobile`) | Mobile (`X-Client-Type: mobile`) |
+> |---|---|---|
+> | `login` trả | `{ accessToken, user }` + `Set-Cookie: refreshToken` (httpOnly, SameSite=Strict, Path `/api/v1/auth`) | `{ accessToken, user, refreshToken }`, **không** `Set-Cookie` |
+> | `refresh` nhận / trả | cookie ⇒ `{ accessToken }` + `Set-Cookie` token mới | body `{ refreshToken }` ⇒ `{ accessToken, refreshToken }`, không `Set-Cookie` |
+> | `logout` nhận | cookie, rồi phát lệnh xoá cookie | body `{ refreshToken? }`, không `Set-Cookie` |
+>
+> - Mỗi kênh **chỉ đọc đúng nguồn của mình**: mobile bỏ qua cookie, web bỏ qua `refreshToken` trong body.
+> - Thiếu/rỗng/sai/hết hạn token ⇒ `401 "Invalid or expired refresh token"`; token đã xoay bị dùng lại ⇒ `401 "Refresh token reuse detected"` và **thu hồi cả họ (phiên)**. Body có `refreshToken` không phải chuỗi / dài quá 128 ký tự / có trường lạ ⇒ `400` (ValidationPipe).
+> - `logout` vẫn cần access token hợp lệ (`401` nếu thiếu); thiếu, không biết **hoặc thuộc người khác** `refreshToken` ⇒ vẫn `201` (idempotent, không lộ token có tồn tại hay không) và không thu hồi gì: chỉ thu hồi token của chính người đang đăng nhập. Logout kết thúc **cả phiên** (mọi token cùng họ), không chỉ token gửi lên.
+> - Throttle login 5/phút/IP áp dụng như nhau cho cả hai kênh.
+> - **B5 — ân hạn xoay token (chỉ mobile):** `REFRESH_ROTATION_GRACE_SECONDS` (chưa đặt = 30; `0` = tắt; trần 120; **giá trị không hợp lệ như "off", "abc", "-1", rỗng ⇒ coi là TẮT và ghi cảnh báo**, không bao giờ vô tình bật). Hai tình huống được ân hạn: (1) token vừa bị xoay trong cửa sổ mà bị gửi lại do mất phản hồi mạng; (2) hai request song song cùng token còn sống (nhiều request cùng gặp 401): đều `201`, phiên không bị thu hồi. Backend chỉ lưu hash nên **không trả lại được token cũ**: cấp token **mới**. Bất biến **tối đa 1 token sống/phiên** được giữ atomic: token mới được tạo trước, rồi CAS (`isRevoked:false → true`) từng token sống; thua CAS (request khác đã xoay trước) thì bỏ token vừa tạo, chụp lại phiên và thử tiếp (tối đa 5 lần, hết lượt ⇒ `401 "Invalid or expired refresh token"` **không** thu hồi phiên). Chỉ áp dụng khi phiên còn token sống: sau logout, đổi email/mật khẩu, admin thu hồi hoặc reuse thì không có ân hạn, kể cả khi các thao tác này xen vào giữa lúc đang cấp (CAS thua ⇒ chụp lại rỗng ⇒ thu hồi họ, không "hồi sinh" phiên). Quá cửa sổ ân hạn mà dùng lại ⇒ reuse bình thường (thu hồi cả họ). Web không bao giờ được ân hạn (hai refresh song song của web vẫn thu hồi cả họ).
+> - **Giới hạn đã biết của B5 (đánh đổi bảo mật):** kẻ giữ một refresh token cũ **và** client thật luân phiên refresh, mỗi bước cách nhau chưa quá cửa sổ ân hạn, thì **không bị phát hiện** (đã thử 12/12 bước đều `201`) cho tới khi một bên trễ quá cửa sổ với token đã bị thu hồi của mình ⇒ khi đó thu hồi cả họ. Muốn không chấp nhận rủi ro này: đặt `REFRESH_ROTATION_GRACE_SECONDS=0`. Ngoài ra client **phải gọi refresh một-lần-bay** (mục 3.2 doc thiết kế mobile): nếu hai refresh song song cùng token đều thành công thì chỉ token mới nhất còn sống, token còn lại có ân hạn riêng; client lưu nhầm token cũ rồi dùng sau cửa sổ sẽ bị coi là reuse và đăng xuất.
+> - Race còn lại (có từ trước, ngoài B5): ở nhánh xoay bình thường, nếu thu hồi phiên (đổi mật khẩu/logout) chạy đúng giữa lúc tạo token kế tiếp thì token kế tiếp đó có thể còn sống; đường ân hạn thì đã được CAS chặn.
+
 | Method | Path | Mô tả | Quyền | Request | Response | ID |
 |---|---|---|---|---|---|---|
-| POST | `/auth/login` | Đăng nhập (có sẵn, throttle 5/phút). Mở rộng: client mobile nhận `refreshToken` trong body | Public | body `{ email, password }`; header `X-Client-Type` | `{ accessToken, user, refreshToken? (mobile) }` + cookie (web) | X1 |
-| POST | `/auth/refresh` | Xoay refresh token (có sẵn). Mở rộng: mobile gửi token trong body | Public | cookie (web) hoặc body `{ refreshToken }` (mobile) | `{ accessToken, refreshToken? }` | X1 |
-| POST | `/auth/logout` | Thu hồi refresh token (có sẵn). Mở rộng: kèm `deviceTokenId` để gỡ thiết bị nhận push | Đã đăng nhập | body `{ deviceTokenId? }` | `{ message }` | X1, X5 |
+| POST | `/auth/login` | Đăng nhập (có sẵn, throttle 5/phút). Mở rộng: client mobile nhận `refreshToken` trong body, không cookie | Public | body `{ email, password }`; header `X-Client-Type: mobile` (chỉ app) | Web: `{ accessToken, user }` + cookie. Mobile: `{ accessToken, user, refreshToken }` | X1 |
+| POST | `/auth/refresh` | Xoay refresh token (có sẵn). Mở rộng: mobile gửi token trong body, có ân hạn xoay (B5) | Public | web: cookie; mobile: body `{ refreshToken }` + header `X-Client-Type: mobile` | Web: `{ accessToken }` + cookie. Mobile: `{ accessToken, refreshToken }` | X1 |
+| POST | `/auth/logout` | Thu hồi cả phiên refresh token (có sẵn). Mobile gửi token trong body. Mở rộng: kèm `deviceTokenId` để gỡ thiết bị nhận push **(thuộc M7, chưa làm)** | Đã đăng nhập | web: cookie; mobile: body `{ refreshToken? }`; (M7) `{ deviceTokenId? }` | `{ message }` | X1, X5 |
 | GET | `/auth/me` | Hồ sơ người dùng (có sẵn). Mở rộng: thêm `teamId`, `managedTeamIds` | Đã đăng nhập | — | `{ _id, email, displayName, role, status, teamId, managedTeamIds }` | X1 |
 
 ### 2.2 Người dùng & nhóm (10: 4 dùng lại, 6 mới)

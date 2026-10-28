@@ -84,7 +84,7 @@ flowchart LR
 
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
-| `AuthModule` (login, refresh cookie, logout, me, JwtAuthGuard, RolesGuard, ThrottlerGuard) | **Dùng lại**, mở rộng nhỏ | `GET /auth/me` trả thêm `teamId`, `managedTeamIds`. Hỗ trợ client di động nhận refresh token trong body **[Giả định]** (mục 9) |
+| `AuthModule` (login, refresh cookie, logout, me, JwtAuthGuard, RolesGuard, ThrottlerGuard) | **Dùng lại**, mở rộng nhỏ | `GET /auth/me` trả thêm `teamId`, `managedTeamIds`. Client di động (`X-Client-Type: mobile`) nhận/gửi refresh token trong body, web giữ cookie — **đã làm ở M9.1** (hợp đồng chi tiết: doc 05 mục 2.1; quyết định D6, mục 9) |
 | `UsersModule` + `User` schema | **Dùng lại**, mở rộng tương thích ngược | Thêm giá trị enum `UserRole.MANAGER`, `UserRole.STAFF`; thêm field `teamId` (default `null`). `EDITOR` giữ nguyên nghĩa cũ (module tin tức), **không** có quyền CRM |
 | `GlobalExceptionFilter` | **Dùng lại**, mở rộng | Giữ 4 trường bắt buộc; thêm trường tùy chọn `errorCode`, `details` (xem 05 §1.3) |
 | `PaginationQueryDto`, `buildPaginationMeta`, `normalizePagination` | **Dùng lại** | DTO lọc CRM `extends PaginationQueryDto` |

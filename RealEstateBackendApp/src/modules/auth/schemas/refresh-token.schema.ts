@@ -10,6 +10,9 @@ import { Document, HydratedDocument, Types } from 'mongoose';
  * - `familyId`: nhóm các token thuộc cùng 1 phiên đăng nhập; khi phát hiện
  *   reuse (token đã revoke lại được dùng) → revoke cả family.
  * - `replacedByTokenHash`: trỏ tới token kế tiếp (audit trail rotation).
+ * - `rotatedAt`: thời điểm token bị xoay (thay bằng token kế tiếp). Chỉ dùng cho ân hạn xoay token
+ *   của app di động (B5); token cũ/thu hồi do logout, đổi mật khẩu, reuse KHÔNG có field này
+ *   => không bao giờ được ân hạn. Thêm mới, tương thích ngược (bản ghi cũ = null).
  * - `expiresAt`: TTL index (expireAfterSeconds: 0) → MongoDB tự xoá bản ghi
  *   sau khi hết hạn, không cần cron cleanup.
  */
@@ -29,6 +32,9 @@ export class RefreshToken extends Document {
 
   @Prop({ type: String, default: null })
   replacedByTokenHash: string | null;
+
+  @Prop({ type: Date, default: null })
+  rotatedAt: Date | null;
 
   @Prop({ type: Date, required: true })
   expiresAt: Date;

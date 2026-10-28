@@ -32,3 +32,21 @@ export class AuthResponseDto {
   @ApiProperty({ type: UserPublicDto })
   user: UserPublicDto;
 }
+
+/** Response login cho app di động (`X-Client-Type: mobile`): thêm refresh token trong body, KHÔNG có Set-Cookie. */
+export class MobileAuthResponseDto extends AuthResponseDto {
+  @ApiProperty({ description: 'Refresh token — app lưu trong SecureStore' })
+  refreshToken: string;
+}
+
+/** Response refresh cho app di động: cặp token mới (refresh token đã xoay). Web chỉ nhận `accessToken`. */
+export class MobileRefreshResponseDto {
+  @ApiProperty()
+  accessToken: string;
+
+  @ApiProperty({
+    description:
+      'Refresh token mới (token cũ không dùng lại được, trừ trong thời gian ân hạn)',
+  })
+  refreshToken: string;
+}

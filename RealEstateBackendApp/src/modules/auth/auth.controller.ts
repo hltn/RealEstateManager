@@ -7,7 +7,16 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiExtraModels,
+  ApiHeader,
+  ApiCreatedResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Throttle } from '@nestjs/throttler';
 import { AnyRole } from '../../common/decorators/any-role.decorator';
@@ -16,11 +25,26 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dtos/login.dto';
+import { RefreshTokenBodyDto } from './dtos/refresh-token-body.dto';
+import {
+  AuthResponseDto,
+  MobileAuthResponseDto,
+  MobileRefreshResponseDto,
+} from './dtos/auth-response.dto';
+import { isMobileClient } from './auth-client-type.util';
 import {
   AUTH_LOGIN_THROTTLE_TTL_MS,
   reportAuthLoginThrottleStartup,
   resolveAuthLoginThrottleLimit,
 } from './auth-throttle.config';
+
+const CLIENT_TYPE_API_HEADER = {
+  name: 'X-Client-Type',
+  required: false,
+  description:
+    'Chỉ app di động gửi `mobile` => refresh token đi/đến qua BODY, không dùng cookie. Thiếu hoặc giá trị khác = web (cookie httpOnly, không bao giờ có refresh token trong body).',
+  example: 'mobile',
+};
 
 /**
  * Cookie path cho refresh token.
@@ -32,6 +56,11 @@ const REFRESH_COOKIE_PATH = '/api/v1/auth';
 const REFRESH_COOKIE_NAME = 'refreshToken';
 
 @ApiTags('Auth')
+@ApiExtraModels(
+  AuthResponseDto,
+  MobileAuthResponseDto,
+  MobileRefreshResponseDto,
+)
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {
@@ -49,48 +78,107 @@ export class AuthController {
     },
   })
   @ApiOperation({
-    summary: 'Login, returns access token + sets refresh cookie',
+    summary:
+      'Login: web nhận access token + cookie refresh; mobile (X-Client-Type: mobile) nhận thêm refreshToken trong body, không Set-Cookie',
+  })
+  @ApiHeader(CLIENT_TYPE_API_HEADER)
+  @ApiCreatedResponse({
+    description:
+      'Web: { accessToken, user } + Set-Cookie refreshToken. Mobile: { accessToken, user, refreshToken }, không Set-Cookie.',
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(AuthResponseDto) },
+        { $ref: getSchemaPath(MobileAuthResponseDto) },
+      ],
+    },
   })
   async login(
     @Body() dto: LoginDto,
+    @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const { accessToken, user, refreshToken } =
       await this.authService.login(dto);
+    // Mobile: refresh token trong body, KHÔNG đặt cookie (app native không có cookie jar đáng tin).
+    if (isMobileClient(req)) {
+      return { accessToken, user, refreshToken };
+    }
+    // Web: chỉ cookie httpOnly — refresh token không bao giờ lộ ra JS qua body.
     this.setRefreshCookie(reply, refreshToken);
     return { accessToken, user };
   }
 
   @Public()
   @Post('refresh')
-  @ApiOperation({ summary: 'Rotate refresh token, return new access token' })
+  @ApiOperation({
+    summary:
+      'Rotate refresh token, return new access token (web: cookie; mobile: refreshToken trong body)',
+  })
+  @ApiHeader(CLIENT_TYPE_API_HEADER)
+  @ApiBody({ type: RefreshTokenBodyDto, required: false })
+  @ApiCreatedResponse({
+    description:
+      'Web: { accessToken } + Set-Cookie mới. Mobile: { accessToken, refreshToken }, không Set-Cookie.',
+    schema: {
+      oneOf: [
+        {
+          type: 'object',
+          properties: { accessToken: { type: 'string' } },
+        },
+        { $ref: getSchemaPath(MobileRefreshResponseDto) },
+      ],
+    },
+  })
+  @ApiUnauthorizedResponse({
+    description:
+      'Thiếu/sai/hết hạn refresh token, hoặc phát hiện tái sử dụng token (thu hồi cả phiên)',
+  })
   async refresh(
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Body() dto: RefreshTokenBodyDto,
   ) {
-    const token = (req.cookies as Record<string, string> | undefined)?.[
-      REFRESH_COOKIE_NAME
-    ];
+    const isMobile = isMobileClient(req);
+    const token = this.extractRefreshToken(req, dto, isMobile);
     if (!token) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
-    const { accessToken, refreshToken } = await this.authService.refresh(token);
+    // Ân hạn xoay token (B5) chỉ dành cho mobile; web giữ reuse detection tuyệt đối.
+    const { accessToken, refreshToken } = await this.authService.refresh(
+      token,
+      { allowRotationGrace: isMobile },
+    );
+    if (isMobile) {
+      return { accessToken, refreshToken };
+    }
     this.setRefreshCookie(reply, refreshToken);
     return { accessToken };
   }
 
   @Post('logout')
   @AnyRole()
-  @ApiOperation({ summary: 'Revoke refresh token + clear cookie (idempotent)' })
+  @ApiOperation({
+    summary:
+      'Revoke refresh token (idempotent). Web: đọc cookie + clear cookie; mobile: refreshToken trong body, không Set-Cookie',
+  })
+  @ApiHeader(CLIENT_TYPE_API_HEADER)
+  @ApiBody({ type: RefreshTokenBodyDto, required: false })
   async logout(
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Body() dto: RefreshTokenBodyDto,
+    @CurrentUser() currentUser: JwtPayload,
   ) {
-    const token = (req.cookies as Record<string, string> | undefined)?.[
-      REFRESH_COOKIE_NAME
-    ];
-    await this.authService.logout(token);
-    reply.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
+    const isMobile = isMobileClient(req);
+    // Chỉ thu hồi token thuộc chính người đang đăng nhập (sub của access token).
+    await this.authService.logout(
+      this.extractRefreshToken(req, dto, isMobile),
+      String(currentUser?.sub),
+    );
+    // Mobile không dùng cookie nên không phát Set-Cookie (kể cả lệnh xoá cookie).
+    if (!isMobile) {
+      reply.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
+    }
     return { message: 'Logged out successfully' };
   }
 
@@ -99,6 +187,23 @@ export class AuthController {
   @ApiOperation({ summary: 'Get current user profile' })
   async me(@CurrentUser() currentUser: JwtPayload) {
     return this.authService.getMe(String(currentUser?.sub));
+  }
+
+  /**
+   * Lấy refresh token đúng kênh: mobile CHỈ đọc body, web CHỈ đọc cookie
+   * (không trộn lẫn để web không thể "đẩy" token qua body và mobile không phụ thuộc cookie).
+   */
+  private extractRefreshToken(
+    req: FastifyRequest,
+    dto: RefreshTokenBodyDto | undefined,
+    isMobile: boolean,
+  ): string | undefined {
+    if (isMobile) {
+      return dto?.refreshToken || undefined;
+    }
+    return (req.cookies as Record<string, string> | undefined)?.[
+      REFRESH_COOKIE_NAME
+    ];
   }
 
   private setRefreshCookie(reply: FastifyReply, token: string): void {

@@ -28,9 +28,19 @@ function mockReply(): FastifyReply {
   } as unknown as FastifyReply;
 }
 
-function mockRequest(cookies: Record<string, string> = {}): FastifyRequest {
-  return { cookies } as unknown as FastifyRequest;
+function mockRequest(
+  cookies: Record<string, string> = {},
+  headers: Record<string, string> = {},
+): FastifyRequest {
+  return { cookies, headers } as unknown as FastifyRequest;
 }
+
+const MOBILE_HEADERS = { 'x-client-type': 'mobile' };
+const CURRENT_USER = {
+  sub: '65e1f0a1b2c3d4e5f6a7b8c9',
+  email: 'admin@example.com',
+  role: UserRole.ADMIN,
+};
 
 describe('AuthController — contract mục 6.1/6.3', () => {
   let controller: AuthController;
@@ -68,6 +78,7 @@ describe('AuthController — contract mục 6.1/6.3', () => {
 
       const result = await controller.login(
         { email: 'admin@example.com', password: 'Admin@123456' },
+        mockRequest(),
         reply,
       );
 
@@ -100,10 +111,10 @@ describe('AuthController — contract mục 6.1/6.3', () => {
       const req = mockRequest({});
       const reply = mockReply();
 
-      await expect(controller.refresh(req, reply)).rejects.toThrow(
+      await expect(controller.refresh(req, reply, {})).rejects.toThrow(
         UnauthorizedException,
       );
-      await expect(controller.refresh(req, reply)).rejects.toThrow(
+      await expect(controller.refresh(req, reply, {})).rejects.toThrow(
         'Invalid or expired refresh token',
       );
       expect(authService.refresh).not.toHaveBeenCalled();
@@ -117,9 +128,11 @@ describe('AuthController — contract mục 6.1/6.3', () => {
         refreshToken: 'new-refresh-uuid',
       });
 
-      const result = await controller.refresh(req, reply);
+      const result = await controller.refresh(req, reply, {});
 
-      expect(authService.refresh).toHaveBeenCalledWith('old-uuid');
+      expect(authService.refresh).toHaveBeenCalledWith('old-uuid', {
+        allowRotationGrace: false,
+      });
       expect(reply.setCookie).toHaveBeenCalledWith(
         'refreshToken',
         'new-refresh-uuid',
@@ -135,9 +148,12 @@ describe('AuthController — contract mục 6.1/6.3', () => {
       const reply = mockReply();
       authService.logout.mockResolvedValue();
 
-      const result = await controller.logout(req, reply);
+      const result = await controller.logout(req, reply, {}, CURRENT_USER);
 
-      expect(authService.logout).toHaveBeenCalledWith('some-uuid');
+      expect(authService.logout).toHaveBeenCalledWith(
+        'some-uuid',
+        CURRENT_USER.sub,
+      );
       expect(reply.clearCookie).toHaveBeenCalledWith(
         'refreshToken',
         expect.objectContaining({ path: '/api/v1/auth' }),
@@ -150,11 +166,215 @@ describe('AuthController — contract mục 6.1/6.3', () => {
       const reply = mockReply();
       authService.logout.mockResolvedValue();
 
-      const result = await controller.logout(req, reply);
+      const result = await controller.logout(req, reply, {}, CURRENT_USER);
 
       // authService.logout(undefined) → no-op; controller vẫn clear cookie + message.
-      expect(authService.logout).toHaveBeenCalledWith(undefined);
+      expect(authService.logout).toHaveBeenCalledWith(
+        undefined,
+        CURRENT_USER.sub,
+      );
       expect(result).toEqual({ message: 'Logged out successfully' });
+    });
+  });
+
+  describe('Mobile (X-Client-Type: mobile) — D6 / B1-B3', () => {
+    const loginResult = {
+      accessToken: 'access.jwt',
+      refreshToken: 'refresh-uuid',
+      user: {
+        _id: '65e1f0a1b2c3d4e5f6a7b8c9',
+        email: 'admin@example.com',
+        displayName: 'System Admin',
+        role: UserRole.ADMIN,
+      },
+    };
+    const credentials = {
+      email: 'admin@example.com',
+      password: 'Admin@123456',
+    };
+
+    it('login: trả refreshToken trong body, KHÔNG setCookie', async () => {
+      authService.login.mockResolvedValue(loginResult);
+      const reply = mockReply();
+
+      const result = await controller.login(
+        credentials,
+        mockRequest({}, MOBILE_HEADERS),
+        reply,
+      );
+
+      expect(result).toEqual({
+        accessToken: 'access.jwt',
+        refreshToken: 'refresh-uuid',
+        user: expect.objectContaining({ email: 'admin@example.com' }),
+      });
+      expect(reply.setCookie).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['không có header', {}],
+      ['header web', { 'x-client-type': 'web' }],
+      ['header rác', { 'x-client-type': 'mobile-app' }],
+      ['header lặp bị nối', { 'x-client-type': 'mobile, web' }],
+      ['header rỗng', { 'x-client-type': '' }],
+    ])(
+      'login: %s => hành vi web, KHÔNG BAO GIỜ có refreshToken trong body',
+      async (_label, headers) => {
+        authService.login.mockResolvedValue(loginResult);
+        const reply = mockReply();
+
+        const result = await controller.login(
+          credentials,
+          mockRequest({}, headers),
+          reply,
+        );
+
+        expect(reply.setCookie).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(result)).not.toContain('refresh-uuid');
+        expect(Object.keys(result)).toEqual(['accessToken', 'user']);
+      },
+    );
+
+    it('header X-Client-Type không phân biệt hoa/thường và khoảng trắng ("  Mobile ")', async () => {
+      authService.login.mockResolvedValue(loginResult);
+      const reply = mockReply();
+
+      const result = await controller.login(
+        credentials,
+        mockRequest({}, { 'x-client-type': '  Mobile ' }),
+        reply,
+      );
+
+      expect((result as { refreshToken?: string }).refreshToken).toBe(
+        'refresh-uuid',
+      );
+      expect(reply.setCookie).not.toHaveBeenCalled();
+    });
+
+    it('refresh: đọc refreshToken từ body, bật ân hạn, trả { accessToken, refreshToken }, KHÔNG setCookie', async () => {
+      authService.refresh.mockResolvedValue({
+        accessToken: 'new.access.jwt',
+        refreshToken: 'new-refresh-uuid',
+      });
+      const reply = mockReply();
+
+      const result = await controller.refresh(
+        mockRequest({}, MOBILE_HEADERS),
+        reply,
+        { refreshToken: 'old-uuid' },
+      );
+
+      expect(authService.refresh).toHaveBeenCalledWith('old-uuid', {
+        allowRotationGrace: true,
+      });
+      expect(result).toEqual({
+        accessToken: 'new.access.jwt',
+        refreshToken: 'new-refresh-uuid',
+      });
+      expect(reply.setCookie).not.toHaveBeenCalled();
+    });
+
+    it('refresh: thiếu / rỗng token trong body => 401 "Invalid or expired refresh token", không gọi service', async () => {
+      const req = mockRequest({}, MOBILE_HEADERS);
+      for (const dto of [{}, { refreshToken: '' }]) {
+        await expect(controller.refresh(req, mockReply(), dto)).rejects.toThrow(
+          new UnauthorizedException('Invalid or expired refresh token'),
+        );
+      }
+      expect(authService.refresh).not.toHaveBeenCalled();
+    });
+
+    it('refresh: mobile CHỈ đọc body — có cookie mà thiếu body vẫn 401 (không trộn kênh)', async () => {
+      await expect(
+        controller.refresh(
+          mockRequest({ refreshToken: 'cookie-uuid' }, MOBILE_HEADERS),
+          mockReply(),
+          {},
+        ),
+      ).rejects.toThrow('Invalid or expired refresh token');
+      expect(authService.refresh).not.toHaveBeenCalled();
+    });
+
+    it('refresh: WEB bỏ qua token trong body, chỉ đọc cookie, không bật ân hạn', async () => {
+      authService.refresh.mockResolvedValue({
+        accessToken: 'a',
+        refreshToken: 'b',
+      });
+      const reply = mockReply();
+
+      const result = await controller.refresh(
+        mockRequest({ refreshToken: 'cookie-uuid' }),
+        reply,
+        { refreshToken: 'body-uuid' },
+      );
+
+      expect(authService.refresh).toHaveBeenCalledWith('cookie-uuid', {
+        allowRotationGrace: false,
+      });
+      expect(result).toEqual({ accessToken: 'a' });
+      expect(reply.setCookie).toHaveBeenCalledTimes(1);
+    });
+
+    it('refresh: WEB chỉ có token trong body (không cookie) => 401, không gọi service', async () => {
+      await expect(
+        controller.refresh(mockRequest(), mockReply(), {
+          refreshToken: 'body-uuid',
+        }),
+      ).rejects.toThrow('Invalid or expired refresh token');
+      expect(authService.refresh).not.toHaveBeenCalled();
+    });
+
+    it('logout: đọc token từ body, KHÔNG clearCookie (không phát Set-Cookie nào)', async () => {
+      authService.logout.mockResolvedValue();
+      const reply = mockReply();
+
+      const result = await controller.logout(
+        mockRequest({}, MOBILE_HEADERS),
+        reply,
+        { refreshToken: 'body-uuid' },
+        CURRENT_USER,
+      );
+
+      expect(authService.logout).toHaveBeenCalledWith(
+        'body-uuid',
+        CURRENT_USER.sub,
+      );
+      expect(reply.clearCookie).not.toHaveBeenCalled();
+      expect(result).toEqual({ message: 'Logged out successfully' });
+    });
+
+    it('logout: mobile thiếu token vẫn idempotent (service nhận undefined)', async () => {
+      authService.logout.mockResolvedValue();
+
+      await controller.logout(
+        mockRequest({}, MOBILE_HEADERS),
+        mockReply(),
+        {},
+        CURRENT_USER,
+      );
+
+      expect(authService.logout).toHaveBeenCalledWith(
+        undefined,
+        CURRENT_USER.sub,
+      );
+    });
+
+    it('logout: WEB bỏ qua token trong body, dùng cookie + clearCookie', async () => {
+      authService.logout.mockResolvedValue();
+      const reply = mockReply();
+
+      await controller.logout(
+        mockRequest({ refreshToken: 'cookie-uuid' }),
+        reply,
+        { refreshToken: 'body-uuid' },
+        CURRENT_USER,
+      );
+
+      expect(authService.logout).toHaveBeenCalledWith(
+        'cookie-uuid',
+        CURRENT_USER.sub,
+      );
+      expect(reply.clearCookie).toHaveBeenCalledTimes(1);
     });
   });
 

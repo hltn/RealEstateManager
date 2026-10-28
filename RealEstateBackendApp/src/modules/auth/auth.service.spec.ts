@@ -90,6 +90,7 @@ describe('AuthService (contract mục 16.1)', () => {
     };
     teamModel = { find: jest.fn() };
     refreshTokenModel = {
+      find: jest.fn(),
       findOne: jest.fn(),
       findOneAndUpdate: jest.fn(),
       updateMany: jest.fn(),
@@ -259,6 +260,11 @@ describe('AuthService (contract mục 16.1)', () => {
     // tokenHash = SHA-256 của RAW (dùng thật crypto)
     const tokenHash = createHash('sha256').update(RAW).digest('hex');
 
+    beforeEach(() => {
+      refreshTokenModel.create.mockResolvedValue({});
+      refreshTokenModel.updateOne.mockReturnValue(chainable({}));
+    });
+
     it('nhánh 1: token không tồn tại → 401 "Invalid or expired refresh token", revokeFamily KHÔNG gọi', async () => {
       refreshTokenModel.findOne.mockReturnValue(chainable(null));
       const updateManySpy = jest
@@ -335,6 +341,7 @@ describe('AuthService (contract mục 16.1)', () => {
           $set: {
             isRevoked: true,
             replacedByTokenHash: expect.any(String),
+            rotatedAt: expect.any(Date),
           },
         },
         { returnDocument: 'before' },
@@ -345,6 +352,10 @@ describe('AuthService (contract mục 16.1)', () => {
       );
       expect(result.accessToken).toBe('access.jwt.token');
       expect(typeof result.refreshToken).toBe('string');
+      // Tạo token kế tiếp TRƯỚC khi CAS thu hồi token cũ: phiên luôn có ≥1 token sống.
+      expect(refreshTokenModel.create.mock.invocationCallOrder[0]).toBeLessThan(
+        refreshTokenModel.findOneAndUpdate.mock.invocationCallOrder[0],
+      );
     });
 
     it('nhánh 5 (CAS race): findOneAndUpdate trả null → coi như reuse → revokeFamily + 401 "Refresh token reuse detected"', async () => {
@@ -366,6 +377,11 @@ describe('AuthService (contract mục 16.1)', () => {
         'Refresh token reuse detected',
       );
       expect(revokeSpy).toHaveBeenCalledWith('fam-1');
+      // Token kế tiếp đã tạo trước khi CAS nhưng chưa trao cho ai → bị thu hồi bỏ đi (không rotatedAt).
+      expect(refreshTokenModel.updateOne).toHaveBeenCalledWith(
+        { tokenHash: expect.any(String) },
+        { $set: { isRevoked: true } },
+      );
     });
 
     it('sau rotation, user không còn (deleted) → 401 "Invalid or expired refresh token"', async () => {
@@ -387,29 +403,468 @@ describe('AuthService (contract mục 16.1)', () => {
     });
   });
 
-  describe('logout (mục 16.1 — idempotent)', () => {
-    it('thiếu token → no-op, KHÔNG gọi updateOne', async () => {
-      await service.logout(undefined);
-      expect(refreshTokenModel.updateOne).not.toHaveBeenCalled();
+  describe('refresh — ân hạn xoay token cho mobile (B5)', () => {
+    const RAW = 'rotated-token-uuid';
+    const tokenHash = createHash('sha256').update(RAW).digest('hex');
+    const rotatedExisting = (overrides: Record<string, unknown> = {}) => ({
+      tokenHash,
+      familyId: 'fam-1',
+      isRevoked: true,
+      replacedByTokenHash: 'next-hash',
+      rotatedAt: new Date(Date.now() - 5_000),
+      expiresAt: new Date(Date.now() + 100_000),
+      userId: USER_ID,
+      ...overrides,
+    });
+    const setConfig = (graceSeconds?: string | number) => {
+      configService.get.mockImplementation((key: string) => {
+        if (key === 'JWT_REFRESH_EXPIRES_IN') return '7d';
+        if (key === 'REFRESH_ROTATION_GRACE_SECONDS') return graceSeconds;
+        return undefined;
+      });
+    };
+    const liveFamily = (...hashes: string[]) =>
+      refreshTokenModel.find.mockReturnValue(
+        chainable(hashes.map((hash) => ({ tokenHash: hash }))),
+      );
+
+    beforeEach(() => {
+      refreshTokenModel.create.mockResolvedValue({});
+      refreshTokenModel.updateOne.mockReturnValue(chainable({}));
+      // CAS mặc định thắng (trả bản ghi trước khi cập nhật).
+      refreshTokenModel.findOneAndUpdate.mockImplementation(() =>
+        chainable({ isRevoked: false }),
+      );
+      userModel.findOne.mockReturnValue(chainable(buildUserDoc()));
     });
 
-    it('có token → updateOne mark isRevoked=true (không xoá để giữ audit trail)', async () => {
-      const chain = chainable({ modifiedCount: 1 });
-      refreshTokenModel.updateOne.mockReturnValue(chain);
+    it('mobile + vừa xoay 5s + phiên còn token sống → cấp token MỚI (không phải token cũ), CAS thu hồi token sống kèm rotatedAt, KHÔNG revokeFamily', async () => {
+      refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+      liveFamily('next-hash');
+      const revokeSpy = jest
+        .spyOn(service, 'revokeFamily')
+        .mockResolvedValue(undefined);
 
-      await service.logout('some-token');
+      const result = await service.refresh(RAW, { allowRotationGrace: true });
 
-      expect(refreshTokenModel.updateOne).toHaveBeenCalledWith(
-        { tokenHash: expect.any(String) },
+      expect(result.accessToken).toBe('access.jwt.token');
+      expect(result.refreshToken).not.toBe(RAW);
+      expect(refreshTokenModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ familyId: 'fam-1', isRevoked: false }),
+      );
+      expect(refreshTokenModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { tokenHash: 'next-hash', isRevoked: false },
+        {
+          $set: {
+            isRevoked: true,
+            replacedByTokenHash: expect.any(String),
+            rotatedAt: expect.any(Date),
+          },
+        },
+        { returnDocument: 'before' },
+      );
+      expect(revokeSpy).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('token mới cấp trong ân hạn chính là token được trỏ tới bởi replacedByTokenHash của token sống cũ (chuỗi xoay liền mạch) và được tạo TRƯỚC khi CAS', async () => {
+      refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+      liveFamily('next-hash');
+
+      const result = await service.refresh(RAW, { allowRotationGrace: true });
+
+      const newHash = createHash('sha256')
+        .update(result.refreshToken)
+        .digest('hex');
+      expect(refreshTokenModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ tokenHash: newHash }),
+      );
+      expect(
+        refreshTokenModel.findOneAndUpdate.mock.calls[0][1].$set
+          .replacedByTokenHash,
+      ).toBe(newHash);
+      expect(refreshTokenModel.create.mock.invocationCallOrder[0]).toBeLessThan(
+        refreshTokenModel.findOneAndUpdate.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('KHÔNG bật allowRotationGrace (web) → vẫn reuse detected, revokeFamily + 401, không cấp token', async () => {
+      refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+      const revokeSpy = jest
+        .spyOn(service, 'revokeFamily')
+        .mockResolvedValue(undefined);
+
+      await expect(service.refresh(RAW)).rejects.toThrow(
+        'Refresh token reuse detected',
+      );
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: false }),
+      ).rejects.toThrow('Refresh token reuse detected');
+      expect(revokeSpy).toHaveBeenCalledWith('fam-1');
+      expect(refreshTokenModel.create).not.toHaveBeenCalled();
+    });
+
+    it('quá ân hạn (xoay 31s trước, mặc định 30s) → reuse detected + revokeFamily', async () => {
+      refreshTokenModel.findOne.mockReturnValue(
+        chainable(
+          rotatedExisting({ rotatedAt: new Date(Date.now() - 31_000) }),
+        ),
+      );
+      const revokeSpy = jest
+        .spyOn(service, 'revokeFamily')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).rejects.toThrow('Refresh token reuse detected');
+      expect(revokeSpy).toHaveBeenCalledWith('fam-1');
+      expect(refreshTokenModel.create).not.toHaveBeenCalled();
+    });
+
+    it('token bị thu hồi KHÔNG do xoay (không có rotatedAt: logout/đổi mật khẩu/bản ghi cũ) → không ân hạn', async () => {
+      refreshTokenModel.findOne.mockReturnValue(
+        chainable(
+          rotatedExisting({ rotatedAt: undefined, replacedByTokenHash: null }),
+        ),
+      );
+      const revokeSpy = jest
+        .spyOn(service, 'revokeFamily')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).rejects.toThrow('Refresh token reuse detected');
+      expect(revokeSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('phiên đã bị kết thúc (không còn token sống: logout/đổi mật khẩu/admin thu hồi) → KHÔNG ân hạn, revokeFamily + 401, không tạo token', async () => {
+      refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+      liveFamily();
+      const revokeSpy = jest
+        .spyOn(service, 'revokeFamily')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).rejects.toThrow('Refresh token reuse detected');
+      expect(revokeSpy).toHaveBeenCalledWith('fam-1');
+      expect(refreshTokenModel.create).not.toHaveBeenCalled();
+    });
+
+    it('token đã hết hạn tuyệt đối dù mới xoay → không ân hạn', async () => {
+      refreshTokenModel.findOne.mockReturnValue(
+        chainable(rotatedExisting({ expiresAt: new Date(Date.now() - 1) })),
+      );
+      const revokeSpy = jest
+        .spyOn(service, 'revokeFamily')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).rejects.toThrow('Refresh token reuse detected');
+      expect(revokeSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('REFRESH_ROTATION_GRACE_SECONDS=0 → tắt ân hạn (reuse tuyệt đối), không warn', async () => {
+      setConfig('0');
+      refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+      const revokeSpy = jest
+        .spyOn(service, 'revokeFamily')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).rejects.toThrow('Refresh token reuse detected');
+      expect(revokeSpy).toHaveBeenCalledTimes(1);
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('cấu hình 60s: token xoay 45s trước vẫn được ân hạn', async () => {
+      setConfig('60');
+      refreshTokenModel.findOne.mockReturnValue(
+        chainable(
+          rotatedExisting({ rotatedAt: new Date(Date.now() - 45_000) }),
+        ),
+      );
+      liveFamily('next-hash');
+
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).resolves.toEqual(
+        expect.objectContaining({ accessToken: 'access.jwt.token' }),
+      );
+    });
+
+    it.each([
+      'off',
+      'false',
+      'abc',
+      '-1',
+      'NaN',
+      'Infinity',
+      '',
+      '  ',
+      '1e3',
+      '5.5',
+    ])(
+      'cấu hình sai %j → FAIL-SAFE: ân hạn TẮT (không bật) + warn đúng một lần dù gọi nhiều lần',
+      async (garbage) => {
+        setConfig(garbage);
+        refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+        const revokeSpy = jest
+          .spyOn(service, 'revokeFamily')
+          .mockResolvedValue(undefined);
+
+        for (let i = 0; i < 2; i += 1) {
+          await expect(
+            service.refresh(RAW, { allowRotationGrace: true }),
+          ).rejects.toThrow('Refresh token reuse detected');
+        }
+        expect(revokeSpy).toHaveBeenCalledTimes(2);
+        expect(refreshTokenModel.create).not.toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledTimes(1);
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining('REFRESH_ROTATION_GRACE_SECONDS'),
+        );
+      },
+    );
+
+    it('chưa đặt biến (undefined) → mặc định 30s: xoay 20s trước còn ân hạn, 40s trước thì không', async () => {
+      setConfig(undefined);
+      liveFamily('next-hash');
+      refreshTokenModel.findOne.mockReturnValue(
+        chainable(
+          rotatedExisting({ rotatedAt: new Date(Date.now() - 20_000) }),
+        ),
+      );
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).resolves.toBeDefined();
+
+      refreshTokenModel.findOne.mockReturnValue(
+        chainable(
+          rotatedExisting({ rotatedAt: new Date(Date.now() - 40_000) }),
+        ),
+      );
+      jest.spyOn(service, 'revokeFamily').mockResolvedValue(undefined);
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).rejects.toThrow('Refresh token reuse detected');
+    });
+
+    it('cấu hình rất lớn (9999) bị chặn ở trần 120s', async () => {
+      setConfig('9999');
+      refreshTokenModel.findOne.mockReturnValue(
+        chainable(
+          rotatedExisting({ rotatedAt: new Date(Date.now() - 200_000) }),
+        ),
+      );
+      jest.spyOn(service, 'revokeFamily').mockResolvedValue(undefined);
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).rejects.toThrow('Refresh token reuse detected');
+    });
+
+    it('trong ân hạn nhưng user đã bị xoá mềm → 401 "Invalid or expired refresh token", không tạo token', async () => {
+      refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+      liveFamily('next-hash');
+      userModel.findOne.mockReturnValue(chainable(null));
+
+      await expect(
+        service.refresh(RAW, { allowRotationGrace: true }),
+      ).rejects.toThrow('Invalid or expired refresh token');
+      expect(refreshTokenModel.create).not.toHaveBeenCalled();
+    });
+
+    it('token còn sống hợp lệ + mobile → đi nhánh 4 bình thường, KHÔNG dùng đường ân hạn', async () => {
+      const live = {
+        tokenHash,
+        familyId: 'fam-1',
+        isRevoked: false,
+        expiresAt: new Date(Date.now() + 10_000),
+        userId: USER_ID,
+      };
+      refreshTokenModel.findOne.mockReturnValue(chainable(live));
+
+      await service.refresh(RAW, { allowRotationGrace: true });
+
+      expect(refreshTokenModel.find).not.toHaveBeenCalled();
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    describe('tranh chấp song song (M-1 / M-2)', () => {
+      const live = {
+        tokenHash,
+        familyId: 'fam-1',
+        isRevoked: false,
+        expiresAt: new Date(Date.now() + 10_000),
+        userId: USER_ID,
+      };
+
+      it('M-1: mobile thua CAS vì request song song vừa xoay cùng token → KHÔNG revokeFamily, đi đường ân hạn và cấp token', async () => {
+        // findOne lần 1: token còn sống; lần 2 (đọc lại sau khi thua CAS): đã bị người thắng xoay.
+        refreshTokenModel.findOne
+          .mockReturnValueOnce(chainable(live))
+          .mockReturnValueOnce(chainable(rotatedExisting()));
+        // CAS lần 1 (nhánh 4) thua; CAS ở đường ân hạn thắng.
+        refreshTokenModel.findOneAndUpdate
+          .mockReturnValueOnce(chainable(null))
+          .mockReturnValue(chainable({ isRevoked: false }));
+        liveFamily('winner-new-hash');
+        const revokeSpy = jest
+          .spyOn(service, 'revokeFamily')
+          .mockResolvedValue(undefined);
+
+        const result = await service.refresh(RAW, {
+          allowRotationGrace: true,
+        });
+
+        expect(result.accessToken).toBe('access.jwt.token');
+        expect(revokeSpy).not.toHaveBeenCalled();
+        // Token tạo ở nhánh 4 (thua) bị bỏ; token ân hạn được cấp.
+        expect(refreshTokenModel.create).toHaveBeenCalledTimes(2);
+        expect(refreshTokenModel.updateOne).toHaveBeenCalledTimes(1);
+      });
+
+      it('M-1: WEB thua CAS → vẫn revokeFamily + 401 (web không bao giờ được ân hạn)', async () => {
+        refreshTokenModel.findOne.mockReturnValue(chainable(live));
+        refreshTokenModel.findOneAndUpdate.mockReturnValue(chainable(null));
+        const revokeSpy = jest
+          .spyOn(service, 'revokeFamily')
+          .mockResolvedValue(undefined);
+
+        await expect(service.refresh(RAW)).rejects.toThrow(
+          'Refresh token reuse detected',
+        );
+        expect(revokeSpy).toHaveBeenCalledWith('fam-1');
+        expect(refreshTokenModel.find).not.toHaveBeenCalled();
+      });
+
+      it('M-1: mobile thua CAS nhưng token bị thu hồi KHÔNG do xoay (logout/đổi mật khẩu xen giữa) → revokeFamily + 401', async () => {
+        refreshTokenModel.findOne
+          .mockReturnValueOnce(chainable(live))
+          .mockReturnValueOnce(
+            chainable({ ...live, isRevoked: true, rotatedAt: undefined }),
+          );
+        refreshTokenModel.findOneAndUpdate.mockReturnValue(chainable(null));
+        const revokeSpy = jest
+          .spyOn(service, 'revokeFamily')
+          .mockResolvedValue(undefined);
+
+        await expect(
+          service.refresh(RAW, { allowRotationGrace: true }),
+        ).rejects.toThrow('Refresh token reuse detected');
+        expect(revokeSpy).toHaveBeenCalledWith('fam-1');
+        expect(refreshTokenModel.find).not.toHaveBeenCalled();
+      });
+
+      it('M-2: thua mọi CAS ở lần 1 (request khác xoay trước) → bỏ token vừa tạo, chụp lại phiên, lần 2 thắng — mỗi lần thử chỉ để lại tối đa 1 token sống', async () => {
+        refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+        refreshTokenModel.find
+          .mockReturnValueOnce(chainable([{ tokenHash: 'stale-live' }]))
+          .mockReturnValueOnce(chainable([{ tokenHash: 'other-new' }]));
+        refreshTokenModel.findOneAndUpdate
+          .mockReturnValueOnce(chainable(null))
+          .mockReturnValueOnce(chainable({ isRevoked: false }));
+
+        const result = await service.refresh(RAW, {
+          allowRotationGrace: true,
+        });
+
+        expect(result.refreshToken).toEqual(expect.any(String));
+        expect(refreshTokenModel.create).toHaveBeenCalledTimes(2);
+        // Token của lần thua bị thu hồi, token của lần thắng (được trả về) không bị.
+        const discarded = refreshTokenModel.updateOne.mock.calls.map(
+          (call: any[]) => call[0].tokenHash,
+        );
+        const returnedHash = createHash('sha256')
+          .update(result.refreshToken)
+          .digest('hex');
+        expect(discarded).toHaveLength(1);
+        expect(discarded).not.toContain(returnedHash);
+        expect(
+          refreshTokenModel.findOneAndUpdate.mock.calls[1][0].tokenHash,
+        ).toBe('other-new');
+      });
+
+      it('M-2/m-4: phiên bị thu hồi xen giữa (CAS thua, chụp lại rỗng) → revokeFamily + 401, token vừa tạo bị bỏ (không hồi sinh phiên)', async () => {
+        refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+        refreshTokenModel.find
+          .mockReturnValueOnce(chainable([{ tokenHash: 'was-live' }]))
+          .mockReturnValueOnce(chainable([]));
+        refreshTokenModel.findOneAndUpdate.mockReturnValue(chainable(null));
+        const revokeSpy = jest
+          .spyOn(service, 'revokeFamily')
+          .mockResolvedValue(undefined);
+
+        await expect(
+          service.refresh(RAW, { allowRotationGrace: true }),
+        ).rejects.toThrow('Refresh token reuse detected');
+        expect(revokeSpy).toHaveBeenCalledWith('fam-1');
+        expect(refreshTokenModel.updateOne).toHaveBeenCalledTimes(1);
+      });
+
+      it('M-2: tranh chấp kéo dài (thua cả 5 lần) → 401 "Invalid or expired refresh token", KHÔNG revokeFamily, mọi token vừa tạo đều bị bỏ', async () => {
+        refreshTokenModel.findOne.mockReturnValue(chainable(rotatedExisting()));
+        liveFamily('always-moving');
+        refreshTokenModel.findOneAndUpdate.mockReturnValue(chainable(null));
+        const revokeSpy = jest
+          .spyOn(service, 'revokeFamily')
+          .mockResolvedValue(undefined);
+
+        await expect(
+          service.refresh(RAW, { allowRotationGrace: true }),
+        ).rejects.toThrow('Invalid or expired refresh token');
+        expect(revokeSpy).not.toHaveBeenCalled();
+        expect(refreshTokenModel.create).toHaveBeenCalledTimes(5);
+        expect(refreshTokenModel.updateOne).toHaveBeenCalledTimes(5);
+      });
+    });
+  });
+
+  describe('logout (mục 16.1 — idempotent)', () => {
+    it('thiếu token → no-op, KHÔNG truy vấn DB', async () => {
+      await service.logout(undefined, USER_ID);
+      expect(refreshTokenModel.findOne).not.toHaveBeenCalled();
+      expect(refreshTokenModel.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('userId không hợp lệ → no-op, KHÔNG truy vấn DB', async () => {
+      await service.logout('some-token', 'undefined');
+      expect(refreshTokenModel.findOne).not.toHaveBeenCalled();
+    });
+
+    it('có token của chính user → thu hồi CẢ PHIÊN (familyId) bằng isRevoked=true (không xoá để giữ audit trail)', async () => {
+      refreshTokenModel.findOne.mockReturnValue(
+        chainable({ familyId: 'fam-1' }),
+      );
+      refreshTokenModel.updateMany.mockReturnValue(
+        chainable({ modifiedCount: 2 }),
+      );
+
+      await service.logout('some-token', USER_ID);
+
+      // Tra theo cả tokenHash VÀ userId của người đang đăng nhập.
+      expect(refreshTokenModel.findOne).toHaveBeenCalledWith({
+        tokenHash: expect.any(String),
+        userId: expect.objectContaining({}),
+      });
+      expect(String(refreshTokenModel.findOne.mock.calls[0][0].userId)).toBe(
+        USER_ID,
+      );
+      expect(refreshTokenModel.updateMany).toHaveBeenCalledWith(
+        { familyId: 'fam-1' },
         { $set: { isRevoked: true } },
       );
     });
 
-    it('token không tồn tại trong DB → KHÔNG throw (idempotent)', async () => {
-      const chain = chainable({ modifiedCount: 0 });
-      refreshTokenModel.updateOne.mockReturnValue(chain);
+    it('token thuộc user KHÁC (truy vấn theo userId không khớp) hoặc không tồn tại → KHÔNG throw, không thu hồi gì', async () => {
+      refreshTokenModel.findOne.mockReturnValue(chainable(null));
 
-      await expect(service.logout('unknown')).resolves.toBeUndefined();
+      await expect(
+        service.logout('someone-elses-token', USER_ID),
+      ).resolves.toBeUndefined();
+      expect(refreshTokenModel.updateMany).not.toHaveBeenCalled();
     });
   });
 

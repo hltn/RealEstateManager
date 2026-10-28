@@ -32,6 +32,17 @@ export interface RefreshResult {
   accessToken: string;
   refreshToken: string;
 }
+/** Tùy chọn cho refresh. `allowRotationGrace` chỉ bật cho app di động (B5); web luôn false. */
+export interface RefreshOptions {
+  allowRotationGrace?: boolean;
+}
+
+/** Ân hạn xoay token mặc định (giây) khi không cấu hình. */
+const DEFAULT_ROTATION_GRACE_SECONDS = 30;
+/** Trần an toàn: dù cấu hình lớn đến đâu cũng không quá 2 phút. */
+const MAX_ROTATION_GRACE_SECONDS = 120;
+/** Số lần thử tối đa của đường ân hạn khi thua tranh chấp CAS với request song song cùng phiên. */
+const MAX_GRACE_ATTEMPTS = 5;
 
 const DEFAULT_ADMIN_EMAIL = 'admin@example.com';
 const DEFAULT_ADMIN_PASSWORD = 'Admin@123456';
@@ -60,6 +71,9 @@ export class AuthService implements OnModuleInit {
     private readonly configService: ConfigService,
     private readonly logger: CustomLogger,
   ) {}
+
+  /** Giá trị cấu hình ân hạn sai đã cảnh báo gần nhất (tránh spam log mỗi request). */
+  private warnedInvalidGraceValue: string | null = null;
 
   async onModuleInit(): Promise<void> {
     await this.seedAdmin();
@@ -95,6 +109,34 @@ export class AuthService implements OnModuleInit {
     const env = this.configService.get<string>('JWT_REFRESH_EXPIRES_IN');
     // fallback 7 ngày = 7 * 86_400_000
     return this.parseDurationToMs(env, 7 * 86_400_000);
+  }
+
+  /**
+   * Ân hạn xoay token (ms) cho app di động — env `REFRESH_ROTATION_GRACE_SECONDS`.
+   * - Chưa đặt (undefined/null): mặc định 30s.
+   * - Số nguyên không âm ("0", "30", "120"): dùng giá trị đó, trần 120s; `0` = tắt hẳn.
+   * - MỌI giá trị còn lại ("off", "false", "abc", "-1", "NaN", "Infinity", "", "1e3", "5.5"): FAIL-SAFE = TẮT (0)
+   *   và log warn (một lần cho mỗi giá trị) — cấu hình sai không bao giờ vô tình bật tính năng giảm an ninh.
+   * Đọc lúc gọi để đổi cấu hình không cần build lại.
+   */
+  private getRotationGraceMs(): number {
+    const raw = this.configService.get<string | number>(
+      'REFRESH_ROTATION_GRACE_SECONDS',
+    );
+    if (raw === undefined || raw === null) {
+      return DEFAULT_ROTATION_GRACE_SECONDS * 1000;
+    }
+    const text = String(raw).trim();
+    if (!/^\d+$/.test(text)) {
+      if (this.warnedInvalidGraceValue !== text) {
+        this.warnedInvalidGraceValue = text;
+        this.logger.warn(
+          `REFRESH_ROTATION_GRACE_SECONDS="${text}" không hợp lệ (cần số nguyên giây >= 0) — ân hạn xoay token bị TẮT`,
+        );
+      }
+      return 0;
+    }
+    return Math.min(Number(text), MAX_ROTATION_GRACE_SECONDS) * 1000;
   }
 
   private buildUserPublic(doc: UserDocument): UserPublicDto {
@@ -200,11 +242,16 @@ export class AuthService implements OnModuleInit {
    * 1. Không tồn tại → 401 'Invalid or expired refresh token' (KHÔNG revoke).
    * 2. Hết hạn (isRevoked=false, expiresAt<now) → 401 cùng msg (KHÔNG revoke).
    * 3. isRevoked=true → reuse detected → revokeFamily + 401 'Refresh token reuse detected'.
-   * 4. Hợp lệ → CAS mark old revoked (replacedByTokenHash=hash mới), tạo token
-   *    mới cùng familyId, sign access token mới. Nếu CAS thua race (null) →
-   *    coi như reuse → revokeFamily + 401.
+   *    NGOẠI LỆ (chỉ khi `allowRotationGrace`, tức app di động — B5): token vừa bị XOAY trong vòng
+   *    `REFRESH_ROTATION_GRACE_SECONDS` và phiên còn token sống → cấp token mới (xem refreshWithinGrace).
+   * 4. Hợp lệ → tạo token mới (sống) rồi CAS mark old revoked (replacedByTokenHash=hash mới, rotatedAt=now),
+   *    sign access token mới. Nếu CAS thua race (null) → web: reuse → revokeFamily + 401; mobile: nếu người thắng
+   *    vừa xoay trong ân hạn thì đi đường ân hạn (hai request song song cùng token sống).
    */
-  async refresh(rawRefreshToken: string): Promise<RefreshResult> {
+  async refresh(
+    rawRefreshToken: string,
+    options: RefreshOptions = {},
+  ): Promise<RefreshResult> {
     const tokenHash = this.hashToken(rawRefreshToken);
     const existing = await this.refreshTokenModel
       .findOne({ tokenHash })
@@ -224,40 +271,53 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    // Nhánh 3: đã revoke → tái sử dụng token (reuse detected).
+    // Nhánh 3: đã revoke → tái sử dụng token (reuse detected), trừ ân hạn xoay token của mobile.
     if (existing.isRevoked) {
+      if (options.allowRotationGrace && this.isWithinRotationGrace(existing)) {
+        return this.refreshWithinGrace(existing);
+      }
       await this.revokeFamily(existing.familyId);
       throw new UnauthorizedException('Refresh token reuse detected');
     }
 
-    // Nhánh 4: token hợp lệ — CAS atomic rotation.
+    // Nhánh 4: token hợp lệ — tạo token kế tiếp TRƯỚC rồi mới CAS thu hồi token cũ, để phiên không có
+    // khoảng "0 token sống" mà request song song (đường ân hạn) có thể nhầm là phiên đã kết thúc.
     const newRawToken = randomUUID();
     const newHash = this.hashToken(newRawToken);
+    await this.createLiveToken(newHash, existing.userId, existing.familyId);
 
     const old = await this.refreshTokenModel
       .findOneAndUpdate(
         { tokenHash, isRevoked: false }, // CAS guard
-        { $set: { isRevoked: true, replacedByTokenHash: newHash } },
+        {
+          $set: {
+            isRevoked: true,
+            replacedByTokenHash: newHash,
+            rotatedAt: new Date(),
+          },
+        },
         { returnDocument: 'before' },
       )
       .lean()
       .exec();
 
     if (!old) {
-      // Thua race — token đã bị request khác "vồ" trước → giờ isRevoked=true → reuse.
+      // Thua race — token đã bị request khác "vồ" trước. Token vừa tạo chưa ai giữ → thu hồi bỏ đi.
+      await this.discardUnissuedToken(newHash);
+      // Mobile: nếu người thắng vừa XOAY (không phải logout/thu hồi) thì đây là hai request song song
+      // cùng token còn sống (nhiều request cùng gặp 401), không phải tái dùng token bị đánh cắp → đường ân hạn.
+      if (options.allowRotationGrace) {
+        const fresh = await this.refreshTokenModel
+          .findOne({ tokenHash })
+          .lean()
+          .exec();
+        if (fresh?.isRevoked && this.isWithinRotationGrace(fresh)) {
+          return this.refreshWithinGrace(fresh);
+        }
+      }
       await this.revokeFamily(existing.familyId);
       throw new UnauthorizedException('Refresh token reuse detected');
     }
-
-    // Tạo token mới cùng familyId (kế thừa phiên).
-    await this.refreshTokenModel.create({
-      tokenHash: newHash,
-      userId: existing.userId,
-      familyId: existing.familyId,
-      isRevoked: false,
-      replacedByTokenHash: null,
-      expiresAt: new Date(Date.now() + this.getRefreshExpiryMs()),
-    });
 
     const user = await this.userModel
       .findOne({ _id: existing.userId, deletedAt: null })
@@ -271,16 +331,158 @@ export class AuthService implements OnModuleInit {
     return { accessToken, refreshToken: newRawToken };
   }
 
-  /**
-   * Logout — idempotent: token không tồn tại → no-op, không throw.
-   * Chỉ mark isRevoked=true (không xoá để giữ audit trail).
-   */
-  async logout(rawRefreshToken: string | undefined): Promise<void> {
-    if (!rawRefreshToken) return;
-    const tokenHash = this.hashToken(rawRefreshToken);
+  /** Tạo bản ghi refresh token sống (hash) cho phiên `familyId`. */
+  private async createLiveToken(
+    tokenHash: string,
+    userId: Types.ObjectId,
+    familyId: string,
+  ): Promise<void> {
+    await this.refreshTokenModel.create({
+      tokenHash,
+      userId,
+      familyId,
+      isRevoked: false,
+      replacedByTokenHash: null,
+      expiresAt: new Date(Date.now() + this.getRefreshExpiryMs()),
+    });
+  }
+
+  /** Thu hồi token vừa tạo nhưng chưa trao cho ai (thua CAS). Không `rotatedAt` => không bao giờ được ân hạn. */
+  private async discardUnissuedToken(tokenHash: string): Promise<void> {
     await this.refreshTokenModel
       .updateOne({ tokenHash }, { $set: { isRevoked: true } })
       .exec();
+  }
+
+  /**
+   * Token này có được ân hạn không? Phải đồng thời:
+   * - ân hạn đang bật (>0);
+   * - bị thu hồi do XOAY (có `replacedByTokenHash` và `rotatedAt`); token bị thu hồi vì logout / reuse
+   *   không có `rotatedAt`. Phiên đã bị kết thúc (đổi mật khẩu/email...) bị chặn ở bước kiểm tra "còn token sống";
+   * - chưa quá hạn ân hạn và chưa hết hạn tuyệt đối.
+   */
+  private isWithinRotationGrace(existing: {
+    replacedByTokenHash?: string | null;
+    rotatedAt?: Date | null;
+    expiresAt?: Date;
+  }): boolean {
+    const graceMs = this.getRotationGraceMs();
+    if (graceMs <= 0) return false;
+    if (!existing.replacedByTokenHash) return false;
+    if (!(existing.rotatedAt instanceof Date)) return false;
+    const now = Date.now();
+    if (now - existing.rotatedAt.getTime() > graceMs) return false;
+    if (
+      existing.expiresAt instanceof Date &&
+      existing.expiresAt.getTime() < now
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * B5 — chấp nhận lại token vừa bị xoay (app mất phản hồi mạng nên không kịp lưu token mới), hoặc hai request
+   * song song cùng token còn sống.
+   *
+   * Raw token mới không lưu DB nên KHÔNG thể trả lại token cũ => cấp một token mới thay thế.
+   * Bất biến "mỗi phiên (familyId) tối đa 1 token sống" được giữ ATOMIC bằng CAS từng token sống:
+   * 1. Chụp token đang sống của phiên. Rỗng => phiên đã bị kết thúc (logout, đổi mật khẩu/email, admin thu hồi,
+   *    reuse) => KHÔNG ân hạn: revokeFamily + 401 như reuse.
+   * 2. Tạo token mới (sống) TRƯỚC — luôn có ≥1 token sống nên request song song không nhầm phiên đã chết.
+   * 3. CAS `{tokenHash, isRevoked:false} -> revoked + rotatedAt` cho từng token đã chụp. Có ít nhất 1 CAS thắng =>
+   *    đã thay đúng token sống bằng token mới => trả token mới. Không CAS nào thắng (request khác đã xoay trước,
+   *    hoặc phiên vừa bị thu hồi) => thu hồi token mới (chưa ai giữ) rồi chụp lại, tối đa MAX_GRACE_ATTEMPTS lần.
+   *    Nhờ vậy hai lần thử lại song song cuối cùng chỉ còn đúng 1 token sống, và thu hồi phiên xen giữa
+   *    (đổi mật khẩu, logout) không bị "hồi sinh": CAS thua => chụp lại => rỗng => revokeFamily.
+   * Token bị thu hồi lại có ân hạn riêng; quá ân hạn mà bị dùng lại => reuse => thu hồi cả họ.
+   */
+  private async refreshWithinGrace(existing: {
+    userId: Types.ObjectId;
+    familyId: string;
+  }): Promise<RefreshResult> {
+    const user = await this.userModel
+      .findOne({ _id: existing.userId, deletedAt: null })
+      .lean()
+      .exec();
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    for (let attempt = 0; attempt < MAX_GRACE_ATTEMPTS; attempt += 1) {
+      const liveTokens = await this.refreshTokenModel
+        .find({
+          familyId: existing.familyId,
+          isRevoked: false,
+          expiresAt: { $gt: new Date() },
+        })
+        .select('tokenHash')
+        .lean()
+        .exec();
+      if (liveTokens.length === 0) {
+        await this.revokeFamily(existing.familyId);
+        throw new UnauthorizedException('Refresh token reuse detected');
+      }
+
+      const newRawToken = randomUUID();
+      const newHash = this.hashToken(newRawToken);
+      await this.createLiveToken(newHash, existing.userId, existing.familyId);
+
+      const rotatedAt = new Date();
+      let replacedCount = 0;
+      for (const liveToken of liveTokens) {
+        const replaced = await this.refreshTokenModel
+          .findOneAndUpdate(
+            { tokenHash: liveToken.tokenHash, isRevoked: false },
+            {
+              $set: {
+                isRevoked: true,
+                replacedByTokenHash: newHash,
+                rotatedAt,
+              },
+            },
+            { returnDocument: 'before' },
+          )
+          .lean()
+          .exec();
+        if (replaced) replacedCount += 1;
+      }
+
+      if (replacedCount > 0) {
+        this.logger.warn(
+          `Refresh token grace used (familyId=${existing.familyId}, userId=${String(existing.userId)})`,
+        );
+        const accessToken = await this.signAccessToken(user);
+        return { accessToken, refreshToken: newRawToken };
+      }
+      // Thua mọi CAS: token mới chưa ai giữ → bỏ, chụp lại phiên rồi thử tiếp.
+      await this.discardUnissuedToken(newHash);
+    }
+
+    // Tranh chấp kéo dài bất thường: không thu hồi phiên, để client thử lại.
+    throw new UnauthorizedException('Invalid or expired refresh token');
+  }
+
+  /**
+   * Logout — idempotent: token không tồn tại / không thuộc `userId` → no-op, không throw, không lộ token có tồn tại hay không.
+   * Chỉ thu hồi token của CHÍNH người đang đăng nhập (`userId` từ access token), nên không ai logout phiên của người khác
+   * bằng cách đoán/biết token.
+   * Kết thúc CẢ phiên (familyId) chứ không chỉ token gửi lên: app di động có thể gửi token cũ vừa bị xoay
+   * (mất phản hồi mạng, B5) mà token mới của phiên vẫn còn sống. Chỉ mark isRevoked=true (không xoá để giữ audit trail).
+   */
+  async logout(
+    rawRefreshToken: string | undefined,
+    userId: string,
+  ): Promise<void> {
+    if (!rawRefreshToken || !Types.ObjectId.isValid(userId)) return;
+    const tokenHash = this.hashToken(rawRefreshToken);
+    const token = await this.refreshTokenModel
+      .findOne({ tokenHash, userId: new Types.ObjectId(userId) })
+      .select('familyId')
+      .lean()
+      .exec();
+    if (!token) return;
+    await this.revokeFamily(token.familyId);
   }
 
   /**
