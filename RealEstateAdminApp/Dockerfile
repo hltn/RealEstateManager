@@ -24,10 +24,7 @@ COPY packages/design-tokens/package.json packages/design-tokens/
 # --workspace chỉ cài cây phụ thuộc của Admin + @stnd/crm-core (Admin import nó); --include-workspace-root cài cả
 # gốc. Đã đo: không kéo Expo/React Native/nativewind; vẫn hoist tailwindcss 3.x lên gốc (peer của
 # @tailwindcss/typography) nên CSS khớp bản build M9.2. @stnd/design-tokens KHÔNG cần cho build web.
-RUN npm ci --no-audit --no-fund \
-      --workspace=RealEstateAdminApp \
-      --workspace=@stnd/crm-core \
-      --include-workspace-root
+RUN npm ci --no-audit --no-fund --workspace=RealEstateAdminApp --workspace=@stnd/crm-core --include-workspace-root
 
 # (2) Mã nguồn: Admin + package dùng chung (.dockerignore đã loại e2e, node_modules, .env).
 COPY RealEstateAdminApp/ RealEstateAdminApp/
