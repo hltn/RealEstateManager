@@ -1,8 +1,12 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AxiosInstance } from 'axios';
+import { configureCrmCore } from '../../config';
 
+// Tiêm client giả qua configureCrmCore (thay cho vi.mock đường dẫn tương đối tới axios của web).
 const request = vi.fn();
-vi.mock('../../../../api/axios', () => ({ default: { request: (config: unknown) => request(config) } }));
+const configureFakeClient = (): void =>
+  configureCrmCore({ httpClient: { request: (config: unknown) => request(config) } as unknown as AxiosInstance, useAuthUser: () => null });
 
 import { cleanParams, crmHttp, IDEMPOTENCY_HEADER, resetIdempotencyKeys, toResult } from './crmHttp';
 
@@ -12,6 +16,7 @@ const failure = (status: number, data: unknown): AxiosError => {
 };
 
 beforeEach(() => {
+  configureFakeClient();
   request.mockReset();
   resetIdempotencyKeys();
 });

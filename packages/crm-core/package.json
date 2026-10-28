@@ -1,0 +1,40 @@
+{
+  "name": "@stnd/crm-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Lõi dùng chung của module CRM (kiểu, HTTP, mapper, React Query hooks, luật nghiệp vụ, luật form) cho web Admin và app di động. TS thuần, KHÔNG build: exports trỏ thẳng vào mã nguồn.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./config": "./src/config.ts",
+    "./routes": "./src/routes.ts",
+    "./api/*": "./src/api/*.ts",
+    "./account/*": "./src/account/*.ts",
+    "./forms/*": "./src/forms/*.ts",
+    "./hooks/*": "./src/hooks/*.ts",
+    "./lib/*": "./src/lib/*.ts",
+    "./types/*": "./src/types/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "typecheck:test": "tsc -p tsconfig.test.json"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.101.0",
+    "axios": "^1.18.0",
+    "react": "^19.1.0",
+    "zod": "^4.4.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.2",
+    "jsdom": "^30.0.1",
+    "vitest": "^4.1.10"
+  }
+}

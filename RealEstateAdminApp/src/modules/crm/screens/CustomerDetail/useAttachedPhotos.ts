@@ -83,7 +83,10 @@ export const useAttachedPhotos = (customerId: string): AttachedPhotos => {
       setPhotos([...photosRef.current, ...added]);
       await Promise.all(
         accepted.map(async (file, index) => {
-          const result = await api.uploadCareLogAttachment(customerId, file);
+          // crm-core không có DOM nên nhận `FormData` do web dựng (multipart, trường `file`).
+          const form = new FormData();
+          form.append('file', file);
+          const result = await api.uploadCareLogAttachment(customerId, form);
           if (result.ok) patchPhoto(added[index].key, { status: 'ready', attachmentId: result.data.id });
           else patchPhoto(added[index].key, { status: 'error', errorMessage: describeUploadError(result.error) });
         }),

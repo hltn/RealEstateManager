@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PersonaFieldDefinition } from '@crm/types/crm';
+import type { PersonaFieldDefinition } from '../types/crm';
 import {
   applyPersonaUpdates,
   buildCareTeam,
