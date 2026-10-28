@@ -200,7 +200,10 @@ export async function startBackend(mongoUri: string, onSpawn?: (c: ChildProcess)
 
 export async function startAdmin(onSpawn?: (c: ChildProcess) => void): Promise<ChildProcess> {
   if (await isPortBusy(PORTS.admin)) throw new Error(`[E2E] Cổng ${PORTS.admin} đang bị chiếm; không dựng được Admin App E2E`);
-  const vite = path.join(PATHS.adminDir, 'node_modules/vite/bin/vite.js');
+  // Workspace npm hoist `vite` lên node_modules ở gốc repo nên không còn nằm cố định trong RealEstateAdminApp/node_modules:
+  // phân giải qua Node (đi lên các thư mục cha) thay vì ghép đường dẫn cứng.
+  const viteRoot = path.dirname(createRequire(path.join(PATHS.adminDir, 'package.json')).resolve('vite/package.json'));
+  const vite = path.join(viteRoot, 'bin/vite.js');
   const out = logStream('admin', `spawn: node ${vite} --port ${PORTS.admin} --strictPort --host localhost | cwd=${PATHS.adminDir}`);
   const child = spawn(process.execPath, [vite, '--port', String(PORTS.admin), '--strictPort', '--host', 'localhost'], {
     cwd: PATHS.adminDir,
