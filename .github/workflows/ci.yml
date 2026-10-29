@@ -16,9 +16,12 @@ on:
 permissions:
   contents: read
 
-# Có commit mới trên cùng nhánh/PR thì hủy lượt chạy cũ.
+# Một nhánh đang có PR sẽ kích hoạt cả `push` (ref refs/heads/X) lẫn `pull_request` (ref refs/pull/N/merge): khóa theo
+# `github.ref` làm hai lượt chạy khác nhóm nên chạy đôi. Khóa theo TÊN NHÁNH nguồn (head_ref với PR, ref_name với push)
+# đưa hai lượt vào cùng nhóm, lượt cũ bị hủy, chỉ còn một lượt chạy xong. Thêm repo nguồn vào khóa để PR từ fork
+# trùng tên nhánh (vd patch-1, dev-m2) không hủy nhầm lượt của repo chính hay của fork khác.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
