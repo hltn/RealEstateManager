@@ -50,6 +50,10 @@ jobs:
           npm ls react react-dom @tanstack/react-query
           node scripts/ci/check-single-versions.mjs
 
+      # Tự kiểm của chính script trên (cây node_modules giả, không cần mạng): bắt hai bản cùng phiên bản khác đường dẫn.
+      - name: Tự kiểm script kiểm một bản
+        run: node --test "scripts/ci/*.test.mjs"
+
       - name: Lint Admin (oxlint)
         run: npm run lint --workspace=RealEstateAdminApp
 
