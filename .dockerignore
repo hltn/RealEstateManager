@@ -1,0 +1,64 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# .dockerignore GỐC REPO: áp dụng cho build có context = gốc repo (hiện chỉ service `frontend` trong
+# docker-compose.yml: context `.`, dockerfile RealEstateAdminApp/Dockerfile).
+# Service `backend` dùng context riêng ./RealEstateBackendApp nên đọc .dockerignore của chính nó, KHÔNG đọc file này.
+# (RealEstateAdminApp/.dockerignore cũ không còn tác dụng khi context là gốc; giữ lại cho ai build từ thư mục Admin.)
+#
+# Mục tiêu: context nhỏ (build nhanh, cache lớp ổn định) và KHÔNG bao giờ đưa .env / khóa bí mật vào context.
+# Dockerfile Admin chỉ cần: package.json + package-lock.json gốc, package.json của các workspace,
+# RealEstateAdminApp/ (trừ e2e), packages/. Mọi thứ còn lại bị loại.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Bí mật (quan trọng nhất) ─────────────────────────────────────────────────
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/.npmrc
+
+# ── VCS, công cụ agent, editor ───────────────────────────────────────────────
+.git
+.gitignore
+.gitattributes
+.claude
+.agents
+.github
+scripts
+.ua
+.worktrees
+.idea
+.vscode
+graphify-out
+skills-lock.json
+CLAUDE.md
+**/.DS_Store
+
+# ── Phụ thuộc và sản phẩm build (cài lại trong ảnh bằng npm ci) ──────────────
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/.expo
+**/*.tsbuildinfo
+**/*.log
+
+# ── Đầu ra E2E Playwright và mã E2E (không build vào bundle) ─────────────────
+**/test-results
+**/playwright-report
+RealEstateAdminApp/e2e
+
+# ── Phần không liên quan tới build Admin ─────────────────────────────────────
+docs
+stnd-crm-unified
+RealEstateBackendApp
+logs
+docker-compose*.yml
+**/*.md
+
+# RealEstateApp (Expo/React Native): chỉ giữ package.json để `npm ci` thấy đủ workspace khai báo trong
+# package.json gốc và khớp lock; KHÔNG kéo mã/asset RN vào context. Việc cài phụ thuộc của nó bị tắt ở Dockerfile
+# (`npm ci --workspace=...` chỉ chọn các workspace Admin cần).
+RealEstateApp/**
+!RealEstateApp/package.json
