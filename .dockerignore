@@ -12,11 +12,20 @@
 # ── Bí mật (quan trọng nhất) ─────────────────────────────────────────────────
 **/.env
 **/.env.*
+**/*.env
+**/*.env.*
+**/secrets
+**/secrets.*
+**/id_rsa*
+**/id_ed25519*
+**/id_ecdsa*
 **/*.pem
 **/*.key
 **/*.p12
 **/*.pfx
 **/.npmrc
+# Lưu ý: `**/.env.*` loại luôn cả .env.example / .env.docker.example. Dockerfile Admin không COPY các file mẫu này
+# (biến VITE_* truyền bằng --build-arg), nên cố ý KHÔNG có dòng `!.env.example`.
 
 # ── VCS, công cụ agent, editor ───────────────────────────────────────────────
 .git

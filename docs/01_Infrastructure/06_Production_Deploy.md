@@ -15,8 +15,13 @@ Stack production nằm ở `docker-compose.yml` (thư mục gốc repo). Tài li
 | `minio` | `realestate_minio` | `${MINIO_IMAGE}` (mặc định `cgr.dev/chainguard/minio:latest`) | `minio_data:/data` | không | S3 nội bộ `http://minio:9000` |
 | `minio-init` | `realestate_minio_init` | như `minio` | không | không | Chạy 1 lần, tạo 2 bucket riêng tư + hạn 7 ngày cho `crm-exports` |
 | `backend` | `realestate_backend` | build `RealEstateBackendApp` | bind `./logs`, `./.env` | không | Chờ mongo + redis healthy, minio-init xong |
-| `frontend` | `realestate_frontend` | build `RealEstateAdminApp` (nginx) | không | `80` | Proxy `/api/` sang backend; `client_max_body_size 6m` (upload ảnh CRM tối đa 5 MB, phải >= giới hạn backend) |
+| `frontend` | `realestate_frontend` | build `RealEstateAdminApp/Dockerfile` với **context = gốc repo** (nginx), xem ghi chú dưới bảng | không | `80` | Proxy `/api/` sang backend; `client_max_body_size 6m` (upload ảnh CRM tối đa 5 MB, phải >= giới hạn backend) |
 | `cloudflared` | `realestate_cloudflared` | `cloudflare/cloudflared` | không | không | Tunnel token, hostname cấu hình ở dashboard Cloudflare |
+
+> **Build frontend từ M9.2b (khác trước đây):**
+> - Trong `docker-compose.yml`, `frontend.build` nay là `context: .` (GỐC repo) và `dockerfile: RealEstateAdminApp/Dockerfile` (trước là `context: ./RealEstateAdminApp`). Lý do: Admin dùng npm workspaces (một `package-lock.json` ở gốc + package `@stnd/crm-core` ở `packages/`). Cái gì vào context do `.dockerignore` Ở GỐC quyết định (loại `.env*`, khóa bí mật, `.git`, `docs`, backend...); `RealEstateAdminApp/.dockerignore` cũ không còn tác dụng với build này. Service `backend` không đổi (context riêng `./RealEstateBackendApp`).
+> - **Trước lần deploy đầu tiên** (trước `up --build frontend` đầu tiên sau M9.2b), giữ lại ảnh cũ để quay lui được: `docker tag <project>-frontend:latest <project>-frontend:pre-m9-2b` (`<project>` = tên project compose, xem `docker images`). Lỗi thì: `docker tag <project>-frontend:pre-m9-2b <project>-frontend:latest && docker compose --env-file .env.docker up -d --no-build frontend`.
+> - **Build tay bằng Git Bash trên Windows**: đặt `MSYS_NO_PATHCONV=1` (ví dụ `MSYS_NO_PATHCONV=1 docker build -f RealEstateAdminApp/Dockerfile --build-arg VITE_API_URL=/api/v1 ... .`). Nếu không, MSYS đổi `/api/v1` thành `C:/Program Files/Git/api/v1` trong biến truyền vào, bundle bị nhúng sai URL API (đã gặp khi đo kích thước ảnh ở M9.2b, xem báo cáo `docs/07_Frontend_Mobile/07_Bao_Cao_M9_2b_Docker_CI.md`). Build/deploy thật vẫn nên chạy trên server Linux hoặc WSL (xem cảnh báo ở mục 5).
 
 ```
 Internet ── Cloudflare ── cloudflared ─┬─ <domain-admin> ─> frontend:80 ─> backend:3000 ─┬─> mongo:27017 (rs0, auth)
