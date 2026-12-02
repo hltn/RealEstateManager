@@ -87,6 +87,20 @@ if [[ -f "$CD" ]]; then
   code "$CD" | grep -qF '"$DEPLOY_PATH/deploy.sh"' && ok || fail '[8] cd.yml thiếu "$DEPLOY_PATH/deploy.sh"'
 fi
 
+echo "== 8b) cd.yml: production chỉ qua Environment production (phê duyệt), secret production không lọt sang job khác =="
+if [[ -f "$CD" ]]; then
+  # Trích khối của một job (từ dòng `  <job>:` đến job kế tiếp hoặc hết file), bỏ chú thích.
+  job_block() { code "$CD" | awk -v j="$1" '$0 ~ "^  " j ":[[:space:]]*$" {on=1; next} on && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {on=0} on'; }
+  PROD="$(job_block deploy-production)"
+  if [[ -n "$PROD" ]]; then
+    grep -qE '^    environment:[[:space:]]*production[[:space:]]*$' <<<"$PROD" && ok || fail "[8b] deploy-production thiếu environment: production (mất cổng phê duyệt)"
+    grep -qE "github\.ref == 'refs/heads/main'" <<<"$PROD" && ok || fail "[8b] deploy-production không giới hạn ở main"
+    grep -qE '^    needs:[[:space:]]*tests' <<<"$PROD" && ok || fail "[8b] deploy-production không needs: tests"
+  fi
+  OTHERS="$(code "$CD" | awk '/^  deploy-production:[[:space:]]*$/ {skip=1; next} skip && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {skip=0} !skip')"
+  grep -qE 'secrets\.PROD_|environment:[[:space:]]*production' <<<"$OTHERS" && fail "[8b] secret/environment production xuất hiện ngoài job deploy-production" || ok
+fi
+
 echo "== 9) đối chứng đột biến: kiểm tra phải bắt được mẫu xấu =="
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 printf 'on:\n  pull_request_target:\n' > "$T/a.yml";                    has_prt "$T/a.yml" && ok || fail "[8] has_prt không bắt được"
