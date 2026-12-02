@@ -123,16 +123,17 @@ jobs:
           set -euo pipefail
           umask 077
           mkdir -p "$RUNNER_TEMP/prod-ssh"
-          printf '%s
-' "$PROD_SSH_KEY" > "$RUNNER_TEMP/prod-ssh/id"
-          printf '%s
-' "$PROD_SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/prod-ssh/known_hosts"
+          printf '%s\n' "$PROD_SSH_KEY" > "$RUNNER_TEMP/prod-ssh/id"
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/prod-ssh/known_hosts"
 
       # Qua systemd --user để restart runner giữa chừng không giết ssh/deploy.sh (Architecture Q-36). Đường dẫn TUYỆT ĐỐI (xem ghi chú ở job staging).
       # StrictHostKeyChecking=yes + known_hosts cố định: không tin khóa máy lạ. send: cài gói, nạp image (docker save | ssh docker load), chạy deploy.sh trên VPS.
       - name: release.sh send tới production (cài gói, nạp image, deploy.sh)
         run: |
-          systemd-run --user --wait --collect --pipe             --working-directory="$GITHUB_WORKSPACE"             --setenv=RELEASE_SSH_OPTS="-i $RUNNER_TEMP/prod-ssh/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/prod-ssh/known_hosts -o StrictHostKeyChecking=yes"             "$GITHUB_WORKSPACE/release.sh" send --to "$PROD_SSH_TARGET"
+          systemd-run --user --wait --collect --pipe \
+            --working-directory="$GITHUB_WORKSPACE" \
+            --setenv=RELEASE_SSH_OPTS="-i $RUNNER_TEMP/prod-ssh/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/prod-ssh/known_hosts -o StrictHostKeyChecking=yes" \
+            "$GITHUB_WORKSPACE/release.sh" send --to "$PROD_SSH_TARGET"
 
       - name: Smoke test production (liveness, readiness, /env.js, trang chủ)
         run: |

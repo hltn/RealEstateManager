@@ -34,6 +34,19 @@ has_fix_flag()     { code "$1" | grep -qE '(^|[[:space:]])--fix([[:space:]]|$)';
 mapfile -t FILES < <(find "$WF_DIR" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) | sort)
 [[ "${#FILES[@]}" -gt 0 ]] && ok || fail "không thấy workflow nào trong .github/workflows"
 
+echo "== 0) mọi workflow là YAML hợp lệ (YAML hỏng thì GitHub không chạy gì, kể cả cổng kiểm tra) =="
+PY=""
+for cand in python3 python; do
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import yaml' 2>/dev/null; then PY="$cand"; break; fi
+done
+if [[ -n "$PY" ]]; then
+  for f in "${FILES[@]}"; do
+    "$PY" -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding="utf-8"))' "$f" 2>/dev/null && ok || fail "[0] $(basename "$f") không phải YAML hợp lệ"
+  done
+else
+  echo "(bỏ qua: không có python3 + PyYAML)"
+fi
+
 echo "== 1) không pull_request_target =="
 for f in "${FILES[@]}"; do has_prt "$f" && fail "[1] $(basename "$f") dùng pull_request_target" || ok; done
 
