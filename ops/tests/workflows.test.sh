@@ -81,7 +81,13 @@ fi
 echo "== 7) không --fix =="
 for f in "${FILES[@]}"; do has_fix_flag "$f" && fail "[7] $(basename "$f") có --fix (tự sửa file)" || ok; done
 
-echo "== 8) đối chứng đột biến: kiểm tra phải bắt được mẫu xấu =="
+echo "== 8) cd.yml: deploy.sh gọi bằng đường dẫn tuyệt đối (systemd-run tìm file theo cwd của runner) =="
+if [[ -f "$CD" ]]; then
+  if code "$CD" | grep -qE '^[[:space:]]*\./deploy\.sh'; then fail "[8] cd.yml gọi ./deploy.sh (systemd-run sẽ chạy nhầm bản trong checkout)"; else ok; fi
+  code "$CD" | grep -qF '"$DEPLOY_PATH/deploy.sh"' && ok || fail '[8] cd.yml thiếu "$DEPLOY_PATH/deploy.sh"'
+fi
+
+echo "== 9) đối chứng đột biến: kiểm tra phải bắt được mẫu xấu =="
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 printf 'on:\n  pull_request_target:\n' > "$T/a.yml";                    has_prt "$T/a.yml" && ok || fail "[8] has_prt không bắt được"
 printf 'jobs:\n  x:\n    runs-on: [self-hosted]\n' > "$T/b.yml";       has_self_hosted "$T/b.yml" && ok || fail "[8] has_self_hosted không bắt được"
