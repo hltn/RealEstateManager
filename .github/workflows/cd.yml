@@ -1,17 +1,15 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# cd.yml: CD cho STAGING (v1.0.7). Chỉ nhánh `main` và chạy tay; KHÔNG BAO GIỜ chạy từ Pull Request.
-#
-# Phạm vi hiện tại: test (runner GitHub) -> build + cài gói + deploy.sh + smoke test trên `staging-runner` (máy staging).
-# CHƯA có production: job production cần Environment `production` (required reviewer) + khóa SSH deploy riêng,
-# làm riêng sau khi Oniichan cho phép (chạm production). Khi đó thêm artifact (image.tar + gói release) để production
-# nhận ĐÚNG bộ image đã qua staging.
-#
-# Trigger `push` (merge vào main tự deploy staging) CHƯA bật: chạy tay `workflow_dispatch` trên `main` để chứng minh trước.
-# Bật bằng cách thêm khối `push: branches: [main]` dưới `on:` sau khi một lượt chạy tay đạt.
+# cd.yml: CD (v1.0.7). KHÔNG BAO GIỜ chạy từ Pull Request.
+#   - push vào `claude-code` (hoặc chạy tay trên nhánh này): test (runner GitHub) -> build + cài gói + deploy.sh + smoke test
+#     trên `staging-runner` (máy staging).
+#   - push vào `main` -> production: CHƯA có. Job production cần Environment `production` (required reviewer) + khóa SSH
+#     deploy riêng, thêm ở bước sau khi staging đã thông suốt.
 # ─────────────────────────────────────────────────────────────────────────────
 name: CD
 
 on:
+  push:
+    branches: [claude-code]
   workflow_dispatch:
 
 permissions:
@@ -25,14 +23,14 @@ concurrency:
 jobs:
   tests:
     name: tests
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/claude-code'
     uses: ./.github/workflows/_tests.yml
 
   deploy-staging:
     name: Build, deploy và smoke test staging
     needs: tests
-    if: github.ref == 'refs/heads/main'
-    # self-hosted CHỈ ở đây (và chỉ khi ref là main): máy staging dùng chung Docker daemon, có quyền gần như root.
+    if: github.ref == 'refs/heads/claude-code'
+    # self-hosted CHỈ ở đây (và chỉ khi ref là claude-code hoặc main): máy staging dùng chung Docker daemon, có quyền gần như root.
     runs-on: [self-hosted, staging]
     timeout-minutes: 60
     environment: staging

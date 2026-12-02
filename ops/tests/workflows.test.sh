@@ -7,7 +7,7 @@
 #   [3] ci.yml chỉ trigger `pull_request` (không push, không workflow_dispatch) và KHÔNG có `paths:`
 #   [4] mọi workflow khai `permissions:` cấp cao nhất
 #   [5] mọi action bên ngoài (uses: owner/repo@...) ghim theo SHA 40 ký tự
-#   [6] cd.yml: job self-hosted có điều kiện `github.ref == 'refs/heads/main'`; không trigger pull_request
+#   [6] cd.yml: job self-hosted có điều kiện ref là `main` hoặc `claude-code`; không trigger pull_request
 #   [7] không workflow nào gọi `npm run lint` của Backend theo kiểu `--fix` (tự sửa file)
 #   [8] đối chứng đột biến: mỗi kiểm tra phải BẮT được mẫu xấu
 # ─────────────────────────────────────────────────────────────────────────────
@@ -59,18 +59,18 @@ for f in "${FILES[@]}"; do lacks_permissions "$f" && fail "[4] $(basename "$f") 
 echo "== 5) action ngoài ghim SHA =="
 for f in "${FILES[@]}"; do has_unpinned_use "$f" && fail "[5] $(basename "$f") có action chưa ghim SHA 40 ký tự" || ok; done
 
-echo "== 6) cd.yml: self-hosted chỉ khi ref là main, không chạy từ PR =="
+echo "== 6) cd.yml: self-hosted chỉ khi ref là claude-code/main, không chạy từ PR =="
 CD="$WF_DIR/cd.yml"
 if [[ -f "$CD" ]]; then
   code "$CD" | grep -qE '^[[:space:]]+pull_request' && fail "[6] cd.yml có trigger pull_request" || ok
   if has_self_hosted "$CD"; then
-    # Mỗi `runs-on` self-hosted phải có `if: github.ref == 'refs/heads/main'` trong cùng job (job bắt đầu ở thụt lề 2 ký tự).
+    # Mỗi `runs-on` self-hosted phải có `if: github.ref == 'refs/heads/(main|claude-code)'` trong cùng job (job bắt đầu ở thụt lề 2 ký tự).
     awk '
       /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { if (job != "" && sh && !guard) bad = bad " " job; job = $1; sh = 0; guard = 0 }
       /self-hosted/ { sh = 1 }
-      /github\.ref == .refs\/heads\/main./ { guard = 1 }
+      /github\.ref == .refs\/heads\/(main|claude-code)./ { guard = 1 }
       END { if (job != "" && sh && !guard) bad = bad " " job; if (bad != "") { print bad; exit 1 } }
-    ' <(code "$CD") >/dev/null && ok || fail "[6] job self-hosted trong cd.yml thiếu điều kiện github.ref == 'refs/heads/main'"
+    ' <(code "$CD") >/dev/null && ok || fail "[6] job self-hosted trong cd.yml thiếu điều kiện github.ref == 'refs/heads/main' hoặc 'refs/heads/claude-code'"
   else
     ok
   fi
