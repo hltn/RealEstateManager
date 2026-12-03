@@ -1,0 +1,37 @@
+{
+  "name": "real-estate-mcp",
+  "version": "0.1.0",
+  "description": "MCP server (Tier 1, chỉ đọc) cho Real Estate Manager: cho AI harness đọc dữ liệu CRM qua REST của backend.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start:stdio": "node dist/stdio.js",
+    "start:http": "node dist/http.js",
+    "test": "vitest run",
+    "lint": "eslint \"{src,test,scripts,e2e}/**/*.ts\" && tsc --noEmit",
+    "format": "prettier --write \"{src,test,scripts,e2e}/**/*.ts\"",
+    "sync:openapi": "node scripts/sync-openapi.mjs",
+    "verify:e2e": "node scripts/verify-e2e.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-prettier": "^5.5.7",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

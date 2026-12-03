@@ -1,0 +1,1081 @@
+{
+ "source": "http://localhost:3100/api/v1/docs-json",
+ "openapi": "3.0.0",
+ "title": "Real Estate API",
+ "paths": {
+  "/api/v1/agent-credentials": {
+   "get": {
+    "query": [
+     "limit",
+     "page"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/agent-credentials/{id}/revoke": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/agent-credentials/{id}/rotate": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/auth/agent-tokens/exchange": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/auth/login": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/auth/logout": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/auth/me": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/auth/refresh": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/appointments": {
+   "get": {
+    "query": [
+     "assigneeIds",
+     "customerId",
+     "from",
+     "limit",
+     "page",
+     "projectCode",
+     "projectId",
+     "sort",
+     "status",
+     "to",
+     "types"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/appointments/{id}": {
+   "get": {
+    "query": []
+   },
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/appointments/{id}/status": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/areas": {
+   "get": {
+    "query": [
+     "includeLegacy",
+     "isActive",
+     "limit",
+     "page",
+     "parentId",
+     "q",
+     "type"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/areas/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/audit-logs": {
+   "get": {
+    "query": [
+     "action",
+     "actorId",
+     "customerId",
+     "entityType",
+     "from",
+     "limit",
+     "page",
+     "to"
+    ]
+   }
+  },
+  "/api/v1/crm/care-team-invitees": {
+   "get": {
+    "query": [
+     "customerId",
+     "limit",
+     "page",
+     "q"
+    ]
+   }
+  },
+  "/api/v1/crm/contact-results": {
+   "get": {
+    "query": [
+     "isActive",
+     "limit",
+     "page"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/contact-results/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customer-anonymizations": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customer-assignees": {
+   "get": {
+    "query": [
+     "limit",
+     "page",
+     "q",
+     "teamId"
+    ]
+   }
+  },
+  "/api/v1/crm/customer-bulk-operations": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customer-restorations": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customer-statuses": {
+   "get": {
+    "query": [
+     "isActive",
+     "limit",
+     "listGroup",
+     "page"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customer-statuses/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers": {
+   "get": {
+    "query": [
+     "areaCodes",
+     "areaIds",
+     "assigneeIds",
+     "hasNationalId",
+     "lastCareFrom",
+     "lastCareTo",
+     "limit",
+     "listGroup",
+     "occupation",
+     "page",
+     "personaFilters",
+     "primaryAssigneeIds",
+     "progress",
+     "progressMax",
+     "progressMin",
+     "projectCodes",
+     "projectIds",
+     "q",
+     "sort",
+     "sourceCodes",
+     "sourceIds",
+     "statusCodes",
+     "statusIds",
+     "tagIds",
+     "teamIds",
+     "updatedFrom",
+     "updatedTo"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/list-counts": {
+   "get": {
+    "query": [
+     "areaCodes",
+     "areaIds",
+     "assigneeIds",
+     "hasNationalId",
+     "lastCareFrom",
+     "lastCareTo",
+     "occupation",
+     "personaFilters",
+     "primaryAssigneeIds",
+     "progress",
+     "progressMax",
+     "progressMin",
+     "projectCodes",
+     "projectIds",
+     "q",
+     "sourceCodes",
+     "sourceIds",
+     "statusCodes",
+     "statusIds",
+     "tagIds",
+     "teamIds",
+     "updatedFrom",
+     "updatedTo"
+    ]
+   }
+  },
+  "/api/v1/crm/customers/{id}": {
+   "get": {
+    "query": []
+   },
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": [
+     "reason"
+    ]
+   }
+  },
+  "/api/v1/crm/customers/{id}/care-log-attachments": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/care-log-attachments/{attachmentId}": {
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/care-logs": {
+   "get": {
+    "query": [
+     "authorId",
+     "contactChannel",
+     "from",
+     "limit",
+     "page",
+     "to"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/care-logs/{logId}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": [
+     "reason"
+    ]
+   }
+  },
+  "/api/v1/crm/customers/{id}/care-team": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/care-team/members": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/care-team/members/{userId}": {
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/criteria": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/data-consent": {
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/histories": {
+   "get": {
+    "query": [
+     "actions",
+     "actorId",
+     "from",
+     "limit",
+     "page",
+     "to"
+    ]
+   }
+  },
+  "/api/v1/crm/customers/{id}/national-id": {
+   "put": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/national-id-views": {
+   "get": {
+    "query": [
+     "limit",
+     "page"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/persona": {
+   "get": {
+    "query": []
+   },
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/phone-views": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/status": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/daily-tasks": {
+   "get": {
+    "query": [
+     "group",
+     "kinds",
+     "limit",
+     "page",
+     "scope",
+     "upcomingDays"
+    ]
+   }
+  },
+  "/api/v1/crm/daily-tasks/summary": {
+   "get": {
+    "query": [
+     "scope",
+     "upcomingDays"
+    ]
+   }
+  },
+  "/api/v1/crm/deleted-customers": {
+   "get": {
+    "query": [
+     "deletedFrom",
+     "deletedTo",
+     "limit",
+     "page",
+     "q"
+    ]
+   }
+  },
+  "/api/v1/crm/deleted-customers/{id}": {
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/lead-sources": {
+   "get": {
+    "query": [
+     "isActive",
+     "limit",
+     "page",
+     "q"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/lead-sources/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/persona-fields": {
+   "get": {
+    "query": [
+     "groupCode",
+     "isActive",
+     "limit",
+     "page"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/persona-fields/order": {
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/persona-fields/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/project-restorations": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/projects": {
+   "get": {
+    "query": [
+     "areaId",
+     "isActive",
+     "isDeleted",
+     "limit",
+     "page",
+     "q",
+     "sort",
+     "status"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/projects/{id}": {
+   "get": {
+    "query": []
+   },
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/settings": {
+   "get": {
+    "query": []
+   },
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/tags": {
+   "get": {
+    "query": [
+     "category",
+     "limit",
+     "page",
+     "q",
+     "sort"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/tags/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/external-logs": {
+   "get": {
+    "query": [
+     "endDate",
+     "limit",
+     "page",
+     "sort",
+     "startDate",
+     "statusCode",
+     "targetService",
+     "type"
+    ]
+   }
+  },
+  "/api/v1/external-logs/{id}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/google-drive/auth/callback": {
+   "get": {
+    "query": [
+     "code",
+     "state"
+    ]
+   }
+  },
+  "/api/v1/google-drive/auth/url": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/google-drive/disconnect": {
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/google-drive/export/{historyId}": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/google-drive/folder/validate": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/google-drive/status": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/health/liveness": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/health/readiness": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles": {
+   "get": {
+    "query": [
+     "category",
+     "limit",
+     "page",
+     "search",
+     "sort",
+     "status"
+    ]
+   }
+  },
+  "/api/v1/knowledge-articles/bulk/delete": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/bulk/publish": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/config/ai-image": {
+   "get": {
+    "query": []
+   },
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/config/ai-image/test": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/config/ai-writing": {
+   "get": {
+    "query": []
+   },
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/config/cron": {
+   "get": {
+    "query": []
+   },
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/config/wp": {
+   "get": {
+    "query": []
+   },
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/config/wp/verify": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/cron/activate": {
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/cron/parse-nl": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/cron/preview": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/cron/test-run": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/pipeline/logs": {
+   "get": {
+    "query": [
+     "category",
+     "limit",
+     "page",
+     "status"
+    ]
+   }
+  },
+  "/api/v1/knowledge-articles/pipeline/logs/{batchId}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/pipeline/run": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/pipeline/{batchId}/retry-failed": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/pipeline/{jobId}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/{id}": {
+   "get": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/{id}/publish": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/{id}/republish": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/knowledge-articles/{id}/retry": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/analyze": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/analyze-raw": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/analyze-raw-all": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/analyze-raw/{jobId}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles": {
+   "get": {
+    "query": [
+     "date",
+     "limit",
+     "page",
+     "status"
+    ]
+   }
+  },
+  "/api/v1/news-manager/articles/analyze-market-trends": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/analyze-market-trends/{jobId}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/backfill-embeddings": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/delete-bulk": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/market-analysis-bulk": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/market-analysis-bulk/{jobId}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/market-analysis-history": {
+   "get": {
+    "query": [
+     "cursor"
+    ]
+   }
+  },
+  "/api/v1/news-manager/articles/market-analysis-history/{id}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/publish-bulk": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/retroactive-dedup-scan": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/save": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/{id}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/{id}/clean": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/articles/{id}/publish": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/crawl": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/crawl/{jobId}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/cron": {
+   "get": {
+    "query": []
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/market-analysis-workflow": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/market-analysis-workflow/{jobId}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/market-analysis-workflow/{jobId}/retry": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/prompts": {
+   "get": {
+    "query": []
+   },
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/raw-articles": {
+   "get": {
+    "query": [
+     "endDate",
+     "limit",
+     "page",
+     "search",
+     "sort",
+     "startDate"
+    ]
+   }
+  },
+  "/api/v1/news-manager/raw-articles/delete-bulk": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/raw-articles/move-bulk": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/raw-articles/{id}": {
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/news-manager/raw-articles/{id}/override-duplicate": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/news-sources": {
+   "get": {
+    "query": []
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/news-sources/{id}": {
+   "put": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/notification-preferences/me": {
+   "get": {
+    "query": []
+   },
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/notifications": {
+   "get": {
+    "query": [
+     "isRead",
+     "limit",
+     "page",
+     "types"
+    ]
+   },
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/notifications/unread-count": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/notifications/{id}": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/push-subscriptions": {
+   "get": {
+    "query": []
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/push-subscriptions/config": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/push-subscriptions/{id}": {
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/settings/9router-models": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/settings/ai-config": {
+   "get": {
+    "query": []
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/settings/openrouter-models": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/teams": {
+   "get": {
+    "query": [
+     "isActive",
+     "limit",
+     "page",
+     "q"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/teams/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/teams/{id}/members": {
+   "get": {
+    "query": [
+     "limit",
+     "page",
+     "q"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/teams/{id}/members/{userId}": {
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/users": {
+   "get": {
+    "query": [
+     "limit",
+     "page",
+     "q",
+     "role",
+     "status",
+     "teamId"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{id}": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{id}/password": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{id}/role": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{id}/roles": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{id}/status": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{id}/team": {
+   "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{id}/teams": {
+   "patch": {
+    "query": []
+   }
+  }
+ }
+}
