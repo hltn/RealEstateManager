@@ -30,7 +30,17 @@ import { Reminder, ReminderDocument } from './schemas/reminder.schema';
 const SCAN_BATCH_SIZE = 200;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-type NewReminder = Omit<Reminder, 'createdAt' | 'updatedAt'>;
+/** Nhắc do hệ thống quét tạo: bỏ các trường chỉ dành cho nhắc AI (`source` mặc định SYSTEM, còn lại null). */
+type NewReminder = Omit<
+  Reminder,
+  | 'createdAt'
+  | 'updatedAt'
+  | 'source'
+  | 'message'
+  | 'assigneeId'
+  | 'createdById'
+  | 'createdByName'
+>;
 
 interface ScannedCustomer {
   _id: Types.ObjectId;

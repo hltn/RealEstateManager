@@ -6,6 +6,8 @@ const CARE_LOGS = `/api/v1/crm/customers/${ID}/care-logs`;
 const READ = [AgentScope.READ];
 const WRITE = [AgentScope.WRITE_CARE_LOG];
 const BOTH = [AgentScope.READ, AgentScope.WRITE_CARE_LOG];
+const PROPOSE = [AgentScope.PROPOSE];
+const REMINDERS = '/api/v1/crm/reminders';
 
 describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
   describe('GET chỉ cần READ', () => {
@@ -64,6 +66,74 @@ describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
 
     it('method viết thường vẫn khớp như POST', () => {
       expect(isAgentRequestAllowed(WRITE, 'post', CARE_LOGS)).toBe(true);
+    });
+  });
+
+  describe('POST reminders chỉ cho PROPOSE', () => {
+    it.each([
+      [PROPOSE, true],
+      [[AgentScope.READ, AgentScope.PROPOSE], true],
+      [[AgentScope.WRITE_CARE_LOG, AgentScope.PROPOSE], true],
+      [READ, false],
+      [WRITE, false],
+      [BOTH, false],
+      [[], false],
+      [undefined, false],
+    ])('scopes %j -> %s', (scopes, isAllowed) => {
+      expect(isAgentRequestAllowed(scopes, 'POST', REMINDERS)).toBe(isAllowed);
+    });
+
+    it('token READ + WRITE_CARE_LOG không tạo được nhắc việc', () => {
+      expect(isAgentRequestAllowed(BOTH, 'POST', REMINDERS)).toBe(false);
+    });
+
+    it('token chỉ có PROPOSE không ghi được nhật ký và không đọc (GET) được', () => {
+      expect(isAgentRequestAllowed(PROPOSE, 'POST', CARE_LOGS)).toBe(false);
+      expect(
+        isAgentRequestAllowed(PROPOSE, 'GET', '/api/v1/crm/customers'),
+      ).toBe(false);
+      expect(isAgentRequestAllowed(PROPOSE, 'GET', REMINDERS)).toBe(false);
+    });
+
+    it('PROPOSE + READ mới đọc được', () => {
+      expect(
+        isAgentRequestAllowed(
+          [AgentScope.READ, AgentScope.PROPOSE],
+          'GET',
+          '/api/v1/crm/customers',
+        ),
+      ).toBe(true);
+    });
+
+    it('PROPOSE không mở thêm route ghi nào khác', () => {
+      for (const [method, url] of [
+        ['POST', '/api/v1/crm/customers'],
+        ['POST', `/api/v1/crm/customers/${ID}/phone-views`],
+        ['PATCH', `${REMINDERS}/${ID}`],
+        ['DELETE', `${REMINDERS}/${ID}`],
+        ['PUT', REMINDERS],
+        ['POST', `${REMINDERS}/${ID}`],
+        ['POST', `${REMINDERS}/`],
+        ['POST', `/api/v1/crm/Reminders`],
+        ['POST', `/api/v1/crm//reminders`],
+        ['POST', '/crm/reminders'],
+        ['POST', '/api/v1/auth/logout'],
+      ]) {
+        expect(isAgentRequestAllowed(PROPOSE, method, url)).toBe(false);
+      }
+    });
+
+    it('query string không đổi route và không giúp route khác lọt qua', () => {
+      expect(isAgentRequestAllowed(PROPOSE, 'POST', `${REMINDERS}?x=1`)).toBe(
+        true,
+      );
+      expect(
+        isAgentRequestAllowed(
+          PROPOSE,
+          'POST',
+          `/api/v1/crm/customers?/reminders`,
+        ),
+      ).toBe(false);
     });
   });
 

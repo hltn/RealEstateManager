@@ -502,6 +502,11 @@
     "query": []
    }
   },
+  "/api/v1/crm/reminders": {
+   "post": {
+    "query": []
+   }
+  },
   "/api/v1/crm/settings": {
    "get": {
     "query": []

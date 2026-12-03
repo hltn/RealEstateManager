@@ -26,7 +26,7 @@ export interface ReadToolDef extends ToolBase {
 }
 
 export interface WriteToolDef extends ToolBase {
-  readonly scope: 'WRITE_CARE_LOG';
+  readonly scope: 'WRITE_CARE_LOG' | 'PROPOSE';
   readonly method: 'POST';
   /** Thân JSON gửi sang backend: chỉ đúng các trường của DTO (backend dùng `forbidNonWhitelisted`). */
   readonly body: z.ZodObject;
@@ -39,6 +39,11 @@ export type ToolScope = ToolDef['scope'];
 
 export const isWriteTool = (tool: ToolDef): tool is WriteToolDef =>
   tool.method === 'POST';
+
+/** Khớp `AI_REMINDER_MESSAGE_MAX_LENGTH` của backend (reminder.constants.ts). */
+export const REMINDER_MESSAGE_MAX_LENGTH = 300;
+/** Khớp `AI_REMINDER_MAX_HORIZON_DAYS` của backend: nhắc không được xa hơn số ngày này. */
+export const REMINDER_MAX_HORIZON_DAYS = 90;
 
 /** Khớp `CARE_LOG_CONTENT_MAX_LENGTH` của backend (care-log.constants.ts). */
 export const CARE_LOG_CONTENT_MAX_LENGTH = 5000;
@@ -392,7 +397,7 @@ export const TOOLS = [
   {
     name: 'create_care_log',
     description:
-      'GHI một nhật ký chăm sóc mới cho một khách (tool ghi duy nhất; tác giả hiển thị là tài khoản AI, audit ghi nguồn AI). ' +
+      'GHI một nhật ký chăm sóc mới cho một khách (tác giả hiển thị là tài khoản AI, audit ghi nguồn AI). ' +
       'Trong `content` PHẢI nói rõ đây là bước nào của quy trình chăm sóc và liên quan nhân viên nào (ví dụ "Bước 2, gọi lại sau tư vấn, anh Nam đã hẹn xem nhà"), ' +
       'chỉ ghi điều đã xảy ra hoặc đã được xác nhận, không bịa. KHÔNG đưa mật khẩu, token, CCCD hay số điện thoại đầy đủ vào nội dung. ' +
       'Không có cách sửa hay xóa nhật ký bằng tool này: ghi nhầm thì báo người phụ trách xử lý trên Admin App. ' +
@@ -428,6 +433,47 @@ export const TOOLS = [
         .regex(/^[A-Z][A-Z0-9_]{0,29}$/, 'Mã gồm chữ HOA, số, _, tối đa 30')
         .optional()
         .describe('Mã kết quả liên hệ lấy từ list_contact_results'),
+    }),
+  },
+  {
+    name: 'create_reminder',
+    description:
+      'TẠO một nhắc việc gửi cho MỘT nhân viên về một khách vào giờ `remindAt` (Giai đoạn 1: AI chỉ NHẮC nhân viên). ' +
+      'Tool này CHỈ thông báo cho nhân viên: KHÔNG tạo nhật ký chăm sóc, KHÔNG sửa khách, KHÔNG nhắn tin cho khách. ' +
+      'Người nhận `assigneeUserId` phải đang thuộc nhóm chăm sóc của khách (hoặc là quản lý nhóm chủ), đang hoạt động và không phải tài khoản dịch vụ; ' +
+      'lấy id từ get_care_team hoặc list_customer_assignees, không đoán. Không nhắc được chính tài khoản AI hay Admin ngoài nhóm. ' +
+      `\`message\` là một dòng văn bản thuần tối đa ${REMINDER_MESSAGE_MAX_LENGTH} ký tự, nói rõ việc cần làm; KHÔNG đưa mật khẩu, token, CCCD hay số điện thoại đầy đủ. ` +
+      `\`remindAt\` là ISO 8601 UTC ở tương lai, không quá ${REMINDER_MAX_HORIZON_DAYS} ngày tới. ` +
+      'Mỗi người nhận chỉ có tối đa 3 nhắc AI đang chờ cho cùng một khách (409 AI_REMINDER_LIMIT_EXCEEDED) và mỗi credential có hạn mức theo giờ (429). ' +
+      'Nhắc đã tạo không sửa hay xóa được bằng tool này. Gọi lại cùng `idempotencyKey` thì KHÔNG tạo nhắc thứ hai.',
+    scope: 'PROPOSE',
+    method: 'POST',
+    path: '/crm/reminders',
+    pathParams: [],
+    idempotent: true,
+    body: z.object({
+      customerId: objectId.describe('Id khách cần nhắc'),
+      assigneeUserId: objectId.describe(
+        'Id nhân viên nhận nhắc (thuộc nhóm chăm sóc của khách)',
+      ),
+      message: z
+        .string()
+        .trim()
+        .min(1, 'Nội dung không được để trống')
+        .max(REMINDER_MESSAGE_MAX_LENGTH)
+        // Một dòng văn bản thuần: khớp luật backend (không ký tự điều khiển, kể cả xuống dòng).
+        // eslint-disable-next-line no-control-regex
+        .regex(/^[^\u0000-\u001F\u007F]+$/, 'Chỉ gồm văn bản thuần một dòng')
+        // Nhắc được lưu bền và hiện trong thông báo của nhân viên: token lọt vào đây sẽ ở lại DB.
+        .refine((v) => sanitize(v) === v, 'Nội dung chứa token/khóa bí mật')
+        .describe(
+          `Nội dung nhắc (1-${REMINDER_MESSAGE_MAX_LENGTH} ký tự, một dòng): việc nhân viên cần làm`,
+        ),
+      remindAt: z.iso
+        .datetime()
+        .describe(
+          'Thời điểm nhắc, ISO 8601 UTC dạng 2026-10-23T03:15:00.000Z; phải ở tương lai',
+        ),
     }),
   },
 ] as const satisfies readonly ToolDef[];

@@ -23,6 +23,12 @@ const toOpenApiPath = (path: string) =>
 /** Danh sách cho phép tool GHI (tên → route). Thêm tool ghi mới phải sửa cả đây lẫn kiểu `WriteToolDef`, nên không lọt lặng lẽ. */
 const ALLOWED_WRITES: Record<string, string> = {
   create_care_log: 'POST /crm/customers/:id/care-logs',
+  create_reminder: 'POST /crm/reminders',
+};
+/** Scope của từng tool ghi: tool ghi mới phải khai ở đây, không có scope mặc định. */
+const WRITE_SCOPES: Record<string, string> = {
+  create_care_log: 'WRITE_CARE_LOG',
+  create_reminder: 'PROPOSE',
 };
 const READ_TOOLS = TOOLS.filter(
   (t): t is Extract<typeof t, ReadToolDef> => t.method === 'GET',
@@ -32,13 +38,13 @@ const WRITE_TOOLS = TOOLS.filter(
 );
 
 describe('khóa 1: không DELETE/PUT/PATCH; chỉ tool ghi trong danh sách cho phép mới được POST', () => {
-  it('mọi tool là GET (scope READ) hoặc POST nằm trong danh sách cho phép (scope WRITE_CARE_LOG, idempotent)', () => {
+  it('mọi tool là GET (scope READ) hoặc POST nằm trong danh sách cho phép (đúng scope đã khai, idempotent)', () => {
     for (const tool of TOOLS) {
       expect(['GET', 'POST'], tool.name).toContain(tool.method);
       if (tool.method === 'GET') {
         expect(tool.scope, tool.name).toBe('READ');
       } else {
-        expect(tool.scope, tool.name).toBe('WRITE_CARE_LOG');
+        expect(tool.scope, tool.name).toBe(WRITE_SCOPES[tool.name]);
         expect(tool.idempotent, tool.name).toBe(true);
         expect(`${tool.method} ${tool.path}`, tool.name).toBe(
           ALLOWED_WRITES[tool.name],

@@ -9,7 +9,11 @@ import {
   AppointmentDocument,
 } from '../appointments/schemas/appointment.schema';
 import { CareLog, CareLogDocument } from '../care-logs/schemas/care-log.schema';
-import { ReminderStatus, ReminderType } from './reminder.constants';
+import {
+  ReminderSource,
+  ReminderStatus,
+  ReminderType,
+} from './reminder.constants';
 import { appointmentDedupeKey, followUpDedupeKey } from './reminder-planner';
 import { Reminder, ReminderDocument } from './schemas/reminder.schema';
 
@@ -24,6 +28,16 @@ export interface ReminderAppointmentInput {
   status: AppointmentStatus;
   deletedAt?: Date | null;
   remindBeforeMinutes: number[];
+}
+
+/** Dữ liệu tạo một nhắc việc tự do do AI lập (đã được `AiRemindersService` kiểm quyền và giới hạn). */
+export interface AiReminderInput {
+  customerId: Types.ObjectId;
+  assigneeId: Types.ObjectId;
+  message: string;
+  remindAt: Date;
+  createdById: Types.ObjectId;
+  createdByName: string;
 }
 
 const ACTIVE_STATUSES = [ReminderStatus.PENDING, ReminderStatus.PROCESSING];
@@ -205,6 +219,59 @@ export class RemindersWriterService {
       now,
       session,
     );
+  }
+
+  /**
+   * Tạo nhắc việc tự do do AI lập, vào CÙNG transaction với audit. Mỗi lần tạo là một việc mới nên `dedupeKey` lấy từ
+   * `_id` vừa sinh (duy nhất theo cấu tạo); chống gửi lặp do client retry là việc của `Idempotency-Key` ở tầng route,
+   * không phải của khóa này. Người nhận thật sự vẫn tính lại lúc gửi (`evaluateCustom`), `recipientIds` chỉ là ảnh chụp.
+   */
+  async createAiReminder(
+    input: AiReminderInput,
+    now: Date,
+    session: ClientSession,
+  ): Promise<ReminderDocument> {
+    const _id = new Types.ObjectId();
+    const [created] = await this.reminderModel.create(
+      [
+        {
+          _id,
+          type: ReminderType.CUSTOM,
+          customerId: input.customerId,
+          refId: null,
+          recipientIds: [input.assigneeId],
+          priorityRecipientId: null,
+          fireAt: input.remindAt,
+          dueAt: input.remindAt,
+          status: ReminderStatus.PENDING,
+          dedupeKey: `CUSTOM:${String(_id)}`,
+          source: ReminderSource.AI,
+          message: input.message,
+          assigneeId: input.assigneeId,
+          createdById: input.createdById,
+          createdByName: input.createdByName,
+        },
+      ],
+      { session },
+    );
+    return created;
+  }
+
+  /** Số nhắc AI còn chờ gửi (PENDING/PROCESSING) của một người nhận về một khách; để chặn AI nhắc dồn dập. */
+  countPendingAi(
+    customerId: Types.ObjectId,
+    assigneeId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<number> {
+    return this.reminderModel
+      .countDocuments({
+        customerId,
+        assigneeId,
+        source: ReminderSource.AI,
+        status: { $in: ACTIVE_STATUSES },
+      })
+      .session(session)
+      .exec();
   }
 
   /** Hủy MỌI nhắc chưa gửi của một khách (xóa mềm, ẩn danh hóa). Trả số nhắc đã hủy. */

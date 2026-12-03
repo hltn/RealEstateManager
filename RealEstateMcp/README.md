@@ -1,8 +1,9 @@
 # RealEstateMcp
 
 MCP server (Model Context Protocol) cho phép AI harness (Dify, Claude Code) **đọc** dữ liệu CRM của Real Estate Manager
-thông qua REST API của `RealEstateBackendApp`. Hiện có 19 tool đọc và **một tool ghi duy nhất** là `create_care_log`
-(ghi một dòng nhật ký chăm sóc cho khách). Không có DELETE, PUT, PATCH.
+thông qua REST API của `RealEstateBackendApp`. Hiện có 19 tool đọc và **hai tool ghi**: `create_care_log`
+(ghi một dòng nhật ký chăm sóc cho khách) và `create_reminder` (nhắc một nhân viên về một khách, không ghi gì lên khách).
+Không có DELETE, PUT, PATCH.
 
 Gói này là anh em với `RealEstateBackendApp`, không đụng vào backend hay `RealEstateApp`. Nó chỉ là một client của
 backend: mọi quyền hạn vẫn do backend quyết định theo user dịch vụ của Agent credential.
@@ -35,6 +36,7 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
 | Dự án | `list_projects`, `get_project` | `/crm/projects`, `/crm/projects/:id` |
 | Danh mục | `list_areas`, `list_lead_sources`, `list_customer_statuses`, `list_contact_results`, `list_tags` | `/crm/areas`, `/crm/lead-sources`, `/crm/customer-statuses`, `/crm/contact-results`, `/crm/tags` |
 | **Ghi** | `create_care_log` (scope `WRITE_CARE_LOG`) | `POST /crm/customers/:id/care-logs` |
+| **Ghi** | `create_reminder` (scope `PROPOSE`) | `POST /crm/reminders` |
 
 ## Tool ghi `create_care_log`
 
@@ -66,7 +68,24 @@ audit `CARE_LOG_CREATED` có nguồn `AI`, actor là user dịch vụ đó. Tác
    của nhóm), **hoặc** nằm trong care team của khách (`POST /api/v1/crm/customers/:id/care-team/members`), **hoặc** là
    người tạo khách. Chỉ khai `teamIds` (làm thành viên nhóm) là **chưa đủ**: backend trả 404 `CUSTOMER_NOT_FOUND`.
    STAFF hay MANAGER ngoài phạm vi đều nhận 404 này và MCP chuyển nguyên lỗi.
-3. Backend hiện **chưa kiểm** scope `WRITE_CARE_LOG` ở route REST (xem mục "Giới hạn đã biết"); việc chặn nằm ở MCP.
+3. Backend tự ép scope (claim `agentScopes` trong JWT, bảng `agent-scope-policy.ts`): gọi thẳng REST bằng JWT thiếu scope cũng bị 403 `AGENT_SCOPE_DENIED`.
+
+## Tool ghi `create_reminder`
+
+Giai đoạn 1 của chăm sóc khách bằng AI: AI chỉ **nhắc nhân viên**. Tool tạo một nhắc việc gửi cho **một** nhân viên về
+một khách vào giờ `remindAt`; **không** tạo nhật ký chăm sóc, **không** sửa khách, **không** nhắn tin cho khách. Tham số:
+`customerId`, `assigneeUserId`, `message` (1-300 ký tự, một dòng văn bản thuần, chứa token bị chặn), `remindAt` (ISO 8601 UTC,
+ở tương lai, không quá 90 ngày), `idempotencyKey` (tùy chọn, cùng ngữ nghĩa như `create_care_log`).
+
+- Cần scope `PROPOSE`; **không cần** `READ`. Backend tự chặn theo scope: JWT không có `PROPOSE` gọi `POST /crm/reminders`
+  nhận 403 `AGENT_SCOPE_DENIED`, và JWT chỉ có `PROPOSE` không gọi được route nào khác.
+- Người nhận phải thuộc care team của khách (hoặc là Quản lý nhóm chủ), đang hoạt động, không phải tài khoản dịch vụ;
+  nếu không backend trả 400 `USER_NOT_ASSIGNABLE`. User dịch vụ phải thấy được khách (như `create_care_log`), nếu không là 404.
+- Nhắc đi qua đường nhắc việc sẵn có: khi đến giờ, bộ gửi nhắc ghi thông báo cho người nhận qua `NotificationDispatcher`;
+  nội dung thông báo ghi rõ nguồn AI (tên user dịch vụ). Bản ghi nhắc có `source: AI`, `createdById`, `createdByName`, và audit
+  `REMINDER_CREATED` có nguồn `AI`.
+- Giới hạn: tối đa 3 nhắc AI đang chờ cho cùng (khách, người nhận) (409 `AI_REMINDER_LIMIT_EXCEEDED`); tối đa 20 yêu cầu mỗi
+  giờ cho mỗi credential (429 `RATE_LIMITED`).
 
 ## Biến môi trường
 
@@ -135,11 +154,11 @@ SDK client chính thức; chưa thử với giao diện Dify thật (xem phần 
 
 ## Quy tắc an toàn
 
-- Kiểu `ToolDef` chỉ cho hai dạng: tool đọc (`GET` + `READ`) và tool ghi (`POST` + `WRITE_CARE_LOG` + `idempotent: true`).
+- Kiểu `ToolDef` chỉ cho hai dạng: tool đọc (`GET` + `READ`) và tool ghi (`POST` + `WRITE_CARE_LOG` hoặc `PROPOSE` + `idempotent: true`).
   DELETE/PUT/PATCH không biểu diễn được (test `@ts-expect-error` khóa), và tool ghi mới phải được thêm vào danh sách cho
   phép trong `test/registry.test.ts` thì test mới qua.
-- Annotation MCP: tool đọc `readOnlyHint: true`; `create_care_log` `readOnlyHint: false, destructiveHint: false,
-  idempotentHint: true`.
+- Annotation MCP: tool đọc `readOnlyHint: true`; `create_care_log` và `create_reminder` `readOnlyHint: false,
+  destructiveHint: false, idempotentHint: true`.
 - Không có tool nào cho: DELETE, sửa/xóa nhật ký, xem số điện thoại đầy đủ (`phone-views`), CCCD, đồng ý dữ liệu, tạo khách, workflow,
   tin tức, cấu hình, xuất bản, user, nhóm, auth.
 - Bộ lọc đầu ra (`src/sanitize.ts`, danh sách cấm `DENIED_KEY_PATTERNS`): bỏ các khóa password, secret, token,
@@ -154,9 +173,6 @@ SDK client chính thức; chưa thử với giao diện Dify thật (xem phần 
 
 ## Giới hạn đã biết
 
-- Backend chưa ép scope `WRITE_CARE_LOG`: JWT của một credential chỉ có `READ` vẫn tạo được nhật ký nếu gọi thẳng
-  REST (đo được HTTP 201). Trong chế độ này MCP là chốt chặn duy nhất, nên **token `rem_...` chỉ nên nằm ở MCP/harness
-  tin cậy** và quyền thật của AI vẫn bị giới hạn bởi phạm vi khách của user dịch vụ. Nên bổ sung kiểm scope ở backend.
 - Dedupe 5 phút của backend: harness retry sau thời gian đó sẽ ghi trùng.
 
 ## Kiểm chứng

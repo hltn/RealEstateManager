@@ -256,6 +256,8 @@ export class ReminderDispatchService {
         return this.evaluateOccasion(reminder, customer, session);
       case ReminderType.STALE_CUSTOMER:
         return this.evaluateStale(reminder, customer);
+      case ReminderType.CUSTOM:
+        return this.evaluateCustom(reminder, customer, session);
     }
   }
 
@@ -439,6 +441,47 @@ export class ReminderDispatchService {
       title: 'Khách lâu chưa chăm sóc',
       body: `Khách ${customer.fullName} đã lâu chưa được chăm sóc`,
     });
+  }
+
+  /**
+   * Nhắc việc tự do do trợ lý AI tạo (`ReminderType.CUSTOM`): gửi cho ĐÚNG người được chỉ định, nhưng chỉ khi lúc gửi
+   * người đó vẫn còn trong tập người chăm sóc HIỆN TẠI (thành viên `careTeam` ACTIVE hoặc Manager ACTIVE nhóm chủ;
+   * QT8/FR-18/FR-19). Khác `APPOINTMENT_DUE`, KHÔNG nhận người tạo khách làm ngoại lệ vì luật tạo nhắc không cho.
+   * Dùng lại `FOLLOW_UP_DUE` (loại đã có nhãn trong Admin App) nên không thêm loại thông báo mới; nguồn AI hiện ở
+   * tiêu đề + nội dung (tên tài khoản AI chép lúc tạo). Vẫn đi qua `NotificationDispatcher`, không có đường gửi riêng.
+   */
+  private async evaluateCustom(
+    reminder: ReminderLean,
+    customer: DispatchCustomer,
+    session: ClientSession,
+  ): Promise<Decision> {
+    if (!reminder.assigneeId || !reminder.message) {
+      return { action: 'CANCEL' };
+    }
+    const isInCareTeam = (customer.careTeam ?? []).some((member) =>
+      member.userId.equals(reminder.assigneeId),
+    );
+    if (!isInCareTeam) {
+      const { ownerManagers } = await this.ownerTeam.buildOwnerRefs(
+        customer,
+        session,
+      );
+      const isOwnerManager = ownerManagers.some(
+        (ref) => ref.userId === String(reminder.assigneeId),
+      );
+      if (!isOwnerManager) return { action: 'CANCEL' };
+    }
+    const author = reminder.createdByName ?? 'Trợ lý AI';
+    return this.buildDecision(
+      reminder,
+      customer,
+      {
+        type: NotificationType.FOLLOW_UP_DUE,
+        title: 'Trợ lý AI nhắc việc',
+        body: `${author} nhắc về khách ${customer.fullName}: ${reminder.message}`,
+      },
+      [reminder.assigneeId],
+    );
   }
 
   /**

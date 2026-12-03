@@ -81,14 +81,20 @@ console.log(`Đã tạo credential ${cred.id} (tiền tố ${cred.tokenPrefix}),
 
 let client = await connect(cred.token);
 const tools = await client.listTools();
-const readTools = tools.tools.filter((t) => t.name !== 'create_care_log');
+const WRITE_NAMES = ['create_care_log', 'create_reminder'];
+const readTools = tools.tools.filter((t) => !WRITE_NAMES.includes(t.name));
 const writeTool = tools.tools.find((t) => t.name === 'create_care_log');
+const reminderTool = tools.tools.find((t) => t.name === 'create_reminder');
 console.log(`tools/list: ${tools.tools.length} tool, ${readTools.length} tool đọc readOnly=${readTools.every((t) => t.annotations?.readOnlyHint === true)}`);
-check(tools.tools.length === 20 && readTools.length === 19, 'liệt kê đủ 20 tool (19 đọc + create_care_log)');
+check(tools.tools.length === 21 && readTools.length === 19, 'liệt kê đủ 21 tool (19 đọc + create_care_log + create_reminder)');
 check(readTools.every((t) => t.annotations?.readOnlyHint === true), '19 tool đọc đều readOnlyHint=true');
 check(
   writeTool?.annotations?.readOnlyHint === false && writeTool?.annotations?.destructiveHint === false && writeTool?.annotations?.idempotentHint === true,
   'create_care_log: readOnlyHint=false, destructiveHint=false, idempotentHint=true',
+);
+check(
+  reminderTool?.annotations?.readOnlyHint === false && reminderTool?.annotations?.destructiveHint === false && reminderTool?.annotations?.idempotentHint === true,
+  'create_reminder: readOnlyHint=false, destructiveHint=false, idempotentHint=true',
 );
 
 const outputs = [];
@@ -270,6 +276,84 @@ check(
   direct.status === 403 && directJson.errorCode === 'AGENT_SCOPE_DENIED',
   '(3) backend tự chặn: JWT credential chỉ READ gọi thẳng REST ghi nhật ký bị 403 AGENT_SCOPE_DENIED',
 );
+
+// ===== Bước 5: tool GHI create_reminder (scope PROPOSE: AI chỉ NHẮC nhân viên) trên backend thật =====
+console.log('\n=== create_reminder (AI nhắc nhân viên) ===');
+const remMarker = `verify-remind-${Date.now()}`;
+const remindersOf = (customerId, assigneeId) =>
+  mdb.collection('reminders').find({ customerId: oid(customerId), assigneeId: oid(assigneeId), source: 'AI' }).toArray();
+const remindAt = new Date(Date.now() + 86_400_000).toISOString();
+const staff1Id = state.users.staff1.id;
+// Người nhận phải thuộc nhóm chăm sóc của khách: thêm staff1 (đã ở đó thì backend trả 409, bỏ qua).
+await call('POST', `/crm/customers/${first.id}/care-team/members`, { userIds: [staff1Id] }).catch((e) => {
+  if (!/ALREADY_IN_CARE_TEAM/.test(String(e))) throw e;
+});
+const rp = await createCredential('MCP e2e nhac', ['READ', 'PROPOSE']);
+await addTeamManagers(rp.serviceUserId);
+const rpName = 'Trợ lý AI - MCP e2e nhac';
+const rpClient = await connect(rp.token);
+const remind = async (args, expectError = false) => {
+  const result = await rpClient.callTool({ name: 'create_reminder', arguments: args });
+  const out = text(result);
+  show(`create_reminder ${JSON.stringify(args).slice(0, 160)}${result.isError ? ' [isError]' : ''}`, out);
+  check(Boolean(result.isError) === expectError, `create_reminder: ${expectError ? 'lỗi như mong đợi' : 'thành công'}`);
+  return out;
+};
+
+// (R1) Tạo nhắc cho staff1 trong care team: backend ghi nhắc CUSTOM nguồn AI, người tạo là user dịch vụ, audit nguồn AI.
+const remArgs = { customerId: first.id, assigneeUserId: staff1Id, message: `Gọi lại khách về lịch xem nhà (${remMarker}-A)`, remindAt };
+const outR = JSON.parse(await remind({ ...remArgs, idempotencyKey: `verify-${remMarker}` })).data;
+check(outR?.source === 'AI' && outR?.status === 'PENDING', `(R1) phản hồi gọn: source=${outR?.source} status=${outR?.status}`);
+const rowR = await mdb.collection('reminders').findOne({ _id: oid(outR.id) });
+check(
+  rowR?.type === 'CUSTOM' && rowR?.source === 'AI' && String(rowR?.createdById) === rp.serviceUserId && rowR?.createdByName === rpName && String(rowR?.assigneeId) === staff1Id,
+  `(R1) Mongo: type=${rowR?.type} source=${rowR?.source} createdByName="${rowR?.createdByName}" assignee=staff1`,
+);
+const auditR = await mdb.collection('crm_audit_logs').findOne({ entityId: oid(outR.id), action: 'REMINDER_CREATED' });
+check(auditR?.source === 'AI' && String(auditR?.actorId) === rp.serviceUserId, `(R1) audit REMINDER_CREATED nguồn=${auditR?.source}, actor là user dịch vụ`);
+check((await mdb.collection('care_logs').countDocuments({ content: { $regex: remMarker } })) === 0, '(R1) tool nhắc KHÔNG tạo nhật ký chăm sóc nào');
+
+// (R2) Cùng idempotencyKey lần hai: cùng id, vẫn chỉ MỘT nhắc có dấu vết của lần gọi này.
+const outR2 = JSON.parse(await remind({ ...remArgs, idempotencyKey: `verify-${remMarker}` })).data;
+const rowsR = (await remindersOf(first.id, staff1Id)).filter((r) => String(r.message).includes(remMarker));
+check(outR2?.id === outR?.id && rowsR.length === 1, `(R2) cùng idempotencyKey hai lần: cùng id (${outR2?.id === outR?.id}), ${rowsR.length} nhắc trong Mongo`);
+
+// (R3) Người nhận ngoài nhóm chăm sóc (staff2 của nhóm 2) và chính tài khoản AI đều bị từ chối, không có nhắc mới.
+const beforeCount = await mdb.collection('reminders').countDocuments({ customerId: oid(first.id), source: 'AI' });
+const outOut = await remind({ ...remArgs, assigneeUserId: state.users.staff2.id, message: `ngoài nhóm (${remMarker}-B)` }, true);
+check(/"statusCode":400/.test(outOut) && /USER_NOT_ASSIGNABLE/.test(outOut) && /NOT_IN_CARE_TEAM/.test(outOut), '(R3) người nhận ngoài nhóm: 400 USER_NOT_ASSIGNABLE (NOT_IN_CARE_TEAM)');
+const outSelf = await remind({ ...remArgs, assigneeUserId: rp.serviceUserId, message: `tự nhắc mình (${remMarker}-C)` }, true);
+check(/USER_NOT_ASSIGNABLE/.test(outSelf) && /SERVICE_ACCOUNT/.test(outSelf), '(R3) AI tự nhắc chính mình: USER_NOT_ASSIGNABLE (SERVICE_ACCOUNT)');
+check((await mdb.collection('reminders').countDocuments({ customerId: oid(first.id), source: 'AI' })) === beforeCount, '(R3) không có nhắc nào được tạo thêm');
+
+// Đầu vào xấu bị chặn trước backend.
+await remind({ ...remArgs, message: 'dòng 1\ndòng 2' }, true);
+await remind({ ...remArgs, message: `lộ token rem_${'a'.repeat(30)}` }, true);
+await remind({ ...remArgs, remindAt: 'ngày mai' }, true);
+await rpClient.close();
+
+// (R4) Credential KHÔNG có PROPOSE bị MCP chặn (cred: READ; rw: READ + WRITE_CARE_LOG), không có nhắc nào mới.
+for (const [label, c] of [['chỉ READ', cred], ['READ + WRITE_CARE_LOG', rw]]) {
+  const cl = await connect(c.token);
+  const res = await cl.callTool({ name: 'create_reminder', arguments: { ...remArgs, message: `không có PROPOSE (${remMarker}-N)` } });
+  show(`(R4) create_reminder với credential ${label}`, text(res));
+  check(Boolean(res.isError) && text(res).includes('MCP_SCOPE_DENIED'), `(R4) credential ${label}: MCP_SCOPE_DENIED`);
+  await cl.close();
+}
+check((await mdb.collection('reminders').countDocuments({ message: { $regex: `${remMarker}-N` } })) === 0, '(R4) không có nhắc nào được tạo');
+
+// (R5) Backend tự chặn theo scope: JWT đổi từ credential READ + WRITE_CARE_LOG gọi thẳng REST tạo nhắc bị 403.
+const exRw = await fetch(`${api}/auth/agent-tokens/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: rw.token }) });
+const exRwJson = await exRw.json();
+const directRem = await fetch(`${api}/crm/reminders`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', authorization: `Bearer ${(exRwJson.data ?? exRwJson).accessToken}`, 'x-idempotency-key': `verify-${remMarker}-direct` },
+  body: JSON.stringify({ ...remArgs, message: `gọi thẳng REST (${remMarker}-D)` }),
+});
+const directRemJson = await directRem.json();
+console.log(`POST thẳng /crm/reminders bằng JWT credential READ+WRITE_CARE_LOG -> HTTP ${directRem.status} ${directRemJson.errorCode ?? ''}`);
+check(directRem.status === 403 && directRemJson.errorCode === 'AGENT_SCOPE_DENIED', '(R5) backend tự chặn: JWT không có PROPOSE gọi thẳng REST tạo nhắc bị 403 AGENT_SCOPE_DENIED');
+check((await mdb.collection('reminders').countDocuments({ message: { $regex: `${remMarker}-D` } })) === 0, '(R5) không có nhắc nào được tạo');
 
 await mongo.close();
 

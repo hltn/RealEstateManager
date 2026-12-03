@@ -168,7 +168,7 @@ describe('MCP server qua giao thức thật (InMemoryTransport + SDK client)', (
       TOOLS.map((t) => t.name).sort(),
     );
     for (const t of tools) {
-      if (t.name === 'create_care_log') {
+      if (t.name === 'create_care_log' || t.name === 'create_reminder') {
         expect(t.annotations).toMatchObject({
           readOnlyHint: false,
           destructiveHint: false,

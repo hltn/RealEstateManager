@@ -37,6 +37,8 @@ export enum ErrorCode {
   CUSTOMER_PURGE_IN_PROGRESS = 'CUSTOMER_PURGE_IN_PROGRESS',
   /** Thêm ở v1.0.5 (FR-04): xem/gọi số của khách không có SĐT (`phone` null) — không có gì để xem, không ghi `PHONE_VIEWED`. */
   CUSTOMER_PHONE_NOT_SET = 'CUSTOMER_PHONE_NOT_SET',
+  /** Thêm ở MCP Giai đoạn 1: AI đã có đủ nhắc đang chờ cho cùng người nhận về cùng một khách; chờ gửi xong mới tạo thêm. */
+  AI_REMINDER_LIMIT_EXCEEDED = 'AI_REMINDER_LIMIT_EXCEEDED',
   VERSION_CONFLICT = 'VERSION_CONFLICT',
   IDEMPOTENCY_IN_PROGRESS = 'IDEMPOTENCY_IN_PROGRESS',
   ALREADY_IN_CARE_TEAM = 'ALREADY_IN_CARE_TEAM',

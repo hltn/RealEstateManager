@@ -1,5 +1,10 @@
 import { Types } from 'mongoose';
 import { AppointmentStatus } from '../appointments/appointment.constants';
+import {
+  ReminderSource,
+  ReminderStatus,
+  ReminderType,
+} from './reminder.constants';
 import { RemindersWriterService } from './reminders-writer.service';
 
 const oid = () => new Types.ObjectId();
@@ -9,6 +14,12 @@ const build = () => {
     bulkWrite: jest.fn().mockResolvedValue({}),
     updateMany: jest.fn().mockReturnValue({ exec: () => Promise.resolve({}) }),
     find: jest.fn(),
+    create: jest.fn((docs: Array<Record<string, unknown>>) =>
+      Promise.resolve(docs),
+    ),
+    countDocuments: jest.fn().mockReturnValue({
+      session: () => ({ exec: () => Promise.resolve(2) }),
+    }),
   };
   const service = new RemindersWriterService(
     reminderModel as never,
@@ -70,5 +81,77 @@ describe('RemindersWriterService.syncAppointment: recipientIds (FR-30)', () => {
       session,
     );
     expect(recipientsOf(reminderModel)).toEqual([[b]]);
+  });
+});
+
+describe('RemindersWriterService: nhắc việc do AI tạo', () => {
+  it('createAiReminder ghi loại CUSTOM, nguồn AI, PENDING, dedupeKey theo _id và chép tên người tạo', async () => {
+    const { service, reminderModel } = build();
+    const input = {
+      customerId: oid(),
+      assigneeId: oid(),
+      message: 'Gọi lại khách',
+      remindAt: new Date('2026-10-02T01:00:00.000Z'),
+      createdById: oid(),
+      createdByName: 'Trợ lý AI',
+    };
+
+    await service.createAiReminder(input, now, session);
+
+    const [docs, options] = reminderModel.create.mock.calls[0] as [
+      Array<Record<string, unknown>>,
+      { session: unknown },
+    ];
+    expect(options.session).toBe(session);
+    expect(docs).toHaveLength(1);
+    expect(docs[0]).toMatchObject({
+      type: ReminderType.CUSTOM,
+      source: ReminderSource.AI,
+      status: ReminderStatus.PENDING,
+      customerId: input.customerId,
+      assigneeId: input.assigneeId,
+      recipientIds: [input.assigneeId],
+      message: 'Gọi lại khách',
+      fireAt: input.remindAt,
+      dueAt: input.remindAt,
+      createdById: input.createdById,
+      createdByName: 'Trợ lý AI',
+    });
+    expect(docs[0].dedupeKey).toBe(`CUSTOM:${String(docs[0]._id)}`);
+  });
+
+  it('hai nhắc AI cùng nội dung có dedupeKey khác nhau (chống gửi lặp là việc của Idempotency-Key)', async () => {
+    const { service, reminderModel } = build();
+    const input = {
+      customerId: oid(),
+      assigneeId: oid(),
+      message: 'Gọi lại khách',
+      remindAt: new Date('2026-10-02T01:00:00.000Z'),
+      createdById: oid(),
+      createdByName: 'Trợ lý AI',
+    };
+    await service.createAiReminder(input, now, session);
+    await service.createAiReminder(input, now, session);
+    const keys = reminderModel.create.mock.calls.map(
+      (call) => (call[0] as Array<{ dedupeKey: string }>)[0].dedupeKey,
+    );
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it('countPendingAi chỉ đếm nhắc AI còn chờ (PENDING/PROCESSING) theo khách và người nhận', async () => {
+    const { service, reminderModel } = build();
+    const customerId = oid();
+    const assigneeId = oid();
+
+    await expect(
+      service.countPendingAi(customerId, assigneeId, session),
+    ).resolves.toBe(2);
+
+    expect(reminderModel.countDocuments).toHaveBeenCalledWith({
+      customerId,
+      assigneeId,
+      source: ReminderSource.AI,
+      status: { $in: [ReminderStatus.PENDING, ReminderStatus.PROCESSING] },
+    });
   });
 });

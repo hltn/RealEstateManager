@@ -92,6 +92,7 @@ Danh sách khách chỉ trả `phoneMasked`. Tool đọc không được lộ s�
 
 | Tool | Route backend |
 |---|---|
+| `create_reminder` (scope `PROPOSE`, đã làm) | `POST crm/reminders`: nhắc **một nhân viên** về một khách; không tạo nhật ký, không sửa khách |
 | `propose_appointment` | Soạn đề xuất, **nhân viên tạo** `POST crm/appointments` |
 | `update_customer_status` | `PATCH crm/customers/:id/status` |
 | `update_customer_criteria` | `PATCH crm/customers/:id/criteria` |
@@ -103,7 +104,7 @@ Lý do `propose_appointment` thay cho tạo trực tiếp: lịch hẹn chỉ ng
 
 Việc quản lý, upload và chạy workflow chăm sóc do hệ thống bên ngoài đảm nhiệm (ở phía harness). Backend và MCP **không có** endpoint hay tool nào về workflow (không `care-workflows/*`, không màn quản lý workflow cho Admin). Harness tự xác định khách nào đến bước nào bằng các tool đọc ở đợt 1 (`list_customers`, `list_care_logs`, `get_daily_tasks`…).
 
-Còn lại một câu hỏi mở, không thuộc workflow: để nhắc nhân viên (giai đoạn 1), harness cần một cách tạo nhắc. Hiện `reminders` chỉ có scanner và dispatch nội bộ, chưa có controller HTTP. Hướng gợi ý là một endpoint `POST crm/reminders` đi qua `NotificationDispatcher`, quyết định ở đợt 3.
+Quyết định về nhắc nhân viên (giai đoạn 1: AI chỉ nhắc): thêm `POST crm/reminders` (body chỉ `customerId`, `assigneeUserId`, `message`, `remindAt`) và scope `PROPOSE` chỉ mở đúng route này. Nhắc dùng lại schema và đường quét/gửi của `reminders` (loại `CUSTOM`, nguồn `AI`), việc gửi vẫn đi qua `NotificationDispatcher`. Người nhận phải thuộc care team của khách (hoặc là Quản lý nhóm chủ), đang hoạt động, không phải tài khoản dịch vụ; tối đa 3 nhắc AI đang chờ cho mỗi cặp (khách, người nhận) và 20 yêu cầu mỗi giờ cho mỗi credential.
 
 ### Không đưa vào MCP
 
@@ -132,7 +133,7 @@ Còn lại một câu hỏi mở, không thuộc workflow: để nhắc nhân vi
 | 5 | Đợt 3: luồng đề xuất rồi xác nhận, và quyết định endpoint tạo nhắc (`POST crm/reminders`) | Chạy thử trên stack e2e |
 | 6 | Giai đoạn 2 chăm sóc: kênh Zalo ở backend qua `NotificationDispatcher` | Tài liệu riêng |
 
-Trạng thái (2026-12-03): bước 1 xong (`f8de017`), bước 2 xong với 19 tool chỉ đọc (`RealEstateMcp/`), bước 3 xong (`9851fdd`), bước 4 xong (`create_care_log`).
+Trạng thái (2026-12-03): bước 1 xong (`f8de017`), bước 2 xong với 19 tool chỉ đọc (`RealEstateMcp/`), bước 3 xong (`9851fdd`), bước 4 xong (`create_care_log`), bước 5 xong phần endpoint tạo nhắc (`POST crm/reminders`, scope `PROPOSE`, tool `create_reminder`); luồng đề xuất rồi xác nhận còn lại chưa làm.
 
 **Ba điều test khóa ở bước 2:** không tool nào ánh xạ tới `DELETE`, mọi tool ánh xạ tới route có thật trong Swagger, kết quả không lộ trường `select: false` hay số điện thoại đầy đủ.
 
