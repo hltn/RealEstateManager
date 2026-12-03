@@ -27,6 +27,7 @@
 | 👥 [`06_Module_Customer_Management/`](06_Module_Customer_Management/README.md) | Quản lý và chăm sóc khách hàng (module mới) |
 | 📱 [`07_Frontend_Mobile/`](07_Frontend_Mobile/README.md) | Ứng dụng di động React Native và thiết kế UI |
 | 🏷️ [`08_Quan_Ly_Phien_Ban/`](08_Quan_Ly_Phien_Ban/README.md) | Mục lục phiên bản (hệ thống, ứng dụng, tài liệu), quy trình phát hành, việc cần sửa sau test production |
+| 🤖 [`09_Module_MCP_AI_Harness/`](09_Module_MCP_AI_Harness/01_Ke_Hoach_MCP_Server.md) | MCP server cho AI harness (Dify…): kế hoạch, Agent credential, danh sách tool (bản nháp) |
 | 🗄️ [`archive/`](archive/README.md) | Tài liệu lịch sử: intent, spec/plan theo ngày, mockup |
 | 🧩 [`_templates/`](_templates/) | Mẫu cho tài liệu mới |
 
