@@ -20,6 +20,8 @@ export enum ErrorCode {
   INSUFFICIENT_ROLE = 'INSUFFICIENT_ROLE',
   NATIONAL_ID_FORBIDDEN = 'NATIONAL_ID_FORBIDDEN',
   CARE_TEAM_ACTION_FORBIDDEN = 'CARE_TEAM_ACTION_FORBIDDEN',
+  /** Thêm ở MCP: JWT của Agent credential gọi route/method nằm ngoài scope của credential (bảng ở `agent-scope-policy.ts`). */
+  AGENT_SCOPE_DENIED = 'AGENT_SCOPE_DENIED',
   // 404
   CUSTOMER_NOT_FOUND = 'CUSTOMER_NOT_FOUND',
   RESOURCE_NOT_FOUND = 'RESOURCE_NOT_FOUND',

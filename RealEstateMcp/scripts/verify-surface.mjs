@@ -255,8 +255,8 @@ for (const who of ['admin', 'staff1']) {
   check(res.status === 201 && row?.source === 'WEB', `(5) ${who} gửi X-Client-Type: ai được ghi là WEB`);
 }
 
-// Ghi nhận khoảng hở (không phải khẳng định): backend KHÔNG kiểm scope WRITE_CARE_LOG, chỉ MCP kiểm. JWT đổi từ credential
-// chỉ có READ vẫn ghi được nhật ký nếu gọi thẳng REST (bỏ qua MCP).
+// Backend tự chặn theo scope (claim agentScopes trong JWT), không chỉ MCP: JWT đổi từ credential chỉ có READ
+// gọi thẳng REST (bỏ qua MCP) để ghi nhật ký phải bị 403 AGENT_SCOPE_DENIED.
 const ex = await fetch(`${api}/auth/agent-tokens/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: cred.token }) });
 const exJson = await ex.json();
 const direct = await fetch(`${api}/crm/customers/${first.id}/care-logs`, {
@@ -264,7 +264,12 @@ const direct = await fetch(`${api}/crm/customers/${first.id}/care-logs`, {
   headers: { 'content-type': 'application/json', authorization: `Bearer ${(exJson.data ?? exJson).accessToken}` },
   body: JSON.stringify({ content: `gọi thẳng REST bằng JWT của credential chỉ READ (${marker}-D)`, contactChannel: 'CALL' }),
 });
-console.log(`KHOẢNG HỞ BACKEND (ghi nhận): POST thẳng REST bằng JWT của credential scope=${JSON.stringify(cred.scopes)} -> HTTP ${direct.status}`);
+const directJson = await direct.json();
+console.log(`POST thẳng REST bằng JWT của credential scope=${JSON.stringify(cred.scopes)} -> HTTP ${direct.status} ${directJson.errorCode ?? ''}`);
+check(
+  direct.status === 403 && directJson.errorCode === 'AGENT_SCOPE_DENIED',
+  '(3) backend tự chặn: JWT credential chỉ READ gọi thẳng REST ghi nhật ký bị 403 AGENT_SCOPE_DENIED',
+);
 
 await mongo.close();
 

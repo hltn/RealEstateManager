@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -8,6 +9,9 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { FastifyRequest } from 'fastify';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { ErrorCode } from '../exceptions/error-codes';
+import { BusinessException } from '../exceptions/business.exception';
+import { isAgentRequestAllowed } from './agent-scope-policy';
 
 /**
  * FastifyRequest không có sẵn field `user` — mở rộng bằng type riêng để gắn
@@ -71,6 +75,16 @@ export class JwtAuthGuard implements CanActivate {
     const headers = request.headers as Record<string, unknown>;
     if (payload.agentCredentialId) {
       headers['x-client-type'] = 'ai';
+      // Backend tự chặn theo scope trong JWT (không dựa vào MCP server). JWT cũ không có claim = không scope nào.
+      if (
+        !isAgentRequestAllowed(payload.agentScopes, request.method, request.url)
+      ) {
+        throw new BusinessException(
+          ErrorCode.AGENT_SCOPE_DENIED,
+          'Agent credential không có scope cho thao tác này',
+          HttpStatus.FORBIDDEN,
+        );
+      }
     } else if (String(headers['x-client-type']).toLowerCase() === 'ai') {
       headers['x-client-type'] = 'web';
     }

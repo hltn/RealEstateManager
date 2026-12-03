@@ -24,6 +24,9 @@ import { REDIS_CLIENT } from '../../shared/redis/redis.constants';
 import { AuthModule } from '../auth/auth.module';
 import { CrmAuditLogService } from '../crm/audit-logs/crm-audit-log.service';
 import { CrmActorService } from '../crm/common/access/crm-actor.service';
+import { CrmRateLimitService } from '../crm/common/security/crm-rate-limit.service';
+import { CrmModule } from '../crm/crm.module';
+import { CrmSeedService } from '../crm/seed/crm-seed.service';
 import { AgentCredentialsModule } from './agent-credentials.module';
 
 jest.setTimeout(240_000);
@@ -126,6 +129,9 @@ describe('Agent credential (AuthModule + AgentCredentialsModule thật)', () => 
 
   beforeAll(async () => {
     process.env.AUTH_LOGIN_THROTTLE_LIMIT = '10000';
+    // CRM thật để chứng minh scope chặn/cho qua trên route care-logs thật.
+    process.env.CRM_ENABLED = 'true';
+    process.env.CRM_PII_ENCRYPTION_KEY = 'ab'.repeat(32);
     replSet = await createMemoryReplSet();
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -138,6 +144,7 @@ describe('Agent credential (AuthModule + AgentCredentialsModule thật)', () => 
         FeatureFlagModule,
         AuthModule,
         AgentCredentialsModule,
+        CrmModule,
       ],
     })
       // Không cần Redis thật: tránh tự kết nối Redis của máy.
@@ -183,6 +190,8 @@ describe('Agent credential (AuthModule + AgentCredentialsModule thật)', () => 
       connection.modelNames().map((name) => connection.model(name).init()),
     );
 
+    await app.get(CrmSeedService).seedAll();
+
     ids.admin = await insertUser('admin@agent.test', 'ADMIN');
     ids.staff = await insertUser('staff@agent.test', 'STAFF');
     ids.manager = await insertUser('manager@agent.test', 'MANAGER');
@@ -193,6 +202,8 @@ describe('Agent credential (AuthModule + AgentCredentialsModule thật)', () => 
 
   afterAll(async () => {
     delete process.env.AUTH_LOGIN_THROTTLE_LIMIT;
+    delete process.env.CRM_ENABLED;
+    delete process.env.CRM_PII_ENCRYPTION_KEY;
     await app?.close();
     await replSet?.stop();
   });
@@ -530,5 +541,146 @@ describe('Agent credential (AuthModule + AgentCredentialsModule thật)', () => 
         expect((await send(method, url, null, body)).status).toBe(401);
       },
     );
+  });
+  describe('backend tự chặn theo scope của JWT agent (không cần qua MCP)', () => {
+    const careLogBody = { content: 'Gọi lại khách', contactChannel: 'CALL' };
+    let customerId: string;
+
+    /** Tạo credential với `scopes`, mời user dịch vụ vào nhóm chăm sóc của khách, đổi token thật, trả JWT agent. */
+    const agentJwt = async (scopes: string[]): Promise<string> => {
+      const created = await createCredential({
+        name: `Scope ${scopes.join('+')}`,
+        scopes,
+      });
+      expect(created.status).toBe(201);
+      // Nhân viên chỉ thấy khách trong nhóm chăm sóc của mình: không mời thì GET/POST đều 404 chứ không tới được scope.
+      const invite = await send(
+        'POST',
+        `/crm/customers/${customerId}/care-team/members`,
+        tokens.admin,
+        { userIds: [created.body.data.serviceUserId] },
+      );
+      expect(invite.status).toBe(201);
+      const res = await exchange(created.body.data.token);
+      expect(res.status).toBe(201);
+      return res.body.accessToken as string;
+    };
+
+    beforeAll(async () => {
+      // Redis là stub nên rate-limit CRM (mời thành viên, tạo khách) không chạy được; chỉ bỏ qua bộ đếm.
+      jest
+        .spyOn(CrmRateLimitService.prototype, 'consume')
+        .mockResolvedValue(undefined);
+      const res = await send('POST', '/crm/customers', tokens.admin, {
+        fullName: 'Khách thử scope',
+        phone: '0913000111',
+      });
+      expect(res.status).toBe(201);
+      customerId = res.body.data.id;
+    });
+
+    afterAll(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('credential chỉ READ: GET được (200), POST care-logs bị 403 AGENT_SCOPE_DENIED và không tạo nhật ký', async () => {
+      const jwtRead = await agentJwt(['READ']);
+
+      const list = await send('GET', `/crm/customers/${customerId}`, jwtRead);
+      expect(list.status).toBe(200);
+
+      const post = await send(
+        'POST',
+        `/crm/customers/${customerId}/care-logs`,
+        jwtRead,
+        careLogBody,
+      );
+      expect(post.status).toBe(403);
+      expect(post.body.errorCode).toBe('AGENT_SCOPE_DENIED');
+      expect(
+        await connection
+          .collection('care_logs')
+          .countDocuments({ customerId: new Types.ObjectId(customerId) }),
+      ).toBe(0);
+
+      // Đường vòng ra ngoài bảng: đăng xuất cũng bị chặn.
+      const logout = await send('POST', '/auth/logout', jwtRead);
+      expect(logout.status).toBe(403);
+      expect(logout.body.errorCode).toBe('AGENT_SCOPE_DENIED');
+    });
+
+    it('credential READ + WRITE_CARE_LOG: POST care-logs được (201), nguồn ghi là AI; route ghi khác vẫn 403', async () => {
+      const jwtWrite = await agentJwt(['READ', 'WRITE_CARE_LOG']);
+
+      const post = await send(
+        'POST',
+        `/crm/customers/${customerId}/care-logs`,
+        jwtWrite,
+        careLogBody,
+      );
+      expect(post.status).toBe(201);
+      const stored = (await connection
+        .collection('care_logs')
+        .findOne({ _id: new Types.ObjectId(post.body.data.id) })) as any;
+      expect(stored.content).toBe(careLogBody.content);
+
+      const phone = await send(
+        'POST',
+        `/crm/customers/${customerId}/phone-views`,
+        jwtWrite,
+      );
+      expect(phone.status).toBe(403);
+      expect(phone.body.errorCode).toBe('AGENT_SCOPE_DENIED');
+    });
+
+    it('credential chỉ WRITE_CARE_LOG: POST được nhưng GET bị 403 (không có READ)', async () => {
+      const jwtOnlyWrite = await agentJwt(['WRITE_CARE_LOG']);
+
+      expect(
+        (
+          await send(
+            'POST',
+            `/crm/customers/${customerId}/care-logs`,
+            jwtOnlyWrite,
+            careLogBody,
+          )
+        ).status,
+      ).toBe(201);
+      const get = await send(
+        'GET',
+        `/crm/customers/${customerId}`,
+        jwtOnlyWrite,
+      );
+      expect(get.status).toBe(403);
+      expect(get.body.errorCode).toBe('AGENT_SCOPE_DENIED');
+    });
+
+    it('JWT agent cấp trước khi có claim agentScopes (ký thẳng, không scope) bị từ chối cả GET', async () => {
+      const created = await createCredential({ name: 'Token cũ' });
+      const legacy = jwt.sign(
+        {
+          sub: created.body.data.serviceUserId,
+          email: 'legacy@agents.invalid',
+          role: 'STAFF',
+          roles: ['STAFF'],
+          agentCredentialId: created.body.data._id,
+        },
+        { expiresIn: '10m' },
+      );
+      const res = await send('GET', `/crm/customers/${customerId}`, legacy);
+      expect(res.status).toBe(403);
+      expect(res.body.errorCode).toBe('AGENT_SCOPE_DENIED');
+    });
+
+    it('người dùng thường không bị ảnh hưởng: JWT thường vẫn ghi được care-logs', async () => {
+      // JWT thường (không có agentCredentialId) gọi route ghi như bình thường.
+      const res = await send(
+        'POST',
+        `/crm/customers/${customerId}/care-logs`,
+        tokens.admin,
+        careLogBody,
+      );
+      expect(res.status).toBe(201);
+    });
   });
 });

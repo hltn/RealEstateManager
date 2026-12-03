@@ -45,7 +45,7 @@ Mô hình theo Application Passwords của WordPress, bổ sung phạm vi và h�
 
 **Quản lý (Admin App):** danh sách, tạo, xoay vòng, thu hồi, xem lần dùng cuối. Chỉ Admin, có audit, màn tải có Skeleton, React Query. Đồng bộ giao diện sang prototype `stnd-crm-unified`.
 
-**Phạm vi đợt 1:** chia theo nhóm tool. Đưa `scopes` vào claim JWT để backend tự chặn là việc làm sau.
+**Phạm vi đợt 1:** chia theo nhóm tool. Backend tự chặn theo scope: `scopes` nằm trong claim `agentScopes` của JWT, và `JwtAuthGuard` đối chiếu từng request với bảng duy nhất `RealEstateBackendApp/src/common/guards/agent-scope-policy.ts` (GET cần `READ`; route ghi chỉ khi bảng liệt kê cho scope đó; còn lại 403 `AGENT_SCOPE_DENIED`). JWT agent cấp trước khi có claim bị coi là không có scope.
 
 ## 3. Lịch sử và audit hiển thị ai
 

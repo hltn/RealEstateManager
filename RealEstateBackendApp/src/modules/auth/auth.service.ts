@@ -187,7 +187,11 @@ export class AuthService implements OnModuleInit {
    */
   private async signAccessToken(
     user: UserDocument,
-    agent?: { credentialId: string; expiresIn: string },
+    agent?: {
+      credentialId: string;
+      scopes: AgentScope[];
+      expiresIn: string;
+    },
   ): Promise<string> {
     const roles = rolesOf(user);
     const payload = {
@@ -195,8 +199,14 @@ export class AuthService implements OnModuleInit {
       email: user.email,
       role: highestRole(roles) ?? user.role,
       roles,
-      // Claim này là căn cứ để JwtAuthGuard gán nguồn `AI` (không tin header của client).
-      ...(agent ? { agentCredentialId: agent.credentialId } : {}),
+      // Claim này là căn cứ để JwtAuthGuard gán nguồn `AI` (không tin header của client);
+      // `agentScopes` để chính backend chặn route ngoài scope (agent-scope-policy.ts).
+      ...(agent
+        ? {
+            agentCredentialId: agent.credentialId,
+            agentScopes: agent.scopes,
+          }
+        : {}),
     };
     return agent
       ? this.jwtService.signAsync(payload, {
@@ -240,6 +250,7 @@ export class AuthService implements OnModuleInit {
       this.configService.get<string>('AGENT_ACCESS_EXPIRES_IN') || '10m';
     const accessToken = await this.signAccessToken(user, {
       credentialId: String(credential._id),
+      scopes: credential.scopes ?? [],
       expiresIn,
     });
 

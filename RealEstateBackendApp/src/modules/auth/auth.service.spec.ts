@@ -356,6 +356,8 @@ describe('AuthService (contract mục 16.1)', () => {
           sub: USER_ID,
           role: UserRole.STAFF,
           agentCredentialId: CRED_ID,
+          // Scope vào JWT để backend tự chặn route ngoài scope.
+          agentScopes: [AgentScope.READ],
         }),
         { expiresIn: '10m' },
       );
