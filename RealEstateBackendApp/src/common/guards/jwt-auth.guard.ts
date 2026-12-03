@@ -65,6 +65,15 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     request.user = payload;
+
+    // Chống giả nguồn: `X-Client-Type: ai` chỉ hợp lệ với JWT đổi từ Agent credential. Client thường gửi `ai`
+    // thì bị hạ về `web`; JWT của AI thì luôn bị ép thành `ai` dù header gửi gì. Mọi controller CRM đọc nguồn từ header này.
+    const headers = request.headers as Record<string, unknown>;
+    if (payload.agentCredentialId) {
+      headers['x-client-type'] = 'ai';
+    } else if (String(headers['x-client-type']).toLowerCase() === 'ai') {
+      headers['x-client-type'] = 'web';
+    }
     return true;
   }
 }

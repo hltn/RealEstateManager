@@ -21,6 +21,8 @@ export enum CrmAuditEntityType {
   CARE_TEAM_REQUEST = 'CARE_TEAM_REQUEST',
   /** Thêm ở M4: thẻ sở thích/nghề nghiệp. */
   TAG = 'TAG',
+  /** Thêm ở MCP bước 1: thông tin xác thực của AI (Agent credential). */
+  AGENT_CREDENTIAL = 'AGENT_CREDENTIAL',
 }
 
 /** Hành động audit thuộc phạm vi M1 (danh mục, dự án, nhóm, cài đặt). */
@@ -92,9 +94,14 @@ export enum CrmAuditAction {
   APPOINTMENT_UPDATED = 'APPOINTMENT_UPDATED',
   APPOINTMENT_STATUS_CHANGED = 'APPOINTMENT_STATUS_CHANGED',
   APPOINTMENT_DELETED = 'APPOINTMENT_DELETED',
+  // --- MCP bước 1: Agent credential (audit KHÔNG chứa token/hash) ---
+  AGENT_CREDENTIAL_CREATED = 'AGENT_CREDENTIAL_CREATED',
+  AGENT_CREDENTIAL_ROTATED = 'AGENT_CREDENTIAL_ROTATED',
+  AGENT_CREDENTIAL_REVOKED = 'AGENT_CREDENTIAL_REVOKED',
 }
 
-export type CrmAuditSource = 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM';
+/** `AI`: thao tác của user dịch vụ (Agent credential), gán ở backend theo claim JWT, không tin header. */
+export type CrmAuditSource = 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM' | 'AI';
 
 export interface CrmAuditChange {
   field: string;

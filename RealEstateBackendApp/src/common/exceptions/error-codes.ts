@@ -50,6 +50,8 @@ export enum ErrorCode {
   TEAM_NOT_EMPTY = 'TEAM_NOT_EMPTY',
   LAST_ADMIN_REQUIRED = 'LAST_ADMIN_REQUIRED',
   TEAM_CODE_DUPLICATED = 'TEAM_CODE_DUPLICATED',
+  /** Thêm ở MCP bước 1: xoay vòng token của credential đã thu hồi. */
+  AGENT_CREDENTIAL_REVOKED = 'AGENT_CREDENTIAL_REVOKED',
   IMPORT_NOT_VALIDATED = 'IMPORT_NOT_VALIDATED',
   /** Thêm ở M5: chuyển trạng thái lịch hẹn không hợp lệ (vd sửa lịch đã hoàn thành/hủy, DONE -> CANCELED). */
   APPOINTMENT_STATUS_INVALID = 'APPOINTMENT_STATUS_INVALID',

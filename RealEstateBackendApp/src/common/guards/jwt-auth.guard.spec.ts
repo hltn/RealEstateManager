@@ -155,4 +155,45 @@ describe('JwtAuthGuard (canActivate) — contract mục 8 + 5.1', () => {
     );
     expect(jwtService.verify).not.toHaveBeenCalled();
   });
+
+  describe('chống giả nguồn X-Client-Type: ai (MCP bước 1)', () => {
+    const run = (
+      clientType: string | undefined,
+      payload: Record<string, unknown>,
+    ) => {
+      reflector.getAllAndOverride.mockReturnValue(undefined);
+      jwtService.verify.mockReturnValue(payload);
+      const request = {
+        headers: {
+          authorization: 'Bearer valid.jwt.token',
+          ...(clientType === undefined ? {} : { 'x-client-type': clientType }),
+        } as Record<string, string>,
+        user: undefined,
+      };
+      guard.canActivate({
+        switchToHttp: () => ({ getRequest: () => request }),
+        getHandler: () => ({}),
+        getClass: () => ({}),
+      } as unknown as ExecutionContext);
+      return request.headers['x-client-type'];
+    };
+
+    it('JWT có agentCredentialId: header luôn bị ép thành ai (dù gửi web, mobile hay không gửi)', () => {
+      const agent = { ...VALID_PAYLOAD, agentCredentialId: 'cred1' };
+      expect(run(undefined, agent)).toBe('ai');
+      expect(run('web', agent)).toBe('ai');
+      expect(run('mobile', agent)).toBe('ai');
+    });
+
+    it('JWT thường gửi X-Client-Type: ai (mọi kiểu viết hoa) bị hạ về web', () => {
+      expect(run('ai', VALID_PAYLOAD)).toBe('web');
+      expect(run('AI', VALID_PAYLOAD)).toBe('web');
+    });
+
+    it('JWT thường: mobile, web hoặc không gửi giữ nguyên', () => {
+      expect(run('mobile', VALID_PAYLOAD)).toBe('mobile');
+      expect(run('web', VALID_PAYLOAD)).toBe('web');
+      expect(run(undefined, VALID_PAYLOAD)).toBeUndefined();
+    });
+  });
 });

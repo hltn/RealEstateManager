@@ -69,7 +69,7 @@ export class CrmAuditLog {
 
   @Prop({
     type: String,
-    enum: ['WEB', 'MOBILE', 'IMPORT', 'SYSTEM'],
+    enum: ['WEB', 'MOBILE', 'IMPORT', 'SYSTEM', 'AI'],
     default: 'WEB',
   })
   source: string;

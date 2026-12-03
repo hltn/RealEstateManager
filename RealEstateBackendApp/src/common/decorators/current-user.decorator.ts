@@ -20,6 +20,8 @@ export interface JwtPayload {
   role: string;
   /** Mọi role của tài khoản. Token cấp trước khi có nhiều role chỉ có `role`: dùng `rolesOf(payload)`. */
   roles?: string[];
+  /** Chỉ có ở JWT đổi từ Agent credential (MCP); JwtAuthGuard dựa vào đây để gán nguồn `AI`. */
+  agentCredentialId?: string;
   iat?: number;
   exp?: number;
 }

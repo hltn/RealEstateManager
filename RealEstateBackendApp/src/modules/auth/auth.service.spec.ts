@@ -25,6 +25,12 @@ import { AuthService } from './auth.service';
 import { User } from '../users/schemas/user.schema';
 import { Team } from '../teams/schemas/team.schema';
 import { RefreshToken } from './schemas/refresh-token.schema';
+import { AgentCredential } from '../agent-credentials/schemas/agent-credential.schema';
+import {
+  AgentCredentialStatus,
+  AgentScope,
+  hashAgentToken,
+} from '../agent-credentials/agent-credential.constants';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { UserStatus } from '../../common/enums/user-status.enum';
 import { CustomLogger } from '../../common/logger/custom-logger.service';
@@ -71,6 +77,7 @@ describe('AuthService (contract mục 16.1)', () => {
   let userModel: any;
   let refreshTokenModel: any;
   let teamModel: any;
+  let agentCredentialModel: any;
   let jwtService: jest.Mocked<JwtService>;
   let configService: jest.Mocked<ConfigService>;
   let logger: jest.Mocked<CustomLogger>;
@@ -90,6 +97,7 @@ describe('AuthService (contract mục 16.1)', () => {
       create: jest.fn(),
     };
     teamModel = { find: jest.fn() };
+    agentCredentialModel = { findOne: jest.fn(), updateOne: jest.fn() };
     refreshTokenModel = {
       findOne: jest.fn(),
       findOneAndUpdate: jest.fn(),
@@ -128,6 +136,10 @@ describe('AuthService (contract mục 16.1)', () => {
         { provide: getModelToken(User.name), useValue: userModel },
         { provide: getModelToken(Team.name), useValue: teamModel },
         {
+          provide: getModelToken(AgentCredential.name),
+          useValue: agentCredentialModel,
+        },
+        {
           provide: getModelToken(RefreshToken.name),
           useValue: refreshTokenModel,
         },
@@ -163,6 +175,17 @@ describe('AuthService (contract mục 16.1)', () => {
 
       expect(result).toBeNull();
       expect(argon2.verify).toHaveBeenCalledWith('$argon2id$hash', 'wrongpass');
+    });
+
+    it('tài khoản dịch vụ của AI (isServiceAccount) → null như sai mật khẩu, KHÔNG verify argon2', async () => {
+      userModel.findOne.mockReturnValue(
+        chainable(buildUserDoc({ isServiceAccount: true })),
+      );
+
+      await expect(
+        service.validateUser(EMAIL, 'password123'),
+      ).resolves.toBeNull();
+      expect(argon2.verify).not.toHaveBeenCalled();
     });
 
     it('đúng password → trả UserDocument (kèm password để login dùng)', async () => {
@@ -293,6 +316,119 @@ describe('AuthService (contract mục 16.1)', () => {
         { _id: USER_ID },
         { $set: { lastLoginAt: expect.any(Date) } },
       );
+    });
+  });
+
+  describe('exchangeAgentToken (MCP bước 1)', () => {
+    const TOKEN = 'rem_TestTokenValueTestTokenValueTestTokenValue00';
+    const CRED_ID = '65e1f0a1b2c3d4e5f6a7b8d0';
+    const futureDate = () => new Date(Date.now() + 3_600_000);
+    const credential = (overrides: Record<string, unknown> = {}) => ({
+      _id: CRED_ID,
+      serviceUserId: USER_ID,
+      status: AgentCredentialStatus.ACTIVE,
+      expiresAt: null,
+      scopes: [AgentScope.READ],
+      ...overrides,
+    });
+    const serviceUser = (overrides: Record<string, unknown> = {}) =>
+      buildUserDoc({
+        role: UserRole.STAFF,
+        isServiceAccount: true,
+        ...overrides,
+      });
+    const arrange = (cred: unknown, user: unknown) => {
+      agentCredentialModel.findOne.mockReturnValue(chainable(cred));
+      agentCredentialModel.updateOne.mockReturnValue(chainable({}));
+      userModel.findOne.mockReturnValue(chainable(user));
+    };
+
+    it('ACTIVE: tra bằng SHA-256 của token, ký JWT kèm agentCredentialId, TTL mặc định 10m, trả scopes', async () => {
+      arrange(credential(), serviceUser());
+
+      const result = await service.exchangeAgentToken(TOKEN, '10.0.0.7');
+
+      expect(agentCredentialModel.findOne).toHaveBeenCalledWith({
+        tokenHash: hashAgentToken(TOKEN),
+      });
+      expect(jwtSignMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sub: USER_ID,
+          role: UserRole.STAFF,
+          agentCredentialId: CRED_ID,
+        }),
+        { expiresIn: '10m' },
+      );
+      expect(result).toEqual({
+        accessToken: 'access.jwt.token',
+        expiresIn: 600,
+        scopes: [AgentScope.READ],
+      });
+      expect(agentCredentialModel.updateOne).toHaveBeenCalledWith(
+        { _id: CRED_ID },
+        { $set: { lastUsedAt: expect.any(Date), lastUsedIp: '10.0.0.7' } },
+      );
+    });
+
+    it.each([
+      ['không tìm thấy credential', null, serviceUser()],
+      [
+        'credential đã thu hồi',
+        credential({ status: AgentCredentialStatus.REVOKED }),
+        serviceUser(),
+      ],
+      [
+        'credential hết hạn',
+        credential({ expiresAt: new Date(Date.now() - 1000) }),
+        serviceUser(),
+      ],
+      ['user dịch vụ bị khóa/xóa/không còn', credential(), null],
+    ])(
+      '%s → cùng một UnauthorizedException, không ký JWT',
+      async (_l, cred, user) => {
+        arrange(cred, user);
+
+        const error = await service
+          .exchangeAgentToken(TOKEN, null)
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(UnauthorizedException);
+        expect((error as UnauthorizedException).message).toBe(
+          'Invalid agent token',
+        );
+        expect(jwtSignMock).not.toHaveBeenCalled();
+        expect(agentCredentialModel.updateOne).not.toHaveBeenCalled();
+      },
+    );
+
+    it('credential còn hạn (expiresAt tương lai) vẫn đổi được', async () => {
+      arrange(credential({ expiresAt: futureDate() }), serviceUser());
+      await expect(
+        service.exchangeAgentToken(TOKEN, null),
+      ).resolves.toMatchObject({ accessToken: 'access.jwt.token' });
+    });
+
+    it('user chỉ được tìm khi là tài khoản dịch vụ, ACTIVE và chưa xóa (BLOCKED bị loại ngay ở truy vấn)', async () => {
+      arrange(credential(), null);
+      await service.exchangeAgentToken(TOKEN, null).catch(() => undefined);
+      expect(userModel.findOne).toHaveBeenCalledWith({
+        _id: USER_ID,
+        isServiceAccount: true,
+        status: UserStatus.ACTIVE,
+        deletedAt: null,
+      });
+    });
+
+    it('AGENT_ACCESS_EXPIRES_IN cấu hình được (vd 2m → expiresIn 120s)', async () => {
+      configService.get.mockImplementation((key: string) =>
+        key === 'AGENT_ACCESS_EXPIRES_IN' ? '2m' : undefined,
+      );
+      arrange(credential(), serviceUser());
+      const result = await service.exchangeAgentToken(TOKEN, null);
+      expect(result.expiresIn).toBe(120);
+      expect(jwtSignMock).toHaveBeenCalledWith(expect.anything(), {
+        expiresIn: '2m',
+      });
     });
   });
 

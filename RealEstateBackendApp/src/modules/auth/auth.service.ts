@@ -19,6 +19,15 @@ import {
 } from './schemas/refresh-token.schema';
 import { UserStatus } from '../../common/enums/user-status.enum';
 import { UserRole } from '../../common/enums/user-role.enum';
+import {
+  AgentCredentialStatus,
+  AgentScope,
+  hashAgentToken,
+} from '../agent-credentials/agent-credential.constants';
+import {
+  AgentCredential,
+  AgentCredentialDocument,
+} from '../agent-credentials/schemas/agent-credential.schema';
 import { highestRole, rolesOf } from '../../common/utils/user-roles.util';
 import { teamIdsOf } from '../users/user-public-profile';
 import type { UserPublicDto } from './dtos/auth-response.dto';
@@ -29,6 +38,12 @@ export interface LoginResult {
   accessToken: string;
   user: UserPublicDto;
   refreshToken: string;
+}
+export interface AgentExchangeResult {
+  accessToken: string;
+  /** Thời hạn access token, tính bằng giây. */
+  expiresIn: number;
+  scopes: AgentScope[];
 }
 export interface RefreshResult {
   accessToken: string;
@@ -58,6 +73,8 @@ export class AuthService implements OnModuleInit {
     @InjectModel(RefreshToken.name)
     private readonly refreshTokenModel: Model<RefreshTokenDocument>,
     @InjectModel(Team.name) private readonly teamModel: Model<TeamDocument>,
+    @InjectModel(AgentCredential.name)
+    private readonly agentCredentialModel: Model<AgentCredentialDocument>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly logger: CustomLogger,
@@ -123,6 +140,8 @@ export class AuthService implements OnModuleInit {
       .lean()
       .exec();
     if (!user) return null;
+    // User dịch vụ của AI không có mật khẩu dùng được: trả null như sai mật khẩu để không lộ loại tài khoản.
+    if (user.isServiceAccount) return null;
     const isValid = await argon2.verify(user.password, password);
     if (!isValid) return null;
     return user;
@@ -166,15 +185,80 @@ export class AuthService implements OnModuleInit {
    * Payload access token: `roles` đủ bộ + `role` = role cao nhất (token cũ chỉ có `role` vẫn được RolesGuard chấp nhận).
    * Bản ghi chưa migrate (chỉ có `role`) được coi như `roles = [role]`.
    */
-  private async signAccessToken(user: UserDocument): Promise<string> {
+  private async signAccessToken(
+    user: UserDocument,
+    agent?: { credentialId: string; expiresIn: string },
+  ): Promise<string> {
     const roles = rolesOf(user);
     const payload = {
       sub: String(user._id),
       email: user.email,
       role: highestRole(roles) ?? user.role,
       roles,
+      // Claim này là căn cứ để JwtAuthGuard gán nguồn `AI` (không tin header của client).
+      ...(agent ? { agentCredentialId: agent.credentialId } : {}),
     };
-    return this.jwtService.signAsync(payload);
+    return agent
+      ? this.jwtService.signAsync(payload, {
+          expiresIn: agent.expiresIn as never,
+        })
+      : this.jwtService.signAsync(payload);
+  }
+
+  /**
+   * Đổi Agent token (`rem_...`) lấy JWT ngắn hạn của user dịch vụ. Mọi lý do từ chối (không có, đã thu hồi, hết hạn,
+   * user bị khóa/xóa) trả CÙNG một thông báo để không cho dò trạng thái credential. Token thô không được ghi log.
+   * Thu hồi chỉ có hiệu lực với JWT đã cấp sau tối đa `AGENT_ACCESS_EXPIRES_IN` (không tra DB mỗi request).
+   */
+  async exchangeAgentToken(
+    token: string,
+    ip: string | null,
+  ): Promise<AgentExchangeResult> {
+    const rejected = () => new UnauthorizedException('Invalid agent token');
+    const credential = await this.agentCredentialModel
+      .findOne({ tokenHash: hashAgentToken(token) })
+      .lean()
+      .exec();
+    if (!credential || credential.status !== AgentCredentialStatus.ACTIVE) {
+      throw rejected();
+    }
+    if (credential.expiresAt && credential.expiresAt.getTime() <= Date.now()) {
+      throw rejected();
+    }
+    const user = await this.userModel
+      .findOne({
+        _id: credential.serviceUserId,
+        isServiceAccount: true,
+        status: UserStatus.ACTIVE,
+        deletedAt: null,
+      })
+      .lean()
+      .exec();
+    if (!user) throw rejected();
+
+    const expiresIn =
+      this.configService.get<string>('AGENT_ACCESS_EXPIRES_IN') || '10m';
+    const accessToken = await this.signAccessToken(user, {
+      credentialId: String(credential._id),
+      expiresIn,
+    });
+
+    // Ghi dấu lần dùng (fire-and-forget như lastLoginAt, không chặn response).
+    this.agentCredentialModel
+      .updateOne(
+        { _id: credential._id },
+        { $set: { lastUsedAt: new Date(), lastUsedIp: ip } },
+      )
+      .exec()
+      .catch((err) =>
+        this.logger.error(`Failed to update agent lastUsedAt: ${String(err)}`),
+      );
+
+    return {
+      accessToken,
+      expiresIn: Math.floor(this.parseDurationToMs(expiresIn, 600_000) / 1000),
+      scopes: credential.scopes,
+    };
   }
 
   /**

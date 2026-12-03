@@ -84,10 +84,20 @@ export const assertValidNationalId = (nationalId: string): void => {
   }
 };
 
-/** Kênh gọi: app di động gửi `X-Client-Type: mobile`, còn lại coi là web. */
+/**
+ * Kênh gọi: app di động gửi `X-Client-Type: mobile`, AI gửi `ai`, còn lại coi là web.
+ * AI vẫn tính `createdVia = WEB` (không thêm giá trị CreatedVia mới); chỉ audit mới phân biệt bằng `AI`.
+ * Header `ai` chỉ đáng tin vì JwtAuthGuard ghi đè theo claim `agentCredentialId` của JWT.
+ */
 export const resolveClientSource = (
   clientType: string | undefined,
-): { createdVia: CreatedVia; auditSource: CrmAuditSource } =>
-  clientType?.toLowerCase() === 'mobile'
-    ? { createdVia: CreatedVia.MOBILE, auditSource: 'MOBILE' }
-    : { createdVia: CreatedVia.WEB, auditSource: 'WEB' };
+): { createdVia: CreatedVia; auditSource: CrmAuditSource } => {
+  const type = clientType?.toLowerCase();
+  if (type === 'mobile') {
+    return { createdVia: CreatedVia.MOBILE, auditSource: 'MOBILE' };
+  }
+  if (type === 'ai') {
+    return { createdVia: CreatedVia.WEB, auditSource: 'AI' };
+  }
+  return { createdVia: CreatedVia.WEB, auditSource: 'WEB' };
+};

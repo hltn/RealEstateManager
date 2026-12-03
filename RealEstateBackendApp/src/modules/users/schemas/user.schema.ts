@@ -72,6 +72,10 @@ export class User extends Document {
   @Prop({ type: [Types.ObjectId], ref: 'Team', default: [] })
   teamIds: Types.ObjectId[];
 
+  /** Tài khoản dịch vụ của AI (Agent credential): không đăng nhập bằng mật khẩu được. Bản ghi cũ coi như `false`. */
+  @Prop({ type: Boolean, default: false })
+  isServiceAccount: boolean;
+
   @Prop({ type: Date, default: null })
   lastLoginAt: Date | null;
 

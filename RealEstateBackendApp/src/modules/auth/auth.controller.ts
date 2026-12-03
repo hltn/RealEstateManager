@@ -18,6 +18,7 @@ import { PushSubscriptionManagementService } from '../notifications/push/push-su
 import { AuthService } from './auth.service';
 import { LoginDto } from './dtos/login.dto';
 import { LogoutDto } from './dtos/logout.dto';
+import { ExchangeAgentTokenDto } from '../agent-credentials/dtos/agent-credential.dto';
 import {
   AUTH_LOGIN_THROTTLE_TTL_MS,
   reportAuthLoginThrottleStartup,
@@ -64,6 +65,21 @@ export class AuthController {
       await this.authService.login(dto);
     this.setRefreshCookie(reply, refreshToken);
     return { accessToken, user };
+  }
+
+  @Public()
+  @Post('agent-tokens/exchange')
+  // Cố định 20/phút/IP: harness chỉ đổi token vài lần mỗi 10 phút, còn dò token phải bị chặn.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Đổi Agent token (rem_...) lấy JWT ngắn hạn của user dịch vụ (công khai, có throttle)',
+  })
+  async exchangeAgentToken(
+    @Body() dto: ExchangeAgentTokenDto,
+    @Req() req: FastifyRequest,
+  ) {
+    return this.authService.exchangeAgentToken(dto.token, req.ip ?? null);
   }
 
   @Public()
