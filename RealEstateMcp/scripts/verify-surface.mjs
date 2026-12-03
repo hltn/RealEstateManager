@@ -109,7 +109,7 @@ const sweep = [
   ['count_customers', {}], ['get_customer_persona', { id: first.id }], ['get_customer_history', { id: first.id }],
   ['get_care_team', { id: first.id }], ['list_customer_assignees', {}], ['list_appointments', { from: today, to: inAWeek }],
   ['get_daily_tasks', {}], ['list_areas', {}], ['list_customer_statuses', {}], ['list_contact_results', {}],
-  ['list_tags', {}], ['list_knowledge_articles', {}],
+  ['list_tags', {}],
 ];
 console.log('\n--- Quét các tool còn lại (MANAGER của nhóm 1)');
 for (const [name, args] of sweep) {

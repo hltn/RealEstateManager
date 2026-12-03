@@ -79,7 +79,6 @@ Quyết định:
 | `get_daily_tasks`, `get_daily_tasks_summary` | `GET crm/daily-tasks`, `GET crm/daily-tasks/summary` |
 | `list_projects`, `get_project` | `GET crm/projects`, `GET crm/projects/:id` |
 | `list_areas`, `list_lead_sources`, `list_customer_statuses`, `list_contact_results`, `list_tags` | `GET` của 5 catalog |
-| `list_knowledge_articles`, `get_knowledge_article` | `GET knowledge-articles`, `GET knowledge-articles/:id` |
 
 Danh sách khách chỉ trả `phoneMasked`. Tool đọc không được lộ số đầy đủ.
 
@@ -111,7 +110,7 @@ Còn lại một câu hỏi mở, không thuộc workflow: để nhắc nhân vi
 - Mọi `DELETE` và vòng đời khách (xóa, khôi phục, ẩn danh), `bulk-operations`.
 - `create_customer`: theo luật v1.0.5 người tạo thành người chăm sóc chính và không đổi được, nên AI không được là người tạo.
 - Dữ liệu nhạy cảm: CCCD (`national-id`), `data-consent`.
-- `config/*` của knowledge-articles (khóa WordPress và AI), `crm/settings` ghi, toàn bộ `news-manager` (tin tức, phân tích thị trường; chưa làm gì ở phần này).
+- `config/*` của knowledge-articles (khóa WordPress và AI), `crm/settings` ghi, toàn bộ `news-manager` (tin tức, phân tích thị trường; chưa làm gì ở phần này), `knowledge-articles` (backend chỉ cho Admin đọc, chưa nằm trong luồng chăm sóc khách; mở lại khi cần).
 - `publish*` (đăng ra ngoài, để sau và có duyệt), `users`, `teams`, `auth`, `google-drive`, `external-logs`, `push-subscriptions`, `notifications`.
 
 ## 5. Vướng mắc đã biết
@@ -133,7 +132,7 @@ Còn lại một câu hỏi mở, không thuộc workflow: để nhắc nhân vi
 | 5 | Đợt 3: luồng đề xuất rồi xác nhận, và quyết định endpoint tạo nhắc (`POST crm/reminders`) | Chạy thử trên stack e2e |
 | 6 | Giai đoạn 2 chăm sóc: kênh Zalo ở backend qua `NotificationDispatcher` | Tài liệu riêng |
 
-Bước 1: đã code, chưa commit.
+Trạng thái (2026-12-03): bước 1 xong (`f8de017`), bước 2 xong với 19 tool chỉ đọc (`RealEstateMcp/`), bước 3 đang làm.
 
 **Ba điều test khóa ở bước 2:** không tool nào ánh xạ tới `DELETE`, mọi tool ánh xạ tới route có thật trong Swagger, kết quả không lộ trường `select: false` hay số điện thoại đầy đủ.
 

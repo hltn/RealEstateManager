@@ -362,32 +362,6 @@ export const TOOLS = [
       sort: z.string().max(20).optional(),
     }),
   },
-  {
-    name: 'list_knowledge_articles',
-    description:
-      'Danh sách bài viết kiến thức. Backend hiện chỉ cho Quản trị, nên tài khoản dịch vụ (STAFF/MANAGER) sẽ nhận 403.',
-    scope: 'READ',
-    method: 'GET',
-    path: '/knowledge-articles',
-    pathParams: [],
-    query: z.object({
-      ...page,
-      status: z.string().max(30).optional(),
-      category: z.string().max(100).optional(),
-      search: z.string().max(100).optional(),
-      sort: z.enum(['newest', 'oldest']).optional(),
-    }),
-  },
-  {
-    name: 'get_knowledge_article',
-    description:
-      'Chi tiết một bài viết kiến thức. Backend hiện chỉ cho Quản trị, nên tài khoản dịch vụ (STAFF/MANAGER) sẽ nhận 403.',
-    scope: 'READ',
-    method: 'GET',
-    path: '/knowledge-articles/:id',
-    pathParams: ['id'],
-    query: noQuery,
-  },
 ] as const satisfies readonly ToolDef[];
 
 export type ToolName = (typeof TOOLS)[number]['name'];

@@ -1,7 +1,7 @@
 # RealEstateMcp
 
 MCP server (Model Context Protocol) cho phép AI harness (Dify, Claude Code) **đọc** dữ liệu CRM của Real Estate Manager
-thông qua REST API của `RealEstateBackendApp`. Đợt 1: chỉ đọc (21 tool), không có tool ghi, không có DELETE.
+thông qua REST API của `RealEstateBackendApp`. Đợt 1: chỉ đọc (19 tool), không có tool ghi, không có DELETE.
 
 Gói này là anh em với `RealEstateBackendApp`, không đụng vào backend hay `RealEstateApp`. Nó chỉ là một client của
 backend: mọi quyền hạn vẫn do backend quyết định theo user dịch vụ của Agent credential.
@@ -21,7 +21,7 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
   chung `src/execute.ts` chạy mọi tool. Tool viết tay, không sinh tự động từ OpenAPI.
 - Tool cần scope `READ`; credential thiếu scope thì tool trả lỗi `MCP_SCOPE_DENIED` mà không gọi backend.
 
-## Danh sách tool (21)
+## Danh sách tool (19)
 
 | Nhóm | Tool | Route backend |
 |---|---|---|
@@ -32,10 +32,7 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
 | Lịch hẹn, việc | `list_appointments`, `get_appointment`, `get_daily_tasks`, `get_daily_tasks_summary` | `/crm/appointments`, `/crm/appointments/:id`, `/crm/daily-tasks`, `/crm/daily-tasks/summary` |
 | Dự án | `list_projects`, `get_project` | `/crm/projects`, `/crm/projects/:id` |
 | Danh mục | `list_areas`, `list_lead_sources`, `list_customer_statuses`, `list_contact_results`, `list_tags` | `/crm/areas`, `/crm/lead-sources`, `/crm/customer-statuses`, `/crm/contact-results`, `/crm/tags` |
-| Kiến thức | `list_knowledge_articles`, `get_knowledge_article` | `/knowledge-articles`, `/knowledge-articles/:id` (xem lưu ý bên dưới) |
 
-Lưu ý: backend đang để hai route kiến thức là `@AdminOnly`, nên user dịch vụ STAFF/MANAGER nhận 403
-(`INSUFFICIENT_ROLE`) cho hai tool này cho tới khi backend mở quyền đọc.
 
 ## Biến môi trường
 
