@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { BackendClient } from './backend-client.js';
 import { executeTool, type ToolBackend } from './execute.js';
-import { TOOLS, inputShape } from './tools.js';
+import { TOOLS, inputShape, isWriteTool } from './tools.js';
 
 const DEFAULT_BACKEND_URL = 'http://localhost:3100/api/v1';
 
@@ -27,8 +27,16 @@ export const createMcpServer = (backend: ToolBackend): McpServer => {
       {
         description: tool.description,
         inputSchema: inputShape(tool),
-        // Tier 1 chỉ đọc và chỉ nói chuyện với backend của mình: harness có thể tự duyệt mà không hỏi người dùng.
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        // Tool đọc: harness có thể tự duyệt. Tool ghi: không phải chỉ đọc nhưng không phá hủy (chỉ THÊM bản ghi, không có
+        // đường sửa/xóa) và idempotent nhờ Idempotency-Key. Cả hai chỉ nói chuyện với backend của mình.
+        annotations: isWriteTool(tool)
+          ? {
+              readOnlyHint: false,
+              destructiveHint: false,
+              idempotentHint: true,
+              openWorldHint: false,
+            }
+          : { readOnlyHint: true, openWorldHint: false },
       },
       (args) => executeTool(tool, args as Record<string, unknown>, backend),
     );

@@ -1,27 +1,54 @@
 import { z } from 'zod';
+import { sanitize } from './sanitize.js';
 
 /**
- * Registry tool Đợt 1 (chỉ đọc). Viết TAY từng dòng, không sinh từ OpenAPI: sinh tự động sẽ kéo theo các route
- * nguy hiểm (DELETE, phone-views, national-id...). Mỗi dòng đã đối chiếu với controller/DTO của backend.
+ * Registry tool. Viết TAY từng dòng, không sinh từ OpenAPI: sinh tự động sẽ kéo theo các route nguy hiểm
+ * (DELETE, phone-views, national-id...). Mỗi dòng đã đối chiếu với controller/DTO của backend.
  *
- * Kiểu `method: 'GET'` và `scope: 'READ'` cố ý hẹp: thêm POST/PATCH (Đợt 2, 3) buộc phải sửa kiểu ở đây,
- * nên không thể "lọt" một tool ghi chỉ bằng việc thêm một dòng vào bảng.
+ * `ToolDef` là union phân biệt theo `method`: tool đọc là `GET` + scope `READ`; tool ghi là `POST` + scope riêng +
+ * `idempotent: true`. PUT/PATCH/DELETE không biểu diễn được bằng kiểu, nên không thể "lọt" một tool sửa/xóa chỉ bằng
+ * việc thêm một dòng vào bảng; thêm loại ghi mới buộc phải sửa kiểu ở đây.
  */
-export type ToolScope = 'READ';
-export type ToolMethod = 'GET';
-
-export interface ToolDef {
+interface ToolBase {
   readonly name: string;
   readonly description: string;
-  readonly scope: ToolScope;
-  readonly method: ToolMethod;
   /** Đường dẫn sau tiền tố `/api/v1`, tham số dạng `:id`. */
   readonly path: string;
   /** Tên các tham số trong `path`; giá trị luôn là ObjectId Mongo. */
   readonly pathParams: readonly string[];
+}
+
+export interface ReadToolDef extends ToolBase {
+  readonly scope: 'READ';
+  readonly method: 'GET';
   /** Query string gửi sang backend. Backend dùng `forbidNonWhitelisted`, nên chỉ khai báo đúng tên trường của DTO. */
   readonly query: z.ZodObject;
 }
+
+export interface WriteToolDef extends ToolBase {
+  readonly scope: 'WRITE_CARE_LOG';
+  readonly method: 'POST';
+  /** Thân JSON gửi sang backend: chỉ đúng các trường của DTO (backend dùng `forbidNonWhitelisted`). */
+  readonly body: z.ZodObject;
+  /** Luôn gửi `X-Idempotency-Key`: chỉ nhờ vậy POST mới được retry an toàn. */
+  readonly idempotent: true;
+}
+
+export type ToolDef = ReadToolDef | WriteToolDef;
+export type ToolScope = ToolDef['scope'];
+
+export const isWriteTool = (tool: ToolDef): tool is WriteToolDef =>
+  tool.method === 'POST';
+
+/** Khớp `CARE_LOG_CONTENT_MAX_LENGTH` của backend (care-log.constants.ts). */
+export const CARE_LOG_CONTENT_MAX_LENGTH = 5000;
+/** Khóa idempotency do harness cấp: ký tự an toàn cho header HTTP (không xuống dòng/khoảng trắng), 8-100 ký tự. */
+export const idempotencyKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9._:-]{8,100}$/, '8-100 ký tự gồm chữ, số, . _ : -')
+  .describe(
+    'Khóa chống ghi trùng. Gọi lại ĐÚNG khóa này khi muốn thử lại cùng một lần ghi (backend nhớ kết quả vài phút và không tạo bản ghi thứ hai); bỏ trống thì MCP tự sinh khóa mới mỗi lần gọi',
+  );
 
 /** Trần số bản ghi mỗi trang phía MCP (backend cho tối đa 100): giữ payload đưa vào ngữ cảnh LLM ở mức hợp lý. */
 export const MAX_PAGE_LIMIT = 50;
@@ -362,14 +389,60 @@ export const TOOLS = [
       sort: z.string().max(20).optional(),
     }),
   },
+  {
+    name: 'create_care_log',
+    description:
+      'GHI một nhật ký chăm sóc mới cho một khách (tool ghi duy nhất; tác giả hiển thị là tài khoản AI, audit ghi nguồn AI). ' +
+      'Trong `content` PHẢI nói rõ đây là bước nào của quy trình chăm sóc và liên quan nhân viên nào (ví dụ "Bước 2, gọi lại sau tư vấn, anh Nam đã hẹn xem nhà"), ' +
+      'chỉ ghi điều đã xảy ra hoặc đã được xác nhận, không bịa. KHÔNG đưa mật khẩu, token, CCCD hay số điện thoại đầy đủ vào nội dung. ' +
+      'Không có cách sửa hay xóa nhật ký bằng tool này: ghi nhầm thì báo người phụ trách xử lý trên Admin App. ' +
+      'Chỉ ghi được cho khách mà tài khoản dịch vụ có quyền chăm sóc, ngược lại backend trả 404/403. ' +
+      'Gọi lại cùng `idempotencyKey` thì KHÔNG tạo bản ghi thứ hai.',
+    scope: 'WRITE_CARE_LOG',
+    method: 'POST',
+    path: '/crm/customers/:id/care-logs',
+    pathParams: ['id'],
+    idempotent: true,
+    body: z.object({
+      content: z
+        .string()
+        .trim()
+        .min(1, 'Nội dung không được để trống')
+        .max(CARE_LOG_CONTENT_MAX_LENGTH)
+        // Chặn từ đầu vào: nhật ký là dữ liệu bền vững, token lọt vào đây sẽ ở lại DB và hiện cho mọi nhân viên.
+        .refine((v) => sanitize(v) === v, 'Nội dung chứa token/khóa bí mật')
+        .describe(
+          `Nội dung nhật ký (1-${CARE_LOG_CONTENT_MAX_LENGTH} ký tự): bước chăm sóc nào, nhân viên nào, điều đã diễn ra`,
+        ),
+      contactChannel: z
+        .enum(['CALL', 'ZALO', 'SMS', 'MEETING', 'SITE_VISIT', 'OTHER'])
+        .describe('Kênh liên hệ (bắt buộc)'),
+      occurredAt: z.iso
+        .datetime()
+        .optional()
+        .describe(
+          'Thời điểm xảy ra, ISO 8601 UTC dạng 2026-10-23T03:15:00.000Z; bỏ trống = bây giờ; không được ở tương lai quá 5 phút',
+        ),
+      contactResultCode: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]{0,29}$/, 'Mã gồm chữ HOA, số, _, tối đa 30')
+        .optional()
+        .describe('Mã kết quả liên hệ lấy từ list_contact_results'),
+    }),
+  },
 ] as const satisfies readonly ToolDef[];
 
 export type ToolName = (typeof TOOLS)[number]['name'];
 
-/** Schema đầu vào của tool cho MCP: tham số đường dẫn (ObjectId) + query. */
+/**
+ * Schema đầu vào của tool cho MCP: tham số đường dẫn (ObjectId) + query (tool đọc) hoặc thân (tool ghi, kèm
+ * `idempotencyKey` tùy chọn do harness cấp). Test registry khóa việc tên không được trùng nhau.
+ */
 export const inputShape = (tool: ToolDef): z.ZodRawShape => ({
   ...Object.fromEntries(
     tool.pathParams.map((p) => [p, objectId.describe(`Id (${p})`)]),
   ),
-  ...tool.query.shape,
+  ...(isWriteTool(tool)
+    ? { ...tool.body.shape, idempotencyKey: idempotencyKeySchema.optional() }
+    : tool.query.shape),
 });

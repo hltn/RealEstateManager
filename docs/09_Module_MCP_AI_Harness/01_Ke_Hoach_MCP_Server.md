@@ -132,7 +132,7 @@ Còn lại một câu hỏi mở, không thuộc workflow: để nhắc nhân vi
 | 5 | Đợt 3: luồng đề xuất rồi xác nhận, và quyết định endpoint tạo nhắc (`POST crm/reminders`) | Chạy thử trên stack e2e |
 | 6 | Giai đoạn 2 chăm sóc: kênh Zalo ở backend qua `NotificationDispatcher` | Tài liệu riêng |
 
-Trạng thái (2026-12-03): bước 1 xong (`f8de017`), bước 2 xong với 19 tool chỉ đọc (`RealEstateMcp/`), bước 3 đang làm.
+Trạng thái (2026-12-03): bước 1 xong (`f8de017`), bước 2 xong với 19 tool chỉ đọc (`RealEstateMcp/`), bước 3 xong (`9851fdd`), bước 4 xong (`create_care_log`).
 
 **Ba điều test khóa ở bước 2:** không tool nào ánh xạ tới `DELETE`, mọi tool ánh xạ tới route có thật trong Swagger, kết quả không lộ trường `select: false` hay số điện thoại đầy đủ.
 

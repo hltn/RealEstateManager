@@ -13,8 +13,13 @@ const exchangeOk = (accessToken = 'jwt-1', expiresIn = 600) =>
 
 /** Client với fetch giả theo kịch bản; trả kèm danh sách lời gọi để assert. */
 const setup = (steps: Step[], opts: { now?: () => number } = {}) => {
-  const calls: { url: string; method: string; auth?: string; body?: string }[] =
-    [];
+  const calls: {
+    url: string;
+    method: string;
+    auth?: string;
+    body?: string;
+    headers: Record<string, string>;
+  }[] = [];
   const queue = [...steps];
   const fetchImpl = vi.fn((url: string | URL | Request, init?: RequestInit) => {
     calls.push({
@@ -22,6 +27,7 @@ const setup = (steps: Step[], opts: { now?: () => number } = {}) => {
         typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
       method: init?.method ?? 'GET',
       auth: (init?.headers as Record<string, string>)?.Authorization,
+      headers: (init?.headers ?? {}) as Record<string, string>,
       body: init?.body as string | undefined,
     });
     const next = queue.shift();
@@ -281,5 +287,136 @@ describe('token không lọt vào lỗi', () => {
       statusCode: 502,
     });
     expect(calls[1]?.url).toBe(`${BASE}/crm/tags?q=abc`);
+  });
+});
+
+describe('POST có Idempotency-Key (tool ghi)', () => {
+  const KEY = 'key-abc-12345678';
+  const BODY = { content: 'Gọi tư vấn', contactChannel: 'CALL' };
+  const posts = <T extends { method: string; url: string }>(calls: T[]) =>
+    calls.filter(
+      (c) => c.method === 'POST' && !c.url.endsWith('/agent-tokens/exchange'),
+    );
+  const created = () => reply(201, { data: { id: 'log1' } });
+
+  it('gửi JSON, Bearer JWT, X-Idempotency-Key và X-Client-Type: ai; trả thân response', async () => {
+    const { client, calls } = setup([exchangeOk(), created()]);
+    const result = await client.post('/crm/customers/c1/care-logs', BODY, KEY);
+    expect(result).toEqual({ data: { id: 'log1' } });
+    const call = posts(calls)[0] as (typeof calls)[number];
+    expect(call.url).toBe(`${BASE}/crm/customers/c1/care-logs`);
+    expect(JSON.parse(call.body ?? '{}')).toEqual(BODY);
+    expect(call.headers['X-Idempotency-Key']).toBe(KEY);
+    expect(call.headers['Content-Type']).toBe('application/json');
+    expect(call.headers['X-Client-Type']).toBe('ai');
+    expect(call.auth).toBe('Bearer jwt-1');
+  });
+
+  it.each([
+    ['5xx', () => reply(503, { statusCode: 503, message: 'x' })],
+    ['429', () => reply(429, { statusCode: 429, message: 'slow' })],
+    ['rớt mạng', () => networkError()],
+  ])(
+    'retry khi %s: cùng body, CÙNG khóa ở mọi lần thử, rồi trả kết quả',
+    async (_label, fail) => {
+      const { client, calls, sleep } = setup([
+        exchangeOk(),
+        fail(),
+        fail(),
+        created(),
+      ]);
+      await client.post('/crm/customers/c1/care-logs', BODY, KEY);
+      const sent = posts(calls);
+      expect(sent).toHaveLength(3);
+      expect(sent.map((c) => c.headers['X-Idempotency-Key'])).toEqual([
+        KEY,
+        KEY,
+        KEY,
+      ]);
+      expect(new Set(sent.map((c) => c.body)).size).toBe(1);
+      expect(sleep).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('hết lượt retry thì báo lỗi, đúng 3 lần gửi', async () => {
+    const { client, calls } = setup([
+      exchangeOk(),
+      networkError(),
+      networkError(),
+      networkError(),
+    ]);
+    await expect(
+      client.post('/crm/customers/c1/care-logs', BODY, KEY),
+    ).rejects.toMatchObject({ errorCode: 'MCP_BACKEND_UNREACHABLE' });
+    expect(posts(calls)).toHaveLength(3);
+  });
+
+  it.each([400, 401, 403, 404, 409, 422])(
+    '%i KHÔNG được retry, giữ nguyên ErrorCode của backend',
+    async (status) => {
+      // 401: đổi token lại đúng một lần (không tính là retry của lệnh ghi), lần hai vẫn 401 thì dừng.
+      const err = () =>
+        reply(status, {
+          statusCode: status,
+          message: 'Lỗi gốc',
+          errorCode: 'SOME_CODE',
+        });
+      const { client, calls, sleep } = setup(
+        status === 401
+          ? [exchangeOk(), err(), exchangeOk('jwt-2'), err()]
+          : [exchangeOk(), err()],
+      );
+      const error = await client
+        .post('/crm/customers/c1/care-logs', BODY, KEY)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(BackendError);
+      expect(error).toMatchObject({
+        statusCode: status,
+        errorCode: 'SOME_CODE',
+        message: 'Lỗi gốc',
+      });
+      expect(posts(calls)).toHaveLength(status === 401 ? 2 : 1);
+      expect(sleep).not.toHaveBeenCalled();
+    },
+  );
+
+  it('401 rồi đổi token thành công: gửi lại với CÙNG khóa và JWT mới', async () => {
+    const { client, calls } = setup([
+      exchangeOk('jwt-1'),
+      reply(401, { statusCode: 401, message: 'Unauthorized' }),
+      exchangeOk('jwt-2'),
+      created(),
+    ]);
+    await client.post('/crm/customers/c1/care-logs', BODY, KEY);
+    const sent = posts(calls);
+    expect(sent.map((c) => c.headers['X-Idempotency-Key'])).toEqual([KEY, KEY]);
+    expect(sent[1]?.auth).toBe('Bearer jwt-2');
+  });
+
+  it('response replay của backend (cùng khóa gửi lại) được trả như thành công', async () => {
+    const replayed = { data: { id: 'log1' } };
+    const { client } = setup([
+      exchangeOk(),
+      reply(201, replayed),
+      reply(201, replayed),
+    ]);
+    const first = await client.post('/crm/customers/c1/care-logs', BODY, KEY);
+    const second = await client.post('/crm/customers/c1/care-logs', BODY, KEY);
+    expect(second).toEqual(first);
+  });
+
+  it('thông điệp lỗi của POST không chứa token hay JWT', async () => {
+    const { client } = setup([
+      exchangeOk('jwt-SECRET'),
+      networkError(),
+      networkError(),
+      networkError(),
+    ]);
+    const error = (await client
+      .post('/crm/customers/c1/care-logs', BODY, KEY)
+      .catch((e: unknown) => e)) as Error;
+    const dump = JSON.stringify({ message: error.message, error });
+    expect(dump).not.toContain(AGENT_TOKEN);
+    expect(dump).not.toContain('jwt-SECRET');
   });
 });

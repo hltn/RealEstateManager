@@ -1,7 +1,8 @@
 # RealEstateMcp
 
 MCP server (Model Context Protocol) cho phép AI harness (Dify, Claude Code) **đọc** dữ liệu CRM của Real Estate Manager
-thông qua REST API của `RealEstateBackendApp`. Đợt 1: chỉ đọc (19 tool), không có tool ghi, không có DELETE.
+thông qua REST API của `RealEstateBackendApp`. Hiện có 19 tool đọc và **một tool ghi duy nhất** là `create_care_log`
+(ghi một dòng nhật ký chăm sóc cho khách). Không có DELETE, PUT, PATCH.
 
 Gói này là anh em với `RealEstateBackendApp`, không đụng vào backend hay `RealEstateApp`. Nó chỉ là một client của
 backend: mọi quyền hạn vẫn do backend quyết định theo user dịch vụ của Agent credential.
@@ -19,9 +20,10 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
   `rem_...` hiện đúng một lần lúc tạo. Không có token dùng chung toàn cục.
 - Tool khai báo trong một bảng duy nhất `src/tools.ts` (tên, mô tả, scope, GET, đường dẫn, tham số zod). Một hàm thực thi
   chung `src/execute.ts` chạy mọi tool. Tool viết tay, không sinh tự động từ OpenAPI.
-- Tool cần scope `READ`; credential thiếu scope thì tool trả lỗi `MCP_SCOPE_DENIED` mà không gọi backend.
+- Tool đọc cần scope `READ`, tool ghi cần scope `WRITE_CARE_LOG`; credential thiếu scope thì tool trả lỗi
+  `MCP_SCOPE_DENIED` mà không gọi backend.
 
-## Danh sách tool (19)
+## Danh sách tool (20: 19 đọc + 1 ghi)
 
 | Nhóm | Tool | Route backend |
 |---|---|---|
@@ -32,7 +34,39 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
 | Lịch hẹn, việc | `list_appointments`, `get_appointment`, `get_daily_tasks`, `get_daily_tasks_summary` | `/crm/appointments`, `/crm/appointments/:id`, `/crm/daily-tasks`, `/crm/daily-tasks/summary` |
 | Dự án | `list_projects`, `get_project` | `/crm/projects`, `/crm/projects/:id` |
 | Danh mục | `list_areas`, `list_lead_sources`, `list_customer_statuses`, `list_contact_results`, `list_tags` | `/crm/areas`, `/crm/lead-sources`, `/crm/customer-statuses`, `/crm/contact-results`, `/crm/tags` |
+| **Ghi** | `create_care_log` (scope `WRITE_CARE_LOG`) | `POST /crm/customers/:id/care-logs` |
 
+## Tool ghi `create_care_log`
+
+Ghi một dòng nhật ký chăm sóc cho khách. Tham số: `id` (khách), `content` (1-5000 ký tự, bắt buộc), `contactChannel`
+(bắt buộc), `occurredAt` (ISO, tùy chọn), `contactResultCode` (tùy chọn), `idempotencyKey` (tùy chọn). Mô tả tool dặn
+mô hình: ghi rõ trong `content` đây là **bước nào của quy trình chăm sóc** và **nhân viên nào** liên quan, **không đưa
+mật khẩu, token hay bí mật**, và nhật ký **không sửa, không xóa được** nên phải viết đúng ngay lần đầu. Nội dung chứa
+chuỗi giống token `rem_...` hoặc JWT bị chặn trước khi gọi backend.
+
+**Ai là tác giả.** Nhật ký ghi tác giả là **user dịch vụ của credential** (hiện tên `serviceUserDisplayName`), và dòng
+audit `CARE_LOG_CREATED` có nguồn `AI`, actor là user dịch vụ đó. Tác giả do backend lấy từ JWT, AI không tự khai
+được. Nguồn `AI` chỉ gán cho JWT của Agent credential: đăng nhập web thường mà gửi `X-Client-Type: ai` vẫn bị ghi là `WEB`.
+
+**Chống ghi trùng (idempotency).** Mọi lần gọi đều gửi header `X-Idempotency-Key`:
+- Không truyền `idempotencyKey`: MCP tự sinh một UUID cho mỗi lần gọi tool; mọi lần retry bên trong lần gọi đó dùng lại
+  đúng khóa này, nên rớt mạng giữa chừng không tạo hai bản ghi.
+- Truyền `idempotencyKey` (8-100 ký tự `A-Za-z0-9._:-`): giữ nguyên. Harness nên truyền khóa riêng cho mỗi ý định ghi
+  và dùng lại đúng khóa đó khi tự thử lại. Cùng khóa, cùng khách, cùng user dịch vụ thì backend trả lại kết quả đã ghi
+  (coi là thành công), không tạo bản mới.
+- Backend nhớ kết quả **5 phút** và chỉ nhớ lần thành công. Sau 5 phút cùng khóa sẽ ghi bản mới. Nếu một lời gọi cùng
+  khóa đang chạy dở, backend trả 409 `IDEMPOTENCY_IN_PROGRESS`: hãy gọi lại sau với đúng khóa đó.
+- Tool trả kết quả lỗi thì khóa tự sinh không được trả về; muốn thử lại an toàn sau lỗi mạng hoặc 5xx, harness hãy tự
+  truyền `idempotencyKey` ngay từ đầu.
+
+**Cần Admin thiết lập gì để AI ghi được** (đã kiểm chứng trên stack e2e):
+1. Tạo credential với `scopes: ["READ", "WRITE_CARE_LOG"]` (`READ` cần để đọc lại nhật ký bằng `list_care_logs`).
+   Credential chỉ có `WRITE_CARE_LOG` ghi được nhưng không đọc được gì.
+2. User dịch vụ phải **nằm trong phạm vi của khách** theo luật CRM: là Quản lý của nhóm của khách (có trong `managerIds`
+   của nhóm), **hoặc** nằm trong care team của khách (`POST /api/v1/crm/customers/:id/care-team/members`), **hoặc** là
+   người tạo khách. Chỉ khai `teamIds` (làm thành viên nhóm) là **chưa đủ**: backend trả 404 `CUSTOMER_NOT_FOUND`.
+   STAFF hay MANAGER ngoài phạm vi đều nhận 404 này và MCP chuyển nguyên lỗi.
+3. Backend hiện **chưa kiểm** scope `WRITE_CARE_LOG` ở route REST (xem mục "Giới hạn đã biết"); việc chặn nằm ở MCP.
 
 ## Biến môi trường
 
@@ -65,7 +99,7 @@ Lệnh khác: `npm test` (vitest, chạy offline), `npm run lint` (eslint + tsc)
 ## Cấp credential cho AI
 
 1. Admin đăng nhập, gọi `POST /api/v1/agent-credentials` với `name`, `serviceUserDisplayName`, `role` (`STAFF` hoặc
-   `MANAGER`), `teamIds`, `scopes: ["READ"]`. Lưu `token` trả về ngay, sẽ không xem lại được.
+   `MANAGER`), `teamIds`, `scopes` (`["READ"]` cho AI chỉ đọc, thêm `"WRITE_CARE_LOG"` để cho phép ghi nhật ký). Lưu `token` trả về ngay, sẽ không xem lại được.
 2. Quyền dữ liệu của AI đúng bằng quyền của user dịch vụ đó. Lưu ý đã gặp khi chạy thật: `role: MANAGER` cùng `teamIds`
    chỉ làm user dịch vụ thành **thành viên** nhóm. Muốn AI thấy khách của cả nhóm, Admin phải thêm user dịch vụ
    (`serviceUserId` trong response) vào `managerIds` của nhóm (`PATCH /api/v1/teams/:id`, gửi đủ danh sách Quản lý). Nếu
@@ -101,17 +135,29 @@ SDK client chính thức; chưa thử với giao diện Dify thật (xem phần 
 
 ## Quy tắc an toàn
 
-- Chỉ đọc: kiểu `ToolDef` chỉ cho `method: 'GET'` và `scope: 'READ'`; test khóa việc này (và khóa các vùng cấm).
-- Không có tool nào cho: DELETE, xem số điện thoại đầy đủ (`phone-views`), CCCD, đồng ý dữ liệu, tạo khách, workflow,
+- Kiểu `ToolDef` chỉ cho hai dạng: tool đọc (`GET` + `READ`) và tool ghi (`POST` + `WRITE_CARE_LOG` + `idempotent: true`).
+  DELETE/PUT/PATCH không biểu diễn được (test `@ts-expect-error` khóa), và tool ghi mới phải được thêm vào danh sách cho
+  phép trong `test/registry.test.ts` thì test mới qua.
+- Annotation MCP: tool đọc `readOnlyHint: true`; `create_care_log` `readOnlyHint: false, destructiveHint: false,
+  idempotentHint: true`.
+- Không có tool nào cho: DELETE, sửa/xóa nhật ký, xem số điện thoại đầy đủ (`phone-views`), CCCD, đồng ý dữ liệu, tạo khách, workflow,
   tin tức, cấu hình, xuất bản, user, nhóm, auth.
 - Bộ lọc đầu ra (`src/sanitize.ts`, danh sách cấm `DENIED_KEY_PATTERNS`): bỏ các khóa password, secret, token,
   tokenHash, tokenPrefix, accessToken, refreshToken, authorization, cookie, nationalId/CCCD, trường mã hóa; bỏ mọi
   giá trị điện thoại đầy đủ (chỉ giữ dạng che như `0912 ••• 001`); che chuỗi `rem_...` và JWT lẫn trong văn bản; giới
   hạn `limit` tối đa 50 và kích thước đầu ra khoảng 60.000 ký tự.
 - Token không bao giờ vào log hay thông điệp lỗi; lỗi mạng chỉ trả mã chung, không chuyển tiếp thông điệp của `fetch`.
-- Gọi backend có timeout 10 giây; chỉ GET được retry (rớt mạng, 5xx, 429), tối đa 3 lần với backoff tăng dần có jitter;
-  lỗi 4xx không retry; 401 thì đổi token lại đúng một lần.
+- Gọi backend có timeout 10 giây; GET được retry (rớt mạng, 5xx, 429), tối đa 3 lần với backoff tăng dần có jitter; POST
+  chỉ retry trong đúng các trường hợp đó và luôn dùng lại cùng `X-Idempotency-Key`; lỗi 4xx không bao giờ retry (kể
+  cả 409 `IDEMPOTENCY_IN_PROGRESS`: lỗi này trả về cho harness); 401 thì đổi token lại đúng một lần.
 - **Chỉ trỏ vào stack e2e hoặc staging. Không trỏ vào production** khi chưa được chủ dự án cho phép từng việc.
+
+## Giới hạn đã biết
+
+- Backend chưa ép scope `WRITE_CARE_LOG`: JWT của một credential chỉ có `READ` vẫn tạo được nhật ký nếu gọi thẳng
+  REST (đo được HTTP 201). Trong chế độ này MCP là chốt chặn duy nhất, nên **token `rem_...` chỉ nên nằm ở MCP/harness
+  tin cậy** và quyền thật của AI vẫn bị giới hạn bởi phạm vi khách của user dịch vụ. Nên bổ sung kiểm scope ở backend.
+- Dedupe 5 phút của backend: harness retry sau thời gian đó sẽ ghi trùng.
 
 ## Kiểm chứng
 
@@ -121,5 +167,8 @@ SDK client chính thức; chưa thử với giao diện Dify thật (xem phần 
   `CRM_SWAGGER_ENABLED=true`, JSON ở `/api/v1/docs-json`). Khi backend đổi route/query, chạy lại và xem diff.
 - `npm run verify:e2e`: dựng stack e2e cô lập của Admin App (Mongo tạm, Redis db 15, bucket e2e-*, backend :3100 có bật
   Swagger), cập nhật snapshot, tạo credential thật, chạy MCP qua stdio và HTTP, kiểm credential bị thu hồi, thiếu scope,
-  không lộ phone đầy đủ, rồi dọn stack. Cần Docker + Redis + MinIO dev đã chạy
+  không lộ phone đầy đủ, rồi dọn stack. Phần ghi chứng minh: (1) credential `READ`+`WRITE_CARE_LOG` tạo nhật ký hiện
+  trong `list_care_logs` với tác giả là user dịch vụ; (2) cùng khóa hai lần chỉ ra một bản ghi trong Mongo; (3) thiếu
+  `WRITE_CARE_LOG` bị chặn, không bản ghi nào; (4) audit `CARE_LOG_CREATED` nguồn `AI`, actor là user dịch vụ; (5) Admin
+  hay STAFF đăng nhập web gửi `X-Client-Type: ai` bị ghi `WEB`; (6) user dịch vụ ngoài phạm vi khách nhận 404 chuyển nguyên. Cần Docker + Redis + MinIO dev đã chạy
   (`bash .claude/skills/verify-realestate-admin/scripts/infra-up.sh`) và đã `npm run build`.

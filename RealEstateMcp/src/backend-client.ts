@@ -6,7 +6,7 @@ export interface BackendClientOptions {
   /** Gốc API gồm tiền tố version, ví dụ `http://localhost:3100/api/v1`. */
   baseUrl: string;
   timeoutMs?: number;
-  /** Số lần thử tối đa cho GET (mặc định 3). */
+  /** Số lần thử tối đa cho GET và POST có Idempotency-Key (mặc định 3). */
   maxAttempts?: number;
   baseDelayMs?: number;
   /** Các hàm dưới đây để test thay thế, mặc định dùng thật. */
@@ -40,13 +40,13 @@ interface ErrorBody {
   details?: unknown;
 }
 
-/** Retry GET khi lỗi tạm thời: rớt mạng/timeout (đã chuyển thành `null` status), 5xx, 429. Các 4xx còn lại là lỗi thật. */
+/** Retry (GET, hoặc POST kèm Idempotency-Key) khi lỗi tạm thời: rớt mạng/timeout (đã chuyển thành `null` status), 5xx, 429. Các 4xx còn lại là lỗi thật. */
 const isTransient = (status: number | null): boolean =>
   status === null || status >= 500 || status === 429;
 
 /**
  * Client REST tới backend cho MỘT Agent token. Việc của nó: đổi token lấy JWT ngắn hạn (cache đến gần hết hạn),
- * gọi GET có timeout + retry có backoff, và chuyển lỗi backend thành `BackendError` giữ nguyên mã gốc.
+ * gọi GET/POST có timeout + retry có backoff, và chuyển lỗi backend thành `BackendError` giữ nguyên mã gốc.
  */
 export class BackendClient {
   private session: Session | null = null;
@@ -77,14 +77,50 @@ export class BackendClient {
   /** GET `path` (sau tiền tố API) với query đã làm phẳng; trả JSON thân response. */
   async get(path: string, query: URLSearchParams): Promise<unknown> {
     const suffix = query.size > 0 ? `?${query.toString()}` : '';
-    const url = `${this.options.baseUrl}${path}${suffix}`;
+    return this.request('GET', `${path}${suffix}`, {});
+  }
+
+  /**
+   * POST JSON tới `path`, luôn kèm `X-Idempotency-Key`. Retry (rớt mạng/timeout, 5xx, 429, 401 đổi token) dùng LẠI
+   * đúng khóa đó nên backend gộp các lần gửi thành một bản ghi; replay của backend được trả như kết quả thành công.
+   */
+  async post(
+    path: string,
+    body: unknown,
+    idempotencyKey: string,
+  ): Promise<unknown> {
+    return this.request(
+      'POST',
+      path,
+      {
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': idempotencyKey,
+      },
+      JSON.stringify(body),
+    );
+  }
+
+  /**
+   * Vòng gọi chung cho GET/POST có JWT: 401 đổi token lại đúng một lần; lỗi tạm thời được retry có backoff.
+   * POST chỉ tới được đây khi đã có Idempotency-Key trong `headers` (xem `post`), nên retry không nhân đôi bản ghi.
+   */
+  private async request(
+    method: 'GET' | 'POST',
+    pathAndQuery: string,
+    headers: Record<string, string>,
+    body?: string,
+  ): Promise<unknown> {
+    const url = `${this.options.baseUrl}${pathAndQuery}`;
     let didReauth = false;
 
     for (let attempt = 1; ; attempt++) {
       const session = await this.ensureSession();
-      const result = await this.send(url, 'GET', {
-        Authorization: `Bearer ${session.accessToken}`,
-      });
+      const result = await this.send(
+        url,
+        method,
+        { ...headers, Authorization: `Bearer ${session.accessToken}` },
+        body,
+      );
 
       if (result.status === 401 && !didReauth) {
         // JWT có thể bị thu hồi/hết hạn sớm: bỏ cache, đổi lại token đúng một lần rồi thử tiếp.

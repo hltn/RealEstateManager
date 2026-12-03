@@ -1,7 +1,7 @@
 {
   "name": "real-estate-mcp",
   "version": "0.1.0",
-  "description": "MCP server (Tier 1, chỉ đọc) cho Real Estate Manager: cho AI harness đọc dữ liệu CRM qua REST của backend.",
+  "description": "MCP server cho Real Estate Manager: cho AI harness đọc dữ liệu CRM (19 tool) và ghi nhật ký chăm sóc (create_care_log) qua REST của backend.",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",

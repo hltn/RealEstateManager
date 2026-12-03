@@ -15,7 +15,10 @@ export class BackendError extends Error {
 export class McpToolError extends Error {
   constructor(
     readonly errorCode:
-      'MCP_SCOPE_DENIED' | 'MCP_BACKEND_UNREACHABLE' | 'MCP_RESPONSE_INVALID',
+      | 'MCP_SCOPE_DENIED'
+      | 'MCP_BACKEND_UNREACHABLE'
+      | 'MCP_RESPONSE_INVALID'
+      | 'MCP_INPUT_INVALID',
     message: string,
   ) {
     super(message);

@@ -7,12 +7,15 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const api = process.env.BACKEND_URL;
 const state = JSON.parse(readFileSync(process.env.E2E_STATE_FILE, 'utf8'));
 const adminJwt = state.users.admin.accessToken;
 const entry = path.resolve(import.meta.dirname, '../dist/stdio.js');
+// Driver Mongo lấy từ node_modules của backend (gói MCP không phụ thuộc mongodb); chỉ đọc Mongo tạm của stack e2e.
+const { MongoClient, ObjectId } = createRequire(path.resolve(import.meta.dirname, '../../RealEstateBackendApp/package.json'))('mongodb');
 
 const mask = (text) =>
   String(text)
@@ -78,8 +81,15 @@ console.log(`Đã tạo credential ${cred.id} (tiền tố ${cred.tokenPrefix}),
 
 let client = await connect(cred.token);
 const tools = await client.listTools();
-console.log(`tools/list: ${tools.tools.length} tool, tất cả readOnly=${tools.tools.every((t) => t.annotations?.readOnlyHint)}`);
-check(tools.tools.length === 21, 'liệt kê đủ 21 tool');
+const readTools = tools.tools.filter((t) => t.name !== 'create_care_log');
+const writeTool = tools.tools.find((t) => t.name === 'create_care_log');
+console.log(`tools/list: ${tools.tools.length} tool, ${readTools.length} tool đọc readOnly=${readTools.every((t) => t.annotations?.readOnlyHint === true)}`);
+check(tools.tools.length === 20 && readTools.length === 19, 'liệt kê đủ 20 tool (19 đọc + create_care_log)');
+check(readTools.every((t) => t.annotations?.readOnlyHint === true), '19 tool đọc đều readOnlyHint=true');
+check(
+  writeTool?.annotations?.readOnlyHint === false && writeTool?.annotations?.destructiveHint === false && writeTool?.annotations?.idempotentHint === true,
+  'create_care_log: readOnlyHint=false, destructiveHint=false, idempotentHint=true',
+);
 
 const outputs = [];
 const run = async (name, args, expectError = false) => {
@@ -131,6 +141,132 @@ const denied = await client.callTool({ name: 'list_customers', arguments: {} });
 show('list_customers với credential không có scope READ', text(denied));
 check(Boolean(denied.isError) && text(denied).includes('MCP_SCOPE_DENIED'), 'thiếu scope READ bị MCP chặn (MCP_SCOPE_DENIED)');
 await client.close();
+
+// ===== Bước 4: tool GHI create_care_log trên backend thật =====
+console.log('\n=== create_care_log (tool ghi) ===');
+const mongo = new MongoClient(state.mongoUri);
+await mongo.connect();
+const mdb = mongo.db('e2e');
+const oid = (id) => new ObjectId(id);
+const careLogsOf = (customerId, marker) =>
+  mdb.collection('care_logs').find({ customerId: oid(customerId), content: { $regex: marker } }).toArray();
+const auditOf = (logId) => mdb.collection('crm_audit_logs').findOne({ entityId: oid(logId), action: 'CARE_LOG_CREATED' });
+const marker = `verify-write-${Date.now()}`;
+const idOfResult = (out) => JSON.parse(out).data.id;
+const addTeamManagers = (...serviceUserIds) =>
+  call('PATCH', `/teams/${state.teams.team1}`, { managerIds: [state.users.mgr1.id, cred.serviceUserId, ...serviceUserIds] });
+
+// Credential có READ + WRITE_CARE_LOG, MANAGER của nhóm 1 (khách `first` thuộc nhóm 1).
+const rw = await createCredential('MCP e2e ghi', ['READ', 'WRITE_CARE_LOG']);
+await addTeamManagers(rw.serviceUserId);
+const rwName = `Trợ lý AI - MCP e2e ghi`;
+client = await connect(rw.token);
+
+// (1) Ghi một nhật ký và thấy nó qua list_care_logs với tác giả là user dịch vụ.
+const contentA = `Bước 2: gọi lại sau tư vấn, nhân viên Nam đã hẹn xem nhà (${marker}-A)`;
+const outA = await run('create_care_log', { id: first.id, content: contentA, contactChannel: 'CALL' });
+const logA = idOfResult(outA);
+const listed = JSON.parse(await run('list_care_logs', { id: first.id, limit: 20 })).data;
+const writtenLog = listed.find((l) => l.id === logA);
+check(Boolean(writtenLog) && writtenLog.content === contentA, '(1) nhật ký vừa ghi hiện trong list_care_logs');
+check(writtenLog?.author?.id === rw.serviceUserId && writtenLog?.author?.displayName === rwName, `(1) tác giả là user dịch vụ AI (author.displayName="${writtenLog?.author?.displayName}")`);
+
+// (4) Audit: nguồn AI, người thực hiện là user dịch vụ.
+const auditA = await auditOf(logA);
+console.log(`audit row: action=${auditA?.action} source=${auditA?.source} actorId=${auditA?.actorId} actorName="${auditA?.actorName}" actorRole=${auditA?.actorRole}`);
+check(auditA?.source === 'AI', '(4) audit nguồn = AI');
+check(String(auditA?.actorId) === rw.serviceUserId && auditA?.actorName === rwName, '(4) audit actor là user dịch vụ');
+
+// (2) Cùng idempotencyKey hai lần: một bản ghi. Đối chứng: không khóa thì MCP tự sinh khóa khác nhau, ra hai bản ghi.
+const contentB = `Bước 3: gửi bảng giá cho khách, nhân viên Lan phụ trách (${marker}-B)`;
+const keyed = { id: first.id, content: contentB, contactChannel: 'ZALO', idempotencyKey: `verify-${marker}` };
+const b1 = idOfResult(await run('create_care_log', keyed));
+const b2 = idOfResult(await run('create_care_log', keyed));
+const rowsB = await careLogsOf(first.id, `${marker}-B`);
+check(b1 === b2 && rowsB.length === 1, `(2) cùng idempotencyKey hai lần: cùng id (${b1 === b2}), ${rowsB.length} bản ghi trong Mongo`);
+const contentC = `Bước 4: đối chứng không khóa (${marker}-C)`;
+await run('create_care_log', { id: first.id, content: contentC, contactChannel: 'OTHER' });
+await run('create_care_log', { id: first.id, content: contentC, contactChannel: 'OTHER' });
+const rowsC = await careLogsOf(first.id, `${marker}-C`);
+check(rowsC.length === 2, `(2) đối chứng: không truyền khóa thì mỗi lần gọi là một lần ghi mới (${rowsC.length} bản ghi)`);
+
+// Đầu vào xấu bị chặn trước backend: không có bản ghi nào mang nội dung đó.
+await run('create_care_log', { id: first.id, content: '   ', contactChannel: 'CALL' }, true);
+await run('create_care_log', { id: first.id, content: 'x'.repeat(5001), contactChannel: 'CALL' }, true);
+await run('create_care_log', { id: first.id, content: `lộ token rem_${'a'.repeat(30)} ${marker}-S`, contactChannel: 'CALL' }, true);
+check((await careLogsOf(first.id, `${marker}-S`)).length === 0, 'nội dung chứa token bị chặn, không có bản ghi nào');
+
+// (6) Ngoài phạm vi: STAFF nhóm 2 và MANAGER nhóm 2 ghi cho khách nhóm 1 -> backend trả 404, MCP chuyển nguyên.
+const outsiderStaff = await call('POST', '/agent-credentials', {
+  name: 'MCP e2e staff ngoai', serviceUserDisplayName: 'Trợ lý AI - staff nhóm 2', role: 'STAFF', teamIds: [state.teams.team2], scopes: ['READ', 'WRITE_CARE_LOG'],
+});
+// MANAGER của nhóm 2 phải là thành viên nhóm 2 (không phải nhóm 1), nếu không sẽ nằm trong phạm vi khách nhóm 1.
+const outsiderMgr = await call('POST', '/agent-credentials', {
+  name: 'MCP e2e manager ngoai', serviceUserDisplayName: 'Trợ lý AI - manager nhóm 2', role: 'MANAGER', teamIds: [state.teams.team2], scopes: ['READ', 'WRITE_CARE_LOG'],
+});
+await call('PATCH', `/teams/${state.teams.team2}`, { managerIds: [outsiderMgr.serviceUserId] });
+const denyCases = [];
+for (const [label, c] of [['STAFF nhóm 2', outsiderStaff], ['MANAGER nhóm 2', outsiderMgr]]) {
+  const cl = await connect(c.token);
+  const res = await cl.callTool({ name: 'create_care_log', arguments: { id: first.id, content: `ngoài phạm vi ${marker}-X`, contactChannel: 'CALL' } });
+  const out = text(res);
+  show(`(6) create_care_log bởi ${label} cho khách nhóm 1`, out);
+  denyCases.push({ label, out, isError: res.isError });
+  await cl.close();
+}
+check(denyCases.every((d) => d.isError && /"statusCode":404/.test(d.out) && /"errorCode":"[A-Z_]+"/.test(d.out)), '(6) ngoài phạm vi: backend trả 404 kèm ErrorCode, MCP chuyển nguyên');
+check((await careLogsOf(first.id, `${marker}-X`)).length === 0, '(6) không có bản ghi nào bị tạo ngoài phạm vi');
+
+// README: user dịch vụ chỉ là THÀNH VIÊN nhóm (không nằm managerIds) thì không ghi được; vào care team của khách thì ghi được.
+const memberOnly = await call('POST', '/agent-credentials', {
+  name: 'MCP e2e staff care-team', serviceUserDisplayName: 'Trợ lý AI - staff care team', role: 'STAFF', teamIds: [state.teams.team1], scopes: ['READ', 'WRITE_CARE_LOG'],
+});
+const asMember = async (label) => {
+  const cl = await connect(memberOnly.token);
+  const res = await cl.callTool({ name: 'create_care_log', arguments: { id: first.id, content: `${label} ${marker}-M`, contactChannel: 'CALL' } });
+  await cl.close();
+  return { isError: Boolean(res.isError), out: text(res) };
+};
+const before = await asMember('trước khi vào care team');
+check(before.isError && /"statusCode":404/.test(before.out), 'STAFF chỉ thuộc nhóm 1 (không trong care team của khách): 404');
+await call('POST', `/crm/customers/${first.id}/care-team/members`, { userIds: [memberOnly.serviceUserId] });
+const after = await asMember('sau khi vào care team');
+check(!after.isError, 'cùng STAFF sau khi Admin thêm vào care team của khách: ghi được');
+
+// (3) Credential KHÔNG có WRITE_CARE_LOG (chỉ READ) bị MCP chặn, không có bản ghi.
+await client.close();
+client = await connect(cred.token);
+const noScope = await client.callTool({ name: 'create_care_log', arguments: { id: first.id, content: `không có scope ${marker}-N`, contactChannel: 'CALL' } });
+show('(3) create_care_log với credential chỉ READ', text(noScope));
+check(Boolean(noScope.isError) && text(noScope).includes('MCP_SCOPE_DENIED'), '(3) thiếu WRITE_CARE_LOG: MCP_SCOPE_DENIED');
+check((await careLogsOf(first.id, `${marker}-N`)).length === 0, '(3) không có bản ghi nào được tạo');
+await client.close();
+
+// (5) Đăng nhập web thường (Admin, STAFF) gửi X-Client-Type: ai: audit phải là WEB, không phải AI.
+for (const who of ['admin', 'staff1']) {
+  const res = await fetch(`${api}/crm/customers/${first.id}/care-logs`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${state.users[who].accessToken}`, 'x-client-type': 'ai' },
+    body: JSON.stringify({ content: `web ${who} giả header ai (${marker}-W-${who})`, contactChannel: 'CALL' }),
+  });
+  const json = await res.json();
+  const row = res.ok ? await auditOf(json.data.id) : null;
+  console.log(`web ${who} + X-Client-Type: ai -> HTTP ${res.status}, audit source=${row?.source}, actorName="${row?.actorName}"`);
+  check(res.status === 201 && row?.source === 'WEB', `(5) ${who} gửi X-Client-Type: ai được ghi là WEB`);
+}
+
+// Ghi nhận khoảng hở (không phải khẳng định): backend KHÔNG kiểm scope WRITE_CARE_LOG, chỉ MCP kiểm. JWT đổi từ credential
+// chỉ có READ vẫn ghi được nhật ký nếu gọi thẳng REST (bỏ qua MCP).
+const ex = await fetch(`${api}/auth/agent-tokens/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: cred.token }) });
+const exJson = await ex.json();
+const direct = await fetch(`${api}/crm/customers/${first.id}/care-logs`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', authorization: `Bearer ${(exJson.data ?? exJson).accessToken}` },
+  body: JSON.stringify({ content: `gọi thẳng REST bằng JWT của credential chỉ READ (${marker}-D)`, contactChannel: 'CALL' }),
+});
+console.log(`KHOẢNG HỞ BACKEND (ghi nhận): POST thẳng REST bằng JWT của credential scope=${JSON.stringify(cred.scopes)} -> HTTP ${direct.status}`);
+
+await mongo.close();
 
 // Chế độ HTTP (cách Dify sẽ nối): token nằm ở header Authorization của từng request, không ở env của tiến trình.
 const httpEntry = path.resolve(import.meta.dirname, '../dist/http.js');

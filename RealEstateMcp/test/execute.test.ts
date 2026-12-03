@@ -15,12 +15,14 @@ const ID = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const textOf = (result: { content: unknown }) =>
   (result.content as { text: string }[])[0]?.text ?? '';
 
-const backend = (scopes: string[], get = vi.fn()) =>
+const backend = (scopes: string[], get = vi.fn(), post = vi.fn()) =>
   ({
     getScopes: vi.fn(() => Promise.resolve(scopes)),
     get,
+    post,
   }) as unknown as ToolBackend & {
     get: ReturnType<typeof vi.fn>;
+    post: ReturnType<typeof vi.fn>;
   };
 
 describe('executeTool', () => {
@@ -165,7 +167,17 @@ describe('MCP server qua giao thức thật (InMemoryTransport + SDK client)', (
     expect(tools.map((t) => t.name).sort()).toEqual(
       TOOLS.map((t) => t.name).sort(),
     );
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+    for (const t of tools) {
+      if (t.name === 'create_care_log') {
+        expect(t.annotations).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+        });
+      } else {
+        expect(t.annotations?.readOnlyHint, t.name).toBe(true);
+      }
+    }
 
     const result = await client.callTool({
       name: 'list_customers',
