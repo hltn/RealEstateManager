@@ -1,5 +1,6 @@
 import type { MockRoute } from '../types';
 import { agentCredentialsRoutes } from './agentCredentials';
+import { agentProposalsRoutes } from './agentProposals';
 import { authRoutes } from './auth';
 import { externalLogsRoutes } from './externalLogs';
 import { googleDriveRoutes } from './googleDrive';
@@ -18,6 +19,7 @@ export const mockRoutes: MockRoute[] = [
   ...googleDriveRoutes,
   ...usersRoutes,
   ...agentCredentialsRoutes,
+  ...agentProposalsRoutes,
   ...settingsRoutes,
   ...newsSourcesRoutes,
   ...newsManagerRoutes,

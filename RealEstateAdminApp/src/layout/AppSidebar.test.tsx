@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@crm/config/featureFlags', () => ({ CRM_FEATURE_FLAGS: { isPrototypeEnabled: true } }));
+// Huy hiệu dùng React Query; các test sidebar không dựng QueryClientProvider nên thay bằng bản rỗng (huy hiệu có test riêng).
+vi.mock('./PendingProposalsBadge', () => ({ default: () => null }));
 
 import { SidebarProvider, useSidebar } from '../context/SidebarContext';
 import { useAuthStore } from '../stores/auth.store';
@@ -24,6 +26,20 @@ const renderSidebar = () =>
   );
 
 beforeEach(() => useAuthStore.setState({ accessToken: null, user: null, isInitialized: true }));
+
+describe('AppSidebar: mục "Đề xuất của AI"', () => {
+  it('ADMIN, MANAGER, STAFF (kể cả chỉ CRM) đều thấy và trỏ tới /agent-proposals; EDITOR thuần không thấy', () => {
+    for (const role of ['ADMIN', 'MANAGER', 'STAFF'] as const) {
+      loginWith(role);
+      const { unmount } = renderSidebar();
+      expect(screen.getByRole('link', { name: /Đề xuất của AI/ })).toHaveAttribute('href', '/agent-proposals');
+      unmount();
+    }
+    loginWith('EDITOR');
+    renderSidebar();
+    expect(screen.queryByText('Đề xuất của AI')).not.toBeInTheDocument();
+  });
+});
 
 describe('AppSidebar theo HỢP các role', () => {
   it('STAFF+EDITOR: thấy cả CRM lẫn tin tức và AI Prompt Config', () => {
