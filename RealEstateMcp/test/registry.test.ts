@@ -24,11 +24,17 @@ const toOpenApiPath = (path: string) =>
 const ALLOWED_WRITES: Record<string, string> = {
   create_care_log: 'POST /crm/customers/:id/care-logs',
   create_reminder: 'POST /crm/reminders',
+  propose_customer_status_change: 'POST /crm/agent-proposals',
+  propose_customer_criteria_change: 'POST /crm/agent-proposals',
+  propose_appointment: 'POST /crm/agent-proposals',
 };
 /** Scope của từng tool ghi: tool ghi mới phải khai ở đây, không có scope mặc định. */
 const WRITE_SCOPES: Record<string, string> = {
   create_care_log: 'WRITE_CARE_LOG',
   create_reminder: 'PROPOSE',
+  propose_customer_status_change: 'PROPOSE',
+  propose_customer_criteria_change: 'PROPOSE',
+  propose_appointment: 'PROPOSE',
 };
 const READ_TOOLS = TOOLS.filter(
   (t): t is Extract<typeof t, ReadToolDef> => t.method === 'GET',
@@ -94,9 +100,9 @@ describe('khóa 1: không DELETE/PUT/PATCH; chỉ tool ghi trong danh sách cho 
     for (const tool of TOOLS) {
       expect(tool.path, tool.name).not.toMatch(forbidden);
       expect(tool.name, tool.name).not.toMatch(
-        /^(update|delete|publish|reveal|restore|propose)_/,
+        /^(update|delete|publish|reveal|restore|confirm|reject|approve)_/,
       );
-      if (tool.name.startsWith('create_')) {
+      if (tool.name.startsWith('create_') || tool.name.startsWith('propose_')) {
         expect(Object.keys(ALLOWED_WRITES), tool.name).toContain(tool.name);
       }
     }

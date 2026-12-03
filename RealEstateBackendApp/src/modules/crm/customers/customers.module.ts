@@ -130,6 +130,7 @@ import { Customer, CustomerSchema } from './schemas/customer.schema';
     CustomerAccessService,
     CustomerRefsService,
     CustomerStatusChangeService,
+    CustomerCriteriaService,
     CustomerDeletionService,
     CustomerTagsService,
     CustomerOwnerTeamService,

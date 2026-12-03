@@ -1,9 +1,10 @@
 # RealEstateMcp
 
 MCP server (Model Context Protocol) cho phép AI harness (Dify, Claude Code) **đọc** dữ liệu CRM của Real Estate Manager
-thông qua REST API của `RealEstateBackendApp`. Hiện có 19 tool đọc và **hai tool ghi**: `create_care_log`
-(ghi một dòng nhật ký chăm sóc cho khách) và `create_reminder` (nhắc một nhân viên về một khách, không ghi gì lên khách).
-Không có DELETE, PUT, PATCH.
+thông qua REST API của `RealEstateBackendApp`. Hiện có 20 tool đọc (gồm `list_proposals`) và **năm tool ghi**: `create_care_log`
+(ghi một dòng nhật ký chăm sóc cho khách), `create_reminder` (nhắc một nhân viên về một khách, không ghi gì lên khách) và ba tool
+**đề xuất** `propose_customer_status_change`, `propose_customer_criteria_change`, `propose_appointment` (AI chỉ tạo đề xuất,
+nhân viên xác nhận thì khách hay lịch hẹn mới đổi). Không có DELETE, PUT, PATCH, và không có tool xác nhận/từ chối đề xuất.
 
 Gói này là anh em với `RealEstateBackendApp`, không đụng vào backend hay `RealEstateApp`. Nó chỉ là một client của
 backend: mọi quyền hạn vẫn do backend quyết định theo user dịch vụ của Agent credential.
@@ -21,10 +22,10 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
   `rem_...` hiện đúng một lần lúc tạo. Không có token dùng chung toàn cục.
 - Tool khai báo trong một bảng duy nhất `src/tools.ts` (tên, mô tả, scope, GET, đường dẫn, tham số zod). Một hàm thực thi
   chung `src/execute.ts` chạy mọi tool. Tool viết tay, không sinh tự động từ OpenAPI.
-- Tool đọc cần scope `READ`, tool ghi cần scope `WRITE_CARE_LOG`; credential thiếu scope thì tool trả lỗi
+- Tool đọc cần scope `READ`, `create_care_log` cần `WRITE_CARE_LOG`, `create_reminder` và `propose_*` cần `PROPOSE`; credential thiếu scope thì tool trả lỗi
   `MCP_SCOPE_DENIED` mà không gọi backend.
 
-## Danh sách tool (20: 19 đọc + 1 ghi)
+## Danh sách tool (25: 20 đọc + 5 ghi)
 
 | Nhóm | Tool | Route backend |
 |---|---|---|
@@ -33,10 +34,12 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
 | | `list_customer_assignees` | `/crm/customer-assignees` |
 | Nhật ký chăm sóc | `list_care_logs` | `/crm/customers/:id/care-logs` |
 | Lịch hẹn, việc | `list_appointments`, `get_appointment`, `get_daily_tasks`, `get_daily_tasks_summary` | `/crm/appointments`, `/crm/appointments/:id`, `/crm/daily-tasks`, `/crm/daily-tasks/summary` |
+| Đề xuất | `list_proposals` (đọc lại các đề xuất của AI và trạng thái) | `/crm/agent-proposals` |
 | Dự án | `list_projects`, `get_project` | `/crm/projects`, `/crm/projects/:id` |
 | Danh mục | `list_areas`, `list_lead_sources`, `list_customer_statuses`, `list_contact_results`, `list_tags` | `/crm/areas`, `/crm/lead-sources`, `/crm/customer-statuses`, `/crm/contact-results`, `/crm/tags` |
 | **Ghi** | `create_care_log` (scope `WRITE_CARE_LOG`) | `POST /crm/customers/:id/care-logs` |
 | **Ghi** | `create_reminder` (scope `PROPOSE`) | `POST /crm/reminders` |
+| **Đề xuất** | `propose_customer_status_change`, `propose_customer_criteria_change`, `propose_appointment` (scope `PROPOSE`) | `POST /crm/agent-proposals` |
 
 ## Tool ghi `create_care_log`
 
@@ -87,6 +90,28 @@ một khách vào giờ `remindAt`; **không** tạo nhật ký chăm sóc, **kh
 - Giới hạn: tối đa 3 nhắc AI đang chờ cho cùng (khách, người nhận) (409 `AI_REMINDER_LIMIT_EXCEEDED`); tối đa 20 yêu cầu mỗi
   giờ cho mỗi credential (429 `RATE_LIMITED`).
 
+## Tool đề xuất `propose_*` và `list_proposals`
+
+Giai đoạn 3: AI **đề xuất**, **nhân viên thật xác nhận**. Ba tool `propose_customer_status_change` (đổi tình trạng khách),
+`propose_customer_criteria_change` (cập nhật tiêu chí nhu cầu, động lực, tài chính, thời điểm) và `propose_appointment` (tạo lịch
+hẹn) đều gọi cùng một route `POST /crm/agent-proposals`. Chúng **chỉ ghi một bản đề xuất ở trạng thái `PENDING`**: khách và lịch
+hẹn **không đổi** cho tới khi một nhân viên bấm xác nhận trong Admin App (`POST /crm/agent-proposals/:id/confirm`, chỉ nhận JWT
+của người dùng). **MCP không có tool xác nhận hay từ chối**, và backend cũng chặn JWT Agent gọi hai route đó (403 `AGENT_SCOPE_DENIED`).
+
+Tham số chung: `customerId`, `reason` (1-500 ký tự, lý do để nhân viên duyệt, chứa token bị chặn), `idempotencyKey` (tùy chọn, như `create_care_log`).
+Mỗi tool nhận đầu vào **phẳng**; MCP tự gói thành `{ kind, customerId, payload, reason }` cho backend (AI không tự đặt `kind`):
+- `propose_customer_status_change`: `statusCode`, `version` (version khách AI vừa đọc qua `get_customer`).
+- `propose_customer_criteria_change`: `version` và ít nhất một trong `demand`, `motivation`, `finance`, `timing` (`{ isDone, description }`).
+- `propose_appointment`: `type` (`SITE_VISIT`, `MEETING`, `DEPOSIT_CONTRACT`, `CALLBACK`, `OTHER`), `startAt` (ISO 8601), tùy chọn `endAt`, `title`, `location`, `note`, `assigneeIds`, `projectCode`.
+- `list_proposals` (scope `READ`): lọc `status`, `kind`, `customerId`, `page`, `limit`; để AI biết đề xuất nào đang chờ, đã duyệt, bị từ chối, hết hạn hay lỗi.
+
+Quy tắc phía backend (MCP chuyển nguyên lỗi): cần scope `PROPOSE` (JWT thiếu scope gọi thẳng REST nhận 403 `AGENT_SCOPE_DENIED`);
+user dịch vụ phải thấy được khách (nếu không 404 `CUSTOMER_NOT_FOUND`); payload sai 400 `VALIDATION_FAILED`; version cũ 409
+`VERSION_CONFLICT`; tối đa 3 đề xuất đang chờ cho cùng (khách, loại) (409 `AGENT_PROPOSAL_LIMIT_EXCEEDED`); tối đa 20 yêu cầu mỗi giờ cho
+mỗi credential (429 `RATE_LIMITED`). Đề xuất hết hạn sau 7 ngày. Khi nhân viên xác nhận, backend dùng **quyền của nhân viên đó**
+(lịch hẹn có người tạo là người xác nhận); nếu lúc đó khách đã đổi và không còn hợp lệ, đề xuất chuyển `FAILED` kèm mã lỗi.
+Hợp đồng đầy đủ cho Admin App nằm ở `docs/09_Module_MCP_AI_Harness/01_Ke_Hoach_MCP_Server.md`.
+
 ## Biến môi trường
 
 | Biến | Chế độ | Ý nghĩa | Mặc định |
@@ -118,7 +143,7 @@ Lệnh khác: `npm test` (vitest, chạy offline), `npm run lint` (eslint + tsc)
 ## Cấp credential cho AI
 
 1. Admin đăng nhập, gọi `POST /api/v1/agent-credentials` với `name`, `serviceUserDisplayName`, `role` (`STAFF` hoặc
-   `MANAGER`), `teamIds`, `scopes` (`["READ"]` cho AI chỉ đọc, thêm `"WRITE_CARE_LOG"` để cho phép ghi nhật ký). Lưu `token` trả về ngay, sẽ không xem lại được.
+   `MANAGER`), `teamIds`, `scopes` (`["READ"]` cho AI chỉ đọc, thêm `"WRITE_CARE_LOG"` để cho phép ghi nhật ký, `"PROPOSE"` để cho phép nhắc việc và đề xuất). Lưu `token` trả về ngay, sẽ không xem lại được.
 2. Quyền dữ liệu của AI đúng bằng quyền của user dịch vụ đó. Lưu ý đã gặp khi chạy thật: `role: MANAGER` cùng `teamIds`
    chỉ làm user dịch vụ thành **thành viên** nhóm. Muốn AI thấy khách của cả nhóm, Admin phải thêm user dịch vụ
    (`serviceUserId` trong response) vào `managerIds` của nhóm (`PATCH /api/v1/teams/:id`, gửi đủ danh sách Quản lý). Nếu
@@ -157,9 +182,9 @@ SDK client chính thức; chưa thử với giao diện Dify thật (xem phần 
 - Kiểu `ToolDef` chỉ cho hai dạng: tool đọc (`GET` + `READ`) và tool ghi (`POST` + `WRITE_CARE_LOG` hoặc `PROPOSE` + `idempotent: true`).
   DELETE/PUT/PATCH không biểu diễn được (test `@ts-expect-error` khóa), và tool ghi mới phải được thêm vào danh sách cho
   phép trong `test/registry.test.ts` thì test mới qua.
-- Annotation MCP: tool đọc `readOnlyHint: true`; `create_care_log` và `create_reminder` `readOnlyHint: false,
+- Annotation MCP: tool đọc `readOnlyHint: true`; `create_care_log`, `create_reminder` và ba tool `propose_*` `readOnlyHint: false,
   destructiveHint: false, idempotentHint: true`.
-- Không có tool nào cho: DELETE, sửa/xóa nhật ký, xem số điện thoại đầy đủ (`phone-views`), CCCD, đồng ý dữ liệu, tạo khách, workflow,
+- Không có tool nào cho: xác nhận hay từ chối đề xuất (người duyệt phải là nhân viên thật), DELETE, sửa/xóa nhật ký, xem số điện thoại đầy đủ (`phone-views`; cũng không có `reveal_customer_phone`: lộ số điện thoại không thu hồi được và AI không cần số đầy đủ để đề xuất), CCCD, đồng ý dữ liệu, tạo khách, workflow,
   tin tức, cấu hình, xuất bản, user, nhóm, auth.
 - Bộ lọc đầu ra (`src/sanitize.ts`, danh sách cấm `DENIED_KEY_PATTERNS`): bỏ các khóa password, secret, token,
   tokenHash, tokenPrefix, accessToken, refreshToken, authorization, cookie, nationalId/CCCD, trường mã hóa; bỏ mọi

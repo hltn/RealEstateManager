@@ -25,6 +25,8 @@ export const RATE_LIMITS = {
   TAG_CREATE: { limit: 30, windowMs: 60_000 },
   /** Tạo nhắc việc cho nhân viên bằng AI: 20 lần/giờ/credential (khóa theo `agentCredentialId`, không theo user dịch vụ dùng chung). */
   AI_REMINDER_CREATE: { limit: 20, windowMs: 3_600_000 },
+  /** Tạo đề xuất thay đổi bằng AI: 20 lần/giờ/credential (cùng cách khóa với nhắc việc). */
+  AI_PROPOSAL_CREATE: { limit: 20, windowMs: 3_600_000 },
 } as const;
 
 /** Cửa sổ gộp lượt tìm kiếm trùng từ khóa (list + list-counts + đổi trang). */

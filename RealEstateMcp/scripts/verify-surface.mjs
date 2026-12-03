@@ -81,13 +81,13 @@ console.log(`Đã tạo credential ${cred.id} (tiền tố ${cred.tokenPrefix}),
 
 let client = await connect(cred.token);
 const tools = await client.listTools();
-const WRITE_NAMES = ['create_care_log', 'create_reminder'];
+const WRITE_NAMES = ['create_care_log', 'create_reminder', 'propose_customer_status_change', 'propose_customer_criteria_change', 'propose_appointment'];
 const readTools = tools.tools.filter((t) => !WRITE_NAMES.includes(t.name));
 const writeTool = tools.tools.find((t) => t.name === 'create_care_log');
 const reminderTool = tools.tools.find((t) => t.name === 'create_reminder');
 console.log(`tools/list: ${tools.tools.length} tool, ${readTools.length} tool đọc readOnly=${readTools.every((t) => t.annotations?.readOnlyHint === true)}`);
-check(tools.tools.length === 21 && readTools.length === 19, 'liệt kê đủ 21 tool (19 đọc + create_care_log + create_reminder)');
-check(readTools.every((t) => t.annotations?.readOnlyHint === true), '19 tool đọc đều readOnlyHint=true');
+check(tools.tools.length === 25 && readTools.length === 20, 'liệt kê đủ 25 tool (20 đọc gồm list_proposals + create_care_log + create_reminder + 3 tool propose_*)');
+check(readTools.every((t) => t.annotations?.readOnlyHint === true), '20 tool đọc đều readOnlyHint=true');
 check(
   writeTool?.annotations?.readOnlyHint === false && writeTool?.annotations?.destructiveHint === false && writeTool?.annotations?.idempotentHint === true,
   'create_care_log: readOnlyHint=false, destructiveHint=false, idempotentHint=true',
@@ -354,6 +354,148 @@ const directRemJson = await directRem.json();
 console.log(`POST thẳng /crm/reminders bằng JWT credential READ+WRITE_CARE_LOG -> HTTP ${directRem.status} ${directRemJson.errorCode ?? ''}`);
 check(directRem.status === 403 && directRemJson.errorCode === 'AGENT_SCOPE_DENIED', '(R5) backend tự chặn: JWT không có PROPOSE gọi thẳng REST tạo nhắc bị 403 AGENT_SCOPE_DENIED');
 check((await mdb.collection('reminders').countDocuments({ message: { $regex: `${remMarker}-D` } })) === 0, '(R5) không có nhắc nào được tạo');
+
+// ===== Bước 6: tool ĐỀ XUẤT (scope PROPOSE): AI đề xuất, NHÂN VIÊN THẬT xác nhận qua REST, khách mới đổi =====
+console.log('\n=== propose_* (AI đề xuất, nhân viên xác nhận) ===');
+const propMarker = `verify-propose-${Date.now()}`;
+const staff1Token = state.users.staff1.accessToken;
+const pc = await createCredential('MCP e2e de xuat', ['READ', 'PROPOSE']);
+await addTeamManagers(pc.serviceUserId);
+const pcName = 'Trợ lý AI - MCP e2e de xuat';
+const pcClient = await connect(pc.token);
+const toolsP = (await pcClient.listTools()).tools.map((t) => t.name);
+check(
+  ['propose_customer_status_change', 'propose_customer_criteria_change', 'propose_appointment', 'list_proposals'].every((n) => toolsP.includes(n)) &&
+    !toolsP.some((n) => /confirm|reject|reveal/.test(n)),
+  'tools/list có 4 tool đề xuất và KHÔNG có tool confirm/reject/reveal',
+);
+const mcp = async (name, args, expectError = false) => {
+  const result = await pcClient.callTool({ name, arguments: args });
+  const out = text(result);
+  show(`${name} ${JSON.stringify(args).slice(0, 160)}${result.isError ? ' [isError]' : ''}`, out);
+  check(Boolean(result.isError) === expectError, `${name}: ${expectError ? 'lỗi như mong đợi' : 'thành công'}`);
+  return out;
+};
+/** REST như một người dùng thật (khác `call`: trả cả mã HTTP, không ném lỗi, gửi x-client-type). */
+const human = async (method, route, body, token = staff1Token) => {
+  const res = await fetch(`${api}${route}`, {
+    method,
+    // Fastify trả 400 nếu có Content-Type JSON mà thân rỗng (confirm không có thân), nên chỉ gửi kiểu nội dung khi có thân.
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), authorization: `Bearer ${token}`, 'x-client-type': 'web' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+};
+const customerNow = async () => (await call('GET', `/crm/customers/${first.id}`)) ?? {};
+const proposalRow = (id) => mdb.collection('agent_proposals').findOne({ _id: oid(id) });
+const proposalsOfMarker = () => mdb.collection('agent_proposals').countDocuments({ reason: { $regex: propMarker } });
+
+const custBefore = await customerNow();
+const targetCode = custBefore.status?.code === 'INTERESTED' ? 'NET' : 'INTERESTED';
+console.log(`Khách mẫu ${first.id}: tình trạng hiện tại ${custBefore.status?.code}, version ${custBefore.version}; đề xuất đổi sang ${targetCode}`);
+
+// (P1) AI đề xuất đổi tình trạng: ghi PENDING nguồn AI, KHÔNG đổi khách.
+const statusArgs = { customerId: first.id, statusCode: targetCode, version: custBefore.version, reason: `Khách nhắn muốn được tư vấn thêm (${propMarker}-S)` };
+const outS = JSON.parse(await mcp('propose_customer_status_change', { ...statusArgs, idempotencyKey: `verify-${propMarker}-S` })).data;
+check(outS?.status === 'PENDING' && outS?.kind === 'CUSTOMER_STATUS' && outS?.proposedBy?.displayName === pcName, `(P1) phản hồi: status=${outS?.status} kind=${outS?.kind} proposedBy="${outS?.proposedBy?.displayName}"`);
+const afterPropose = await customerNow();
+check(afterPropose.status?.code === custBefore.status?.code && afterPropose.version === custBefore.version, '(P1) khách KHÔNG đổi (tình trạng và version giữ nguyên) sau khi AI đề xuất');
+const auditP = await mdb.collection('crm_audit_logs').findOne({ entityId: oid(outS.id), action: 'PROPOSAL_CREATED' });
+check(auditP?.source === 'AI' && String(auditP?.actorId) === pc.serviceUserId, `(P1) audit PROPOSAL_CREATED nguồn=${auditP?.source}, actor là user dịch vụ`);
+
+// (P2) Cùng idempotencyKey: cùng id, vẫn MỘT đề xuất.
+const outS2 = JSON.parse(await mcp('propose_customer_status_change', { ...statusArgs, idempotencyKey: `verify-${propMarker}-S` })).data;
+check(outS2?.id === outS?.id && (await proposalsOfMarker()) === 1, `(P2) cùng idempotencyKey hai lần: cùng id (${outS2?.id === outS?.id}), ${await proposalsOfMarker()} đề xuất trong Mongo`);
+
+// (P3) Nhân viên thật (staff1) xác nhận qua REST: khách mới đổi, audit khách ghi NGƯỜI, kèm proposalId.
+const conf = await human('POST', `/crm/agent-proposals/${outS.id}/confirm`);
+console.log(`staff1 xác nhận ${outS.id} -> HTTP ${conf.status} status=${conf.json?.data?.status}`);
+check(conf.status === 200 && conf.json?.data?.status === 'CONFIRMED' && conf.json?.data?.decidedBy?.id === state.users.staff1.id, '(P3) staff1 xác nhận: 200 CONFIRMED, người quyết định là staff1');
+const afterConfirm = await customerNow();
+check(afterConfirm.status?.code === targetCode && afterConfirm.version === custBefore.version + 1, `(P3) khách THỰC SỰ đổi: tình trạng ${afterConfirm.status?.code}, version ${afterConfirm.version}`);
+const auditC = await mdb.collection('crm_audit_logs').findOne({ entityId: oid(first.id), action: 'STATUS_CHANGED', 'changes.field': 'proposalId' });
+check(String(auditC?.actorId) === state.users.staff1.id && auditC?.changes?.some((c) => c.field === 'proposalId' && c.to === outS.id), '(P3) audit STATUS_CHANGED: actor là staff1, kèm proposalId');
+const again = await human('POST', `/crm/agent-proposals/${outS.id}/confirm`);
+check(again.status === 200 && (await customerNow()).version === custBefore.version + 1, '(P3) xác nhận lần hai: 200 và khách không đổi thêm (chỉ thực thi một lần)');
+
+// (P4) Tiêu chí: đề xuất rồi xác nhận, tiêu chí thật sự đổi.
+const v1 = (await customerNow()).version;
+const outCr = JSON.parse(
+  await mcp('propose_customer_criteria_change', {
+    customerId: first.id,
+    version: v1,
+    demand: { isDone: true, description: `Căn 2 phòng ngủ (${propMarker})` },
+    reason: `Khách nói rõ nhu cầu (${propMarker}-C)`,
+  }),
+).data;
+check(outCr?.status === 'PENDING' && (await customerNow()).criteria?.demand?.description !== `Căn 2 phòng ngủ (${propMarker})`, '(P4) đề xuất tiêu chí PENDING, khách chưa đổi');
+const confCr = await human('POST', `/crm/agent-proposals/${outCr.id}/confirm`);
+check(confCr.status === 200 && (await customerNow()).criteria?.demand?.description === `Căn 2 phòng ngủ (${propMarker})`, '(P4) staff1 xác nhận: tiêu chí nhu cầu THỰC SỰ được cập nhật');
+
+// (P5) Lịch hẹn: sau xác nhận, người tạo lịch là NGƯỜI XÁC NHẬN (staff1), không phải user dịch vụ.
+const startAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+const outAp = JSON.parse(
+  await mcp('propose_appointment', { customerId: first.id, type: 'SITE_VISIT', startAt, title: `Xem nhà mẫu (${propMarker})`, reason: `Khách hẹn đi xem nhà mẫu (${propMarker}-A)` }),
+).data;
+const apptCount = () => mdb.collection('appointments').countDocuments({ customerId: oid(first.id), title: `Xem nhà mẫu (${propMarker})` });
+check(outAp?.status === 'PENDING' && (await apptCount()) === 0, '(P5) đề xuất lịch hẹn PENDING, CHƯA có lịch nào trong Mongo');
+const confAp = await human('POST', `/crm/agent-proposals/${outAp.id}/confirm`);
+const apptRow = await mdb.collection('appointments').findOne({ customerId: oid(first.id), title: `Xem nhà mẫu (${propMarker})` });
+check(confAp.status === 200 && (await apptCount()) === 1 && String(apptRow?.createdBy) === state.users.staff1.id, `(P5) staff1 xác nhận: có đúng 1 lịch hẹn, createdBy=staff1 (${String(apptRow?.createdBy) === state.users.staff1.id})`);
+check(confAp.json?.data?.resultRef?.entityType === 'APPOINTMENT' && confAp.json?.data?.resultRef?.entityId === String(apptRow?._id), '(P5) resultRef trỏ tới lịch hẹn vừa tạo');
+
+// (P6) AI không tự xác nhận/từ chối được: JWT của chính credential có PROPOSE bị 403, đề xuất vẫn PENDING.
+const outPend = JSON.parse(
+  await mcp('propose_appointment', { customerId: first.id, type: 'MEETING', startAt, title: `Gặp tư vấn (${propMarker})`, reason: `Khách muốn gặp tư vấn (${propMarker}-M)` }),
+).data;
+const exPc = await (await fetch(`${api}/auth/agent-tokens/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: pc.token }) })).json();
+const pcJwt = (exPc.data ?? exPc).accessToken;
+for (const action of ['confirm', 'reject']) {
+  const r = await human('POST', `/crm/agent-proposals/${outPend.id}/${action}`, action === 'reject' ? {} : undefined, pcJwt);
+  check(r.status === 403 && r.json?.errorCode === 'AGENT_SCOPE_DENIED', `(P6) JWT Agent gọi thẳng ${action}: HTTP ${r.status} ${r.json?.errorCode ?? ''}`);
+}
+check((await proposalRow(outPend.id))?.status === 'PENDING', '(P6) đề xuất vẫn PENDING sau khi AI thử tự duyệt');
+
+// (P7) list_proposals thấy đúng trạng thái: PENDING còn 1, CONFIRMED có 3; rồi nhân viên từ chối cái còn lại.
+const pend = JSON.parse(await mcp('list_proposals', { customerId: first.id, status: 'PENDING' }));
+check(pend.data?.length === 1 && pend.data[0].id === outPend.id && pend.meta?.total === 1, `(P7) list_proposals status=PENDING: ${pend.data?.length} đề xuất, đúng cái đang chờ`);
+const done = JSON.parse(await mcp('list_proposals', { customerId: first.id, status: 'CONFIRMED' }));
+check(done.data?.length === 3, `(P7) list_proposals status=CONFIRMED: ${done.data?.length} đề xuất (tình trạng, tiêu chí, lịch hẹn)`);
+const rej = await human('POST', `/crm/agent-proposals/${outPend.id}/reject`, { reason: 'Chưa cần gặp lúc này' });
+check(rej.status === 200 && rej.json?.data?.status === 'REJECTED' && (await proposalRow(outPend.id))?.status === 'REJECTED', '(P7) staff1 từ chối: REJECTED');
+const rejAgain = await human('POST', `/crm/agent-proposals/${outPend.id}/confirm`);
+check(rejAgain.status === 409 && rejAgain.json?.errorCode === 'AGENT_PROPOSAL_NOT_PENDING', '(P7) xác nhận đề xuất đã bị từ chối: 409 AGENT_PROPOSAL_NOT_PENDING');
+
+// (P8) Đầu vào sai: backend chặn payload sai (400), version cũ (409), MCP chặn lý do chứa token; không có đề xuất mới.
+const countBefore = await mdb.collection('agent_proposals').countDocuments({});
+const outBadCode = await mcp('propose_customer_status_change', { ...statusArgs, statusCode: 'KHONG_CO', version: (await customerNow()).version }, true);
+check(/"statusCode":400/.test(outBadCode) && /VALIDATION_FAILED/.test(outBadCode), '(P8) mã tình trạng không có: 400 VALIDATION_FAILED');
+const outStale = await mcp('propose_customer_status_change', { ...statusArgs, version: 0 }, true);
+check(/"statusCode":409/.test(outStale) && /VERSION_CONFLICT/.test(outStale), '(P8) version cũ: 409 VERSION_CONFLICT');
+await mcp('propose_customer_status_change', { ...statusArgs, reason: `lộ token rem_${'a'.repeat(30)}` }, true);
+const outNoCustomer = await mcp('propose_appointment', { customerId: 'bbbbbbbbbbbbbbbbbbbbbbbb', type: 'MEETING', startAt, reason: 'khách không tồn tại' }, true);
+check(/CUSTOMER_NOT_FOUND/.test(outNoCustomer), '(P8) khách không thấy/không tồn tại: 404 CUSTOMER_NOT_FOUND');
+check((await mdb.collection('agent_proposals').countDocuments({})) === countBefore, '(P8) không có đề xuất nào được tạo thêm');
+await pcClient.close();
+
+// (P9) Credential KHÔNG có PROPOSE bị MCP chặn (cred: READ; rw: READ + WRITE_CARE_LOG); backend cũng chặn REST trực tiếp.
+for (const [label, c] of [['chỉ READ', cred], ['READ + WRITE_CARE_LOG', rw]]) {
+  const cl = await connect(c.token);
+  const res = await cl.callTool({ name: 'propose_customer_status_change', arguments: { ...statusArgs, reason: `không có PROPOSE (${propMarker}-N)` } });
+  show(`(P9) propose_customer_status_change với credential ${label}`, text(res));
+  check(Boolean(res.isError) && text(res).includes('MCP_SCOPE_DENIED'), `(P9) credential ${label}: MCP_SCOPE_DENIED`);
+  await cl.close();
+}
+const exRw2 = await (await fetch(`${api}/auth/agent-tokens/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: rw.token }) })).json();
+const directProp = await fetch(`${api}/crm/agent-proposals`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', authorization: `Bearer ${(exRw2.data ?? exRw2).accessToken}`, 'x-idempotency-key': `verify-${propMarker}-direct` },
+  body: JSON.stringify({ kind: 'CUSTOMER_STATUS', customerId: first.id, payload: { statusCode: targetCode, version: 0 }, reason: `gọi thẳng REST (${propMarker}-D)` }),
+});
+const directPropJson = await directProp.json();
+console.log(`POST thẳng /crm/agent-proposals bằng JWT credential READ+WRITE_CARE_LOG -> HTTP ${directProp.status} ${directPropJson.errorCode ?? ''}`);
+check(directProp.status === 403 && directPropJson.errorCode === 'AGENT_SCOPE_DENIED', '(P9) backend tự chặn: JWT không có PROPOSE gọi thẳng REST bị 403 AGENT_SCOPE_DENIED');
+check((await mdb.collection('agent_proposals').countDocuments({ reason: { $regex: `${propMarker}-(N|D)` } })) === 0, '(P9) không có đề xuất nào được tạo');
 
 await mongo.close();
 

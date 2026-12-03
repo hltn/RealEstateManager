@@ -49,6 +49,35 @@
     "query": []
    }
   },
+  "/api/v1/crm/agent-proposals": {
+   "get": {
+    "query": [
+     "customerId",
+     "kind",
+     "limit",
+     "page",
+     "status"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/agent-proposals/{id}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/agent-proposals/{id}/confirm": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/agent-proposals/{id}/reject": {
+   "post": {
+    "query": []
+   }
+  },
   "/api/v1/crm/appointments": {
    "get": {
     "query": [

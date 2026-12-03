@@ -7,6 +7,7 @@ import { ErrorCode } from '../../../common/exceptions/error-codes';
 import { withTransaction } from '../../../shared/database/with-transaction.util';
 import {
   CrmAuditAction,
+  CrmAuditChange,
   CrmAuditEntityType,
   CrmAuditSource,
 } from '../audit-logs/crm-audit.constants';
@@ -109,11 +110,13 @@ export class CustomerStatusChangeService {
       version?: number;
       reason?: string;
       autoSource?: AutoStatusSource;
+      /** Thêm vào audit `STATUS_CHANGED` (vd `proposalId` khi việc này xuất phát từ đề xuất của AI). */
+      auditExtra?: CrmAuditChange[];
     },
     auditSource: CrmAuditSource,
     session: ClientSession,
   ): Promise<ChangeStatusResponseDto> {
-    const { version, reason, autoSource } = options;
+    const { version, reason, autoSource, auditExtra = [] } = options;
     const before = await this.repo.findOne(ctx.scope, id, {
       session,
       projection: { statusId: 1, lastUpdatedAt: 1, __v: 1 },
@@ -195,6 +198,7 @@ export class CustomerStatusChangeService {
           ...(autoSource
             ? [{ field: 'statusAutoSource', from: null, to: autoSource }]
             : []),
+          ...auditExtra,
         ],
         reason: reason ?? null,
         source: auditSource,

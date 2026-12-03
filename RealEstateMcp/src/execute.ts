@@ -111,7 +111,9 @@ export const executeTool = async (
       typeof args.idempotencyKey === 'string' && args.idempotencyKey
         ? args.idempotencyKey
         : randomUUID();
-    return asText(await backend.post(path, parsed.data, key), false);
+    // Tool đề xuất đổi đầu vào phẳng thành thân `{ kind, customerId, payload, reason }` mà backend nhận.
+    const body = tool.toBody ? tool.toBody(parsed.data) : parsed.data;
+    return asText(await backend.post(path, body, key), false);
   } catch (error) {
     return errorResult(error);
   }

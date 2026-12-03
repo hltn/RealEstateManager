@@ -39,6 +39,12 @@ export enum ErrorCode {
   CUSTOMER_PHONE_NOT_SET = 'CUSTOMER_PHONE_NOT_SET',
   /** Thêm ở MCP Giai đoạn 1: AI đã có đủ nhắc đang chờ cho cùng người nhận về cùng một khách; chờ gửi xong mới tạo thêm. */
   AI_REMINDER_LIMIT_EXCEEDED = 'AI_REMINDER_LIMIT_EXCEEDED',
+  /** Thêm ở MCP Giai đoạn 3: AI đã có đủ đề xuất đang chờ cùng loại cho một khách; chờ nhân viên xử lý rồi mới đề xuất tiếp. */
+  AGENT_PROPOSAL_LIMIT_EXCEEDED = 'AGENT_PROPOSAL_LIMIT_EXCEEDED',
+  /** Đề xuất đã được xử lý theo hướng khác (đã từ chối / đã xác nhận / đã thất bại): không thể xác nhận hoặc từ chối nữa. */
+  AGENT_PROPOSAL_NOT_PENDING = 'AGENT_PROPOSAL_NOT_PENDING',
+  /** Đề xuất quá hạn (mặc định 7 ngày) nên không còn xác nhận được. */
+  AGENT_PROPOSAL_EXPIRED = 'AGENT_PROPOSAL_EXPIRED',
   VERSION_CONFLICT = 'VERSION_CONFLICT',
   IDEMPOTENCY_IN_PROGRESS = 'IDEMPOTENCY_IN_PROGRESS',
   ALREADY_IN_CARE_TEAM = 'ALREADY_IN_CARE_TEAM',

@@ -218,7 +218,7 @@ describe('Cấu trúc BE (audit tĩnh)', () => {
       expect(names.filter((n) => exists(`utils/${n}`))).toEqual([]);
     });
 
-    it('FR-08: 28 file crm-*.integration.spec.ts nằm hết ở modules/crm/__integration__/, gốc modules/crm/ không còn file nào', () => {
+    it('FR-08: 29 file crm-*.integration.spec.ts nằm hết ở modules/crm/__integration__/, gốc modules/crm/ không còn file nào', () => {
       const crmRoot = path.join(SRC_ROOT, 'modules/crm');
       const isCrmIntegration = (n: string): boolean =>
         /^crm-.*\.integration\.spec\.ts$/.test(n);
@@ -227,10 +227,10 @@ describe('Cấu trúc BE (audit tĩnh)', () => {
       const moved = fs
         .readdirSync(path.join(crmRoot, '__integration__'))
         .filter(isCrmIntegration);
-      expect(moved).toHaveLength(28);
+      expect(moved).toHaveLength(29);
     });
 
-    it('FR-08: 27 file __integration__ vào test:integration, riêng crm-m2-perf vào test:perf (đủ 28)', () => {
+    it('FR-08: 28 file __integration__ vào test:integration, riêng crm-m2-perf vào test:perf (đủ 29)', () => {
       const scripts = readJson(path.join(BE_ROOT, 'package.json'))
         .scripts as Record<string, string>;
       const regexOf = (script: string): RegExp => {
@@ -253,9 +253,9 @@ describe('Cấu trúc BE (audit tĩnh)', () => {
           !(shouldIgnoreIntegration && /crm-m2-perf/.test(n)),
       );
       const inPerf = files.filter((n) => perfRegex.test(n));
-      expect(inIntegration).toHaveLength(27);
+      expect(inIntegration).toHaveLength(28);
       expect(inPerf).toEqual(['crm-m2-perf.integration.spec.ts']);
-      expect(inIntegration.length + inPerf.length).toBe(28);
+      expect(inIntegration.length + inPerf.length).toBe(29);
     });
 
     it('FR-08: tsconfig.json và tsconfig.build.json của BE không còn exclude "client"', () => {
