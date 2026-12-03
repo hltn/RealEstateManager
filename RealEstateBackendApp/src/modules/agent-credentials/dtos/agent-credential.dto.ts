@@ -93,12 +93,28 @@ export class CreateAgentCredentialDto {
   rateLimit?: number;
 }
 
+/** Tóm tắt user dịch vụ để màn quản lý hiện vai trò/nhóm mà không gọi thêm API. */
+export class AgentCredentialServiceUserDto {
+  @ApiProperty() displayName: string;
+  @ApiProperty({ enum: UserRole }) role: UserRole;
+  @ApiProperty({
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { id: { type: 'string' }, name: { type: 'string' } },
+    },
+  })
+  teams: Array<{ id: string; name: string }>;
+}
+
 /** Hình dạng trả ra API: KHÔNG có `tokenHash`; `token` chỉ có trong response tạo/xoay vòng. */
 export class AgentCredentialResponseDto {
   @ApiProperty() _id: string;
   @ApiProperty() name: string;
   @ApiProperty() description: string;
   @ApiProperty() serviceUserId: string;
+  @ApiProperty({ type: AgentCredentialServiceUserDto, nullable: true })
+  serviceUser: AgentCredentialServiceUserDto | null;
   @ApiProperty({ example: 'rem_ab12' }) tokenPrefix: string;
   @ApiProperty({ enum: AgentScope, isArray: true }) scopes: AgentScope[];
   @ApiProperty({ enum: AgentCredentialStatus }) status: AgentCredentialStatus;

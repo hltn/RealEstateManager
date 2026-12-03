@@ -191,6 +191,11 @@ describe('care-team-invitees — HTTP + MongoDB Replica Set', () => {
       deletedAt: new Date(),
     });
     await createUser('mgr2', UserRole.MANAGER);
+    // User dịch vụ của AI: không được xuất hiện trong danh sách chọn người thật để mời.
+    await createUser('agentBot', UserRole.STAFF, {
+      teamIds: [teamA.insertedId],
+      isServiceAccount: true,
+    });
   });
 
   afterAll(async () => {
@@ -227,6 +232,14 @@ describe('care-team-invitees — HTTP + MongoDB Replica Set', () => {
       expect(asMgr.status).toBe(200);
       expect(names(asMgr)).not.toContain('mgr');
       expect(names(asMgr)).toHaveLength(5);
+    });
+
+    it('user dịch vụ của AI (isServiceAccount) không có trong danh sách người có thể mời, kể cả khi tìm đúng tên', async () => {
+      const all = await invitees('admin', '?limit=20');
+      expect(names(all)).not.toContain('agentBot');
+      const byName = await invitees('admin', '?q=agentBot');
+      expect(byName.status).toBe(200);
+      expect(byName.body.data).toEqual([]);
     });
 
     it('response chỉ có id, displayName, teamNames (tên nhóm); không email/SĐT/role/id nhóm', async () => {

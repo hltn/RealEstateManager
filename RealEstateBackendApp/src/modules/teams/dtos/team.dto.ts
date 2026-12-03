@@ -156,4 +156,9 @@ export class TeamMemberResponseDto extends UserRefDto {
       'Người này đồng thời là Quản lý của nhóm (nằm trong managerIds). Chỉ để hiển thị: gỡ thành viên KHÔNG gỡ quyền Quản lý',
   })
   isManager: boolean;
+
+  @ApiProperty({
+    description: 'true khi là user dịch vụ của AI (không phải nhân viên thật)',
+  })
+  isServiceAccount: boolean;
 }

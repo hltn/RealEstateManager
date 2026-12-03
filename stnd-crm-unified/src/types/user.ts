@@ -77,6 +77,8 @@ export interface UserListItem {
   /** Mọi nhóm của tài khoản (rỗng nếu không có MANAGER/STAFF). Gán nhóm làm ở Cài đặt CRM. */
   teamIds?: string[];
   status: UserStatus;
+  /** Tài khoản dịch vụ của AI (tạo từ màn "Tài khoản AI"); bản ghi cũ có thể thiếu. */
+  isServiceAccount?: boolean;
 }
 
 /**

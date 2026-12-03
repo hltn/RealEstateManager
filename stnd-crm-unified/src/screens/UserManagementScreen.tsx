@@ -361,6 +361,11 @@ const UserManagementScreen: React.FC = () => {
                     >
                       <td className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white">
                         {user.displayName}
+                        {user.isServiceAccount && (
+                          <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+                            AI
+                          </span>
+                        )}
                         {isSelf && (
                           <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
                             Bạn

@@ -119,8 +119,8 @@ describe('FR-11: cây thư mục modules/news', () => {
             .map((path) => stripExt(path.slice(dir.length))),
         ),
       ].sort();
-    expect(under('/src/screens/')).toEqual(['LoginScreen', 'UserManagementScreen']);
-    expect(under('/src/api/')).toEqual(['auth.api', 'axios', 'users.api']);
+    expect(under('/src/screens/')).toEqual(['AgentCredentialsScreen', 'LoginScreen', 'UserManagementScreen']);
+    expect(under('/src/api/')).toEqual(['agentCredentials.api', 'auth.api', 'axios', 'users.api']);
     expect(under('/src/context/')).toEqual(['SidebarContext', 'ThemeContext']);
     expect(files.filter((path) => path.startsWith('/src/components/google-drive/'))).toEqual([]);
   });

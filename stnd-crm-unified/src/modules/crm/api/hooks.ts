@@ -125,6 +125,12 @@ const listVisibleTeams = (state: CrmState, actor: CrmActor): (Team & { memberCou
     .filter((team) => actor.role === 'ADMIN' || (actor.role === 'MANAGER' && (actor.managedTeamIds.includes(team.id) || actor.teamIds.includes(team.id))))
     .map((team) => ({ ...team, memberCount: countTeamMembers(state.users, team.id) }));
 
+/** Chỉ danh sách nhóm cho màn chỉ cần chọn nhóm (bản app chính tải riêng, cùng khóa cache với `useCatalogs`). */
+export const useTeamOptions = (_enabled = true) => {
+  const { teams } = useCatalogs();
+  return { data: teams, isLoading: false };
+};
+
 /**
  * Danh mục + nhóm + cấu hình chân dung. v1.0.5: kết quả chỉ gồm danh mục/nhóm/chân dung, KHÔNG kèm danh sách người dùng (trước đây có `users`/`assignable`
  * lấy từ endpoint cũ đã gỡ). Nguồn thay thế: vai trò thành viên nhóm từ `careTeam[].user.role` của chi tiết khách, người để mời từ `useCareTeamInvitees`,

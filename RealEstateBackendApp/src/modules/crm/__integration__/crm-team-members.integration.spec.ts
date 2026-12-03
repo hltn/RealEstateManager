@@ -314,6 +314,7 @@ describe('Thành viên nhóm + nguồn lọc người phụ trách — HTTP + Mo
           roles: ['STAFF'],
           status: 'ACTIVE',
           isManager: false,
+          isServiceAccount: false,
         },
       ]);
       expect(
@@ -351,6 +352,7 @@ describe('Thành viên nhóm + nguồn lọc người phụ trách — HTTP + Mo
         roles: ['STAFF'],
         status: 'ACTIVE',
         isManager: false,
+        isServiceAccount: false,
       });
 
       const user = await dbUser('staffNew');

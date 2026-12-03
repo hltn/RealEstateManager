@@ -15,6 +15,7 @@ import KnowledgeCronScreen from './screens/KnowledgeCronScreen';
 import NewsDetailScreen from './screens/NewsDetailScreen';
 import LoginScreen from './screens/LoginScreen';
 import UserManagementScreen from './screens/UserManagementScreen';
+import AgentCredentialsScreen from './screens/AgentCredentialsScreen';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import RoleGuard from './components/auth/RoleGuard';
 import AuthInitializer from './components/auth/AuthInitializer';
@@ -195,6 +196,22 @@ function App() {
                   }
                 >
                   <UserManagementScreen />
+                </RoleGuard>
+              }
+            />
+            {/* ADMIN only — tài khoản AI (Agent credential cho MCP) */}
+            <Route
+              path="agent-credentials"
+              element={
+                <RoleGuard
+                  allowedRoles={[UserRole.ADMIN]}
+                  fallback={
+                    <div className="flex min-h-[60vh] items-center justify-center text-gray-500">
+                      Bạn không có quyền truy cập trang này.
+                    </div>
+                  }
+                >
+                  <AgentCredentialsScreen />
                 </RoleGuard>
               }
             />

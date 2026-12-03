@@ -153,6 +153,8 @@ export interface UserDto {
   /** Có từ khi hỗ trợ nhiều role/nhóm; bản ghi cũ có thể thiếu -> suy từ `role`/`teamId`. */
   roles?: ('ADMIN' | 'EDITOR' | 'MANAGER' | 'STAFF')[];
   teamIds?: string[];
+  /** Tài khoản dịch vụ của AI; bản ghi cũ có thể thiếu. */
+  isServiceAccount?: boolean;
 }
 
 export interface TeamMemberDto {

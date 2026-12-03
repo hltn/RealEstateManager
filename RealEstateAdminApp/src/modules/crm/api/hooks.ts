@@ -118,6 +118,9 @@ const EMPTY_ADMIN_TAGS: AdminTag[] = [];
 const EMPTY_ADMIN_PERSONA_FIELDS: AdminPersonaField[] = [];
 const EMPTY_TEAMS: (Team & { code: string; memberCount: number; isActive: boolean })[] = [];
 
+/** Chỉ danh sách nhóm, dùng chung khóa cache với `useCatalogs`: cho màn chỉ cần chọn nhóm mà không phải tải cả bộ danh mục. */
+export const useTeamOptions = (enabled = true) => useQuery(catalogQuery('teams', catalogApi.fetchTeams, enabled));
+
 /** Danh mục + nhóm + cấu hình chân dung (không còn danh sách người dùng: mời dùng `useCareTeamInvitees`, lọc dùng `useAssigneeFilterOptions`). `isLoading` = còn danh mục bắt buộc chưa tải xong. */
 export const useCatalogs = () => {
   const actor = useCrmActor();

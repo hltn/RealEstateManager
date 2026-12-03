@@ -8,6 +8,7 @@ import { rolesOf } from '../../common/utils/user-roles.util';
  * Shape trả về API (KHÔNG chứa password).
  * - `role`/`teamId`: role cao nhất / nhóm chính — giữ cho client cũ.
  * - `roles`/`teamIds`: danh sách đầy đủ (nhiều role, nhiều nhóm).
+ * - `isServiceAccount`: user dịch vụ của AI (Agent credential), để UI phân biệt với nhân viên thật.
  */
 export interface UserPublicProfile {
   _id: string;
@@ -18,6 +19,7 @@ export interface UserPublicProfile {
   status: UserStatus;
   teamId: string | null;
   teamIds: string[];
+  isServiceAccount: boolean;
 }
 
 type TeamRef = Types.ObjectId | string;
@@ -49,5 +51,7 @@ export function toUserPublicProfile(doc: UserDocument): UserPublicProfile {
     status: doc.status,
     teamId: teamIds[0] ?? null,
     teamIds,
+    // Bản ghi cũ không có trường này: coi như người thật.
+    isServiceAccount: doc.isServiceAccount === true,
   };
 }

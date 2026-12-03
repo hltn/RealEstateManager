@@ -63,4 +63,10 @@ export class CustomerAssigneeResponseDto {
     example: false,
   })
   isLocked: boolean;
+
+  @ApiProperty({
+    description: 'true khi là user dịch vụ của AI (không phải nhân viên thật)',
+    example: false,
+  })
+  isServiceAccount: boolean;
 }

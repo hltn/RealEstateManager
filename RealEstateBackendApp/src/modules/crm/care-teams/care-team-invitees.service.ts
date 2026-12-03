@@ -91,6 +91,8 @@ export class CareTeamInviteesService {
       deletedAt: null,
       status: UserStatus.ACTIVE,
       roles: { $in: CRM_TEAM_ROLES },
+      // Đây là danh sách chọn NGƯỜI THẬT để mời; user dịch vụ của AI không phải người để mời qua giao diện.
+      isServiceAccount: { $ne: true },
       _id: { $nin: excludedIds },
     };
     if (query.q) filter.displayName = new RegExp(escapeRegex(query.q), 'i');

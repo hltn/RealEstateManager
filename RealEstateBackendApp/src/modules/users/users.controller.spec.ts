@@ -90,6 +90,7 @@ describe('UsersController — contract mục 6.4/16.6', () => {
       status: UserStatus.BLOCKED,
       teamId: null,
       teamIds: [],
+      isServiceAccount: false,
     });
 
     await controller.updateStatus(otherId, { status: UserStatus.BLOCKED }, me);
@@ -124,6 +125,7 @@ describe('UsersController — contract mục 6.4/16.6', () => {
       status: UserStatus.ACTIVE,
       teamId: null,
       teamIds: [],
+      isServiceAccount: false,
     });
 
     // Không throw — service được gọi.
@@ -189,6 +191,7 @@ describe('UsersController — contract mục 6.4/16.6', () => {
       status: UserStatus.ACTIVE,
       teamId: '65e1f0a1b2c3d4e5f6a7b8d1',
       teamIds: ['65e1f0a1b2c3d4e5f6a7b8d1'],
+      isServiceAccount: false,
     };
     teamsService.assignUserToTeam.mockResolvedValue(profile);
 
@@ -220,6 +223,7 @@ describe('UsersController — contract mục 6.4/16.6', () => {
       status: UserStatus.ACTIVE,
       teamId: null,
       teamIds: [],
+      isServiceAccount: false,
     });
 
     await controller.create(dto);

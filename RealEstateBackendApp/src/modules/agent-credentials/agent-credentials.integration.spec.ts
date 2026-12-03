@@ -23,6 +23,7 @@ import { createRedisClientStub } from '../../shared/redis/redis-client.fixture';
 import { REDIS_CLIENT } from '../../shared/redis/redis.constants';
 import { AuthModule } from '../auth/auth.module';
 import { CrmAuditLogService } from '../crm/audit-logs/crm-audit-log.service';
+import { CrmActorService } from '../crm/common/access/crm-actor.service';
 import { AgentCredentialsModule } from './agent-credentials.module';
 
 jest.setTimeout(240_000);
@@ -89,6 +90,25 @@ describe('Agent credential (AuthModule + AgentCredentialsModule thật)', () => 
       role: 'STAFF',
       ...overrides,
     });
+
+  const insertTeam = async (name: string, code: string) => {
+    const { insertedId } = await connection.collection('teams').insertOne({
+      name,
+      code,
+      managerIds: [],
+      isActive: true,
+      revision: 0,
+      deletedAt: null,
+    });
+    return insertedId.toHexString();
+  };
+
+  const teamManagerIds = async (teamId: string): Promise<string[]> => {
+    const team = (await connection
+      .collection('teams')
+      .findOne({ _id: new Types.ObjectId(teamId) })) as any;
+    return (team.managerIds as Types.ObjectId[]).map(String);
+  };
 
   const exchange = (token: string) =>
     send('POST', '/auth/agent-tokens/exchange', null, { token });
@@ -231,6 +251,101 @@ describe('Agent credential (AuthModule + AgentCredentialsModule thật)', () => 
       expect(await connection.collection('users').countDocuments()).toBe(
         before,
       );
+    });
+
+    it('MANAGER kèm nhóm: user dịch vụ vào managerIds của MỌI nhóm (để thấy khách như Quản lý), có trong audit', async () => {
+      const teamA = await insertTeam('Nhóm AI A', 'AIA');
+      const teamB = await insertTeam('Nhóm AI B', 'AIB');
+      const res = await createCredential({
+        name: 'Manager scope',
+        role: 'MANAGER',
+        teamIds: [teamA, teamB],
+      });
+      expect(res.status).toBe(201);
+      const { serviceUserId, _id } = res.body.data;
+
+      expect(await teamManagerIds(teamA)).toEqual([serviceUserId]);
+      expect(await teamManagerIds(teamB)).toEqual([serviceUserId]);
+
+      // Hệ quả thật: phạm vi Quản lý do CrmActorService dựng cho đúng user dịch vụ này.
+      const actor = await app
+        .get(CrmActorService)
+        .resolve({ sub: serviceUserId });
+      expect(actor.managedTeamIds.map(String).sort()).toEqual(
+        [teamA, teamB].sort(),
+      );
+
+      const [row] = await auditRows(_id);
+      expect(row.changes).toContainEqual(
+        expect.objectContaining({
+          field: 'managerOfTeamIds',
+          to: [teamA, teamB],
+        }),
+      );
+    });
+
+    it('STAFF kèm nhóm: chỉ thuộc nhóm, KHÔNG thành Quản lý nhóm', async () => {
+      const team = await insertTeam('Nhóm AI staff', 'AIS');
+      const res = await createCredential({
+        name: 'Staff scope',
+        role: 'STAFF',
+        teamIds: [team],
+      });
+      expect(res.status).toBe(201);
+      expect(await teamManagerIds(team)).toEqual([]);
+      const [row] = await auditRows(res.body.data._id);
+      expect(JSON.stringify(row.changes)).not.toContain('managerOfTeamIds');
+    });
+
+    it('nhóm không tồn tại: 404, không tạo user/credential, không đụng nhóm khác', async () => {
+      const team = await insertTeam('Nhóm AI 404', 'AI4');
+      const users = await connection.collection('users').countDocuments();
+      const res = await createCredential({
+        role: 'MANAGER',
+        teamIds: [team, new Types.ObjectId().toHexString()],
+      });
+      expect(res.status).toBe(404);
+      expect(await connection.collection('users').countDocuments()).toBe(users);
+      expect(await teamManagerIds(team)).toEqual([]);
+    });
+
+    it('MANAGER: audit lỗi thì managerIds của nhóm cũng hoàn tác (cùng transaction)', async () => {
+      const team = await insertTeam('Nhóm AI rollback', 'AIR');
+      const audit = app.get(CrmAuditLogService);
+      const spy = jest
+        .spyOn(audit, 'record')
+        .mockRejectedValueOnce(new Error('audit down'));
+      const res = await createCredential({
+        name: 'Manager rollback',
+        role: 'MANAGER',
+        teamIds: [team],
+      });
+      spy.mockRestore();
+      expect(res.status).toBe(500);
+      expect(await teamManagerIds(team)).toEqual([]);
+    });
+
+    it('danh sách và response tạo kèm user dịch vụ: tên, vai trò, nhóm (có tên nhóm)', async () => {
+      const team = await insertTeam('Nhóm AI list', 'AIL');
+      const created = await createCredential({
+        name: 'Hiển thị nhóm',
+        role: 'MANAGER',
+        teamIds: [team],
+      });
+      expect(created.body.data.serviceUser).toEqual({
+        displayName: 'Trợ lý AI - Dify',
+        role: 'MANAGER',
+        teams: [{ id: team, name: 'Nhóm AI list' }],
+      });
+      const list = await send(
+        'GET',
+        '/agent-credentials?limit=100',
+        tokens.admin,
+      );
+      const item = list.body.data.find(
+        (row: { _id: string }) => row._id === created.body.data._id,
+      );
+      expect(item.serviceUser).toEqual(created.body.data.serviceUser);
     });
 
     it('ghi audit lỗi thì user dịch vụ và credential đều bị hoàn tác (cùng transaction)', async () => {

@@ -6,6 +6,7 @@ import { ClientSession, Connection, Model, Types } from 'mongoose';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto';
+import { UserRole } from '../../common/enums/user-role.enum';
 import { UserStatus } from '../../common/enums/user-status.enum';
 import { BusinessException } from '../../common/exceptions/business.exception';
 import { ErrorCode } from '../../common/exceptions/error-codes';
@@ -37,6 +38,7 @@ import {
 } from './agent-credential.constants';
 import {
   AgentCredentialResponseDto,
+  AgentCredentialServiceUserDto,
   AgentCredentialWithTokenDto,
   CreateAgentCredentialDto,
 } from './dtos/agent-credential.dto';
@@ -132,16 +134,33 @@ export class AgentCredentialsService {
         ],
         { session },
       );
+      const changes = diffFields({}, credential.toObject(), AUDIT_FIELDS);
+      // Quản lý chỉ thấy khách của nhóm mình QUẢN LÝ (`team.managerIds`), không phải nhóm mình THUỘC về (`user.teamIds`).
+      // Thiếu bước này, user dịch vụ MANAGER có `teamIds` mà `list_customers` của MCP vẫn trả rỗng.
+      if (dto.role === UserRole.MANAGER && teamIds.length > 0) {
+        await this.teamModel
+          .updateMany(
+            { _id: { $in: teamIds } },
+            { $addToSet: { managerIds: serviceUser._id } },
+            { session },
+          )
+          .exec();
+        changes.push({
+          field: 'managerOfTeamIds',
+          from: [],
+          to: teamIds.map(String),
+        });
+      }
       await this.recordAudit(
         actor,
         credential,
         CrmAuditAction.AGENT_CREDENTIAL_CREATED,
         session,
-        diffFields({}, credential.toObject(), AUDIT_FIELDS),
+        changes,
       );
       return credential;
     });
-    return { ...this.toDto(created), token };
+    return { ...(await this.toDtos([created]))[0], token };
   }
 
   async list(
@@ -151,14 +170,14 @@ export class AgentCredentialsService {
     const [rows, total] = await Promise.all([
       this.credentialModel
         .find({})
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
         .exec(),
       this.credentialModel.countDocuments({}).exec(),
     ]);
     return {
-      data: rows.map((row) => this.toDto(row)),
+      data: await this.toDtos(rows),
       meta: buildPaginationMeta(total, page, limit),
     };
   }
@@ -189,7 +208,7 @@ export class AgentCredentialsService {
       );
       return current;
     });
-    return { ...this.toDto(updated), token };
+    return { ...(await this.toDtos([updated]))[0], token };
   }
 
   /** Thu hồi (không xóa). Gọi lại trên credential đã thu hồi là no-op, không ghi audit thêm. */
@@ -218,7 +237,7 @@ export class AgentCredentialsService {
       );
       return current;
     });
-    return this.toDto(updated);
+    return (await this.toDtos([updated]))[0];
   }
 
   /** Nạp credential (kèm `tokenHash` ẩn) trong transaction; không có thì 404. */
@@ -254,13 +273,47 @@ export class AgentCredentialsService {
     );
   }
 
-  /** Chọn từng trường công khai (Least Privilege Data): không bao giờ chép `tokenHash` ra response. */
-  private toDto(doc: AgentCredentialDocument): AgentCredentialResponseDto {
-    return {
+  /**
+   * Chọn từng trường công khai (Least Privilege Data): không bao giờ chép `tokenHash` ra response.
+   * Gom user dịch vụ và tên nhóm của cả lô bằng 2 truy vấn (không N+1) để màn quản lý hiện vai trò/nhóm.
+   */
+  private async toDtos(
+    docs: AgentCredentialDocument[],
+  ): Promise<AgentCredentialResponseDto[]> {
+    if (docs.length === 0) return [];
+    const users = await this.userModel
+      .find({ _id: { $in: docs.map((doc) => doc.serviceUserId) } })
+      .select('displayName role teamIds')
+      .lean()
+      .exec();
+    const teamIds = uniqueObjectIds(users.flatMap((user) => user.teamIds));
+    const teams = teamIds.length
+      ? await this.teamModel
+          .find({ _id: { $in: teamIds } })
+          .select('name')
+          .lean()
+          .exec()
+      : [];
+    const teamName = new Map(teams.map((t) => [String(t._id), t.name]));
+    const serviceUserById = new Map<string, AgentCredentialServiceUserDto>(
+      users.map((user) => [
+        String(user._id),
+        {
+          displayName: user.displayName,
+          role: user.role,
+          teams: user.teamIds.map((id) => ({
+            id: String(id),
+            name: teamName.get(String(id)) ?? '',
+          })),
+        },
+      ]),
+    );
+    return docs.map((doc) => ({
       _id: String(doc._id),
       name: doc.name,
       description: doc.description,
       serviceUserId: String(doc.serviceUserId),
+      serviceUser: serviceUserById.get(String(doc.serviceUserId)) ?? null,
       tokenPrefix: doc.tokenPrefix,
       scopes: [...doc.scopes],
       status: doc.status,
@@ -271,6 +324,6 @@ export class AgentCredentialsService {
       createdBy: String(doc.createdBy),
       rateLimit: doc.rateLimit,
       createdAt: doc.createdAt,
-    };
+    }));
   }
 }

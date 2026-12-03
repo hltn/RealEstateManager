@@ -66,7 +66,7 @@ export class TeamMembersService {
     const [users, total] = await Promise.all([
       this.userModel
         .find(filter)
-        .select('displayName role roles status')
+        .select('displayName role roles status isServiceAccount')
         .collation(VIETNAMESE_COLLATION)
         .sort({ displayName: 1, _id: 1 })
         .skip(skip)
@@ -125,6 +125,7 @@ export class TeamMembersService {
     user: Pick<UserPublicProfile, '_id' | 'displayName' | 'status'> & {
       role?: string | null;
       roles?: readonly string[] | null;
+      isServiceAccount?: boolean;
     },
     isManager: boolean,
   ): TeamMemberResponseDto {
@@ -136,6 +137,7 @@ export class TeamMembersService {
       roles,
       status: user.status,
       isManager,
+      isServiceAccount: user.isServiceAccount === true,
     };
   }
 }

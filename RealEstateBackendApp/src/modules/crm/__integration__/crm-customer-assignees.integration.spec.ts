@@ -329,13 +329,14 @@ describe('customer-assignees — HTTP + MongoDB Replica Set', () => {
   });
 
   describe('Response', () => {
-    it('chỉ có id, displayName, role, team, teams, isLocked; BLOCKED ⇒ isLocked true; không email/SĐT/CCCD/id nhóm thừa', async () => {
+    it('chỉ có id, displayName, role, team, teams, isLocked, isServiceAccount; BLOCKED ⇒ isLocked true; không email/SĐT/CCCD/id nhóm thừa', async () => {
       const res = await assignees('admin', '?limit=100');
       for (const item of res.body.data as object[]) {
         expect(Object.keys(item).sort()).toEqual([
           'displayName',
           'id',
           'isLocked',
+          'isServiceAccount',
           'role',
           'team',
           'teams',

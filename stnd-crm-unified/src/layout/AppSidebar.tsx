@@ -109,6 +109,11 @@ const adminItems: NavItem[] = [
     name: "Quản lý tài khoản",
     path: "/users",
   },
+  {
+    icon: <PlugInIcon />,
+    name: "Tài khoản AI",
+    path: "/agent-credentials",
+  },
 ];
 
 const AppSidebar: React.FC = () => {

@@ -248,7 +248,10 @@ export const UsersSection = () => {
         {users.map((user) => (
           <li key={user.id} className={`flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between ${user.isActive ? '' : 'opacity-60'}`}>
             <div className="min-w-0 space-y-1">
-              <p className="text-sm font-medium text-gray-800 dark:text-white/90">{user.displayName}</p>
+              <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                {user.displayName}
+                {user.isServiceAccount && <span className={`ml-2 ${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.brand}`}>AI</span>}
+              </p>
               <p className="flex flex-wrap items-center gap-1.5 text-theme-xs text-gray-500 dark:text-gray-400">
                 {normalizeRoles(user.roles).map((role) => (
                   <span key={role} className={`${CHIP_SMALL_CLASS} ${ROLE_TONE[role as AccountRole]}`}>
