@@ -152,6 +152,8 @@ Lệnh khác: `npm test` (vitest, chạy offline), `npm run lint` (eslint + tsc)
    đa `AGENT_ACCESS_EXPIRES_IN` của backend (mặc định 10 phút).
 
 ## Nối vào harness
+Skill hướng dẫn AI dùng bộ tool này (chọn tool, quy tắc, xử lý lỗi, quy trình mẫu): `skills/realestate-crm-care/SKILL.md`.
+Với Claude Code chép thư mục đó vào `~/.claude/skills/` hoặc `.claude/skills/` của dự án dùng AI; với Dify dán nội dung vào system prompt của agent.
 
 **Claude Code** (stdio), thêm vào `.mcp.json` hoặc `claude mcp add`:
 
