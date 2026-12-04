@@ -66,3 +66,7 @@ skills-lock.json
 /release.tgz
 /release.tgz.sha256
 /.install-release.*
+
+# Cấu hình tunnel dev riêng của máy (chứa tên miền dev, không đưa lên repo)
+docker-compose.dev-tunnel.yml
+scripts/dev-tunnel-*.sh
