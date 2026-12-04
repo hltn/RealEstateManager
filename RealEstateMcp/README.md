@@ -179,6 +179,20 @@ Không commit file `.mcp.json` có token thật.
 `MCP_HTTP_HOST` và tự đặt lớp TLS/mạng riêng phía trước, vì token đi trong header. Gói này đã kiểm chứng giao thức bằng
 SDK client chính thức; chưa thử với giao diện Dify thật (xem phần chưa kiểm chứng trong báo cáo).
 
+### Địa chỉ công khai dạng `https://<domain>/mcp` (dev và production giống nhau)
+
+AI không gọi cổng 3200 trực tiếp: `/mcp` nằm cùng domain với web admin và đi qua lớp proxy sẵn có.
+
+| Môi trường | Đường đi |
+|---|---|
+| Production/staging | Cloudflare → `cloudflared` → nginx của `frontend` (`location = /mcp`, biến `MCP_UPSTREAM`, mặc định `http://mcp:3200`) → service `mcp` (compose profile `mcp`) → `backend:3000/api/v1` |
+| Dev | Cloudflare → `cloudflared` → Vite (proxy `^/mcp$` sang `localhost:3200`) → `node dist/http.js` trên máy host → `localhost:3000/api/v1` |
+
+- Production: dựng image `docker build -t realestatemanager-mcp:current RealEstateMcp`, rồi `docker compose --profile mcp up -d mcp`. Không có profile `mcp` thì nginx vẫn chạy, `/mcp` trả 502.
+- Nginx tắt buffer cho `/mcp` (luồng SSE), body tối đa 1 MB, timeout đọc 300 giây. Cổng 3200 không publish ra host.
+- Token vẫn nằm trong header `Authorization` của từng request; nginx chỉ chuyển tiếp, backend vẫn tự kiểm scope.
+- Chưa có trong chuỗi phát hành (`release.sh`, `deploy.sh`): image `mcp` hiện phải dựng tay trên máy chủ.
+
 ## Quy tắc an toàn
 
 - Kiểu `ToolDef` chỉ cho hai dạng: tool đọc (`GET` + `READ`) và tool ghi (`POST` + `WRITE_CARE_LOG` hoặc `PROPOSE` + `idempotent: true`).

@@ -103,6 +103,12 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:3000',
         changeOrigin: true,
+      },
+      // MCP server cho AI harness (RealEstateMcp `npm run start:http`, cổng 3200): cùng dạng /mcp với production (nginx).
+      // Chỉ khớp đúng `/mcp` (không khớp `/mcp-xyz`).
+      '^/mcp$': {
+        target: 'http://localhost:3200',
+        changeOrigin: true,
       }
     }
   },
