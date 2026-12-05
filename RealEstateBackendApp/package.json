@@ -59,7 +59,7 @@
     "marked": "^18.0.9",
     "mdast-util-to-string": "^2.0.0",
     "mongodb": "^7.1.1",
-    "mongoose": "^9.5.0",
+    "mongoose": "^9.13.2",
     "node-cron": "^4.6.0",
     "reflect-metadata": "^0.2.2",
     "remark": "^13.0.0",
