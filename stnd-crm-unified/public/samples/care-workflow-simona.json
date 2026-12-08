@@ -1,0 +1,2465 @@
+{
+  "schemaVersion": 1,
+  "name": "Chăm sóc nhà đầu tư Simona Heights Quy Nhơn",
+  "description": "Dành cho khách mua để cho thuê hoặc chờ tăng giá. Nhà đầu tư quyết định bằng con số, nên mỗi bước đều xoay quanh vốn ban đầu, dòng tiền, khả năng cho thuê, pháp lý và chính sách. Chuyển tay từ mẫu HTML \"Sơ đồ chăm sóc nhà đầu tư\".",
+  "startNode": "batdau",
+  "nodes": [
+    {
+      "code": "batdau",
+      "title": "Có số điện thoại khách",
+      "kind": "TASK",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Điểm vào của sơ đồ: đã có số điện thoại của khách đầu tư mới; bắt đầu tiếp cận trong 15 phút.",
+      "steps": [],
+      "templates": [],
+      "situations": [],
+      "dayOffset": 0
+    },
+    {
+      "code": "ketban",
+      "title": "Kết bạn Zalo và gọi lần 1",
+      "kind": "TASK",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Nhà đầu tư nhận ra mình là ai, và thấy ngay đây là một cơ hội có con số rõ ràng, không phải lời chào bán chung chung.",
+      "steps": [
+        "Tra số trên Zalo: xem bài đăng công khai để đoán khách đã từng đầu tư bất động sản hay chưa, đang ở đâu.",
+        "Gửi lời mời kết bạn kèm lời nhắn Z1.",
+        "Gọi ngay, không chờ khách đồng ý kết bạn.",
+        "Khách đồng ý kết bạn: gửi Z1a (bản cho nhà đầu tư)."
+      ],
+      "templates": [
+        {
+          "code": "Z1",
+          "title": "Lời mời kết bạn",
+          "text": "Kính chào anh/chị [Tên khách], em là [Tên] – [Chức danh] dự án Simona Heights Quy Nhơn. Em xin phép kết bạn để gửi anh/chị thông tin đầu tư căn hộ ven biển ạ.",
+          "placeholders": [
+            "Tên khách",
+            "Tên",
+            "Chức danh"
+          ]
+        },
+        {
+          "code": "Z1a",
+          "title": "Tin chào cho nhà đầu tư",
+          "text": "Kính chào anh/chị [Tên khách],\n\nEm là [Tên], [Chức danh] dự án Simona Heights Quy Nhơn. Em nhận được thông tin anh/chị đang quan tâm dự án nên xin phép gửi trước vài điểm chính cho góc nhìn đầu tư ạ:\n- Vị trí 145A Trần Hưng Đạo, trung tâm TP. Quy Nhơn, gần biển\n- Bàn giao full nội thất, nhận nhà là có thể cho thuê ngay\n- Sở hữu lâu dài, dự án đã cất nóc\n- Tòa The Harbour: thanh toán 30% nhận nhà, 70% trả chậm 28 tháng\n\nTài liệu dự án em để ở đây: [link tài liệu dự án]\n\nAnh/chị đang tìm một khoản đầu tư để cho thuê tạo dòng tiền, hay để giữ chờ tăng giá ạ?",
+          "placeholders": [
+            "Tên khách",
+            "Tên",
+            "Chức danh",
+            "link tài liệu dự án"
+          ]
+        }
+      ],
+      "notes": "Không gửi bảng giá chi tiết trong tin đầu.\nKhông dùng các cụm \"lợi nhuận chắc chắn\", \"cam kết sinh lời\".",
+      "situations": []
+    },
+    {
+      "code": "nghemay",
+      "title": "Khách nghe máy hoặc trả lời?",
+      "kind": "DECISION",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Rẽ nhánh sau cuộc gọi đầu: khách nghe máy hoặc trả lời thì sang nhánh Có, không thì gọi lại theo lịch.",
+      "steps": [],
+      "templates": [],
+      "situations": []
+    },
+    {
+      "code": "b1",
+      "title": "Bước 1: gọi lại theo lịch",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Liên lạc được trong 7 ngày: tối đa 6 cuộc gọi, 3 tin nhắn. Nhà đầu tư thường bận, nên đổi khung giờ là quan trọng nhất.",
+      "steps": [
+        "Mỗi lần gọi một khung giờ khác nhau.",
+        "Không quá 2 cuộc trong một ngày.",
+        "Bấm từng mốc ngày để xem mẫu tin."
+      ],
+      "templates": [],
+      "situations": [
+        "Sai số: Đóng ngay.",
+        "Thuê bao: Thử thêm 1 lần sau 24 giờ.",
+        "Khách bấm tắt máy ngay: Không gọi lại trong ngày, nhắn hỏi giờ tiện.",
+        "Khách đã kết bạn Zalo: Ưu tiên gọi Zalo và nhắn Zalo.",
+        "Khách đã xem tin: Gọi trong 30 phút sau khi thấy \"Đã xem\"."
+      ],
+      "channel": "PHONE"
+    },
+    {
+      "code": "b1-0",
+      "title": "Gọi lần 1, lần 2 và nhắn Z2",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Nói chuyện được trong ngày đầu.",
+      "steps": [
+        "Lần 1 trong 15 phút.",
+        "Không nghe: nhắn Z2.",
+        "Lần 2 cách ít nhất 3 giờ, khác buổi."
+      ],
+      "templates": [
+        {
+          "code": "Z2",
+          "title": "Báo đã gọi",
+          "text": "Em chào anh/chị [Tên], em vừa gọi mà chưa gặp được anh/chị. Em là [Tên], tư vấn đầu tư dự án Simona Heights Quy Nhơn. Anh/chị tiện nghe máy khung giờ nào để em gọi lại 5 phút ạ?",
+          "placeholders": [
+            "Tên"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 0,
+      "channel": "PHONE"
+    },
+    {
+      "code": "b1-1",
+      "title": "Gọi giờ nghỉ trưa và gửi SMS",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Tiếp cận qua kênh khác.",
+      "steps": [
+        "Gọi 11:30 – 12:30.",
+        "Không nghe: gửi SMS không dấu."
+      ],
+      "templates": [
+        {
+          "code": "SMS",
+          "text": "Chao anh/chi [Ten], em la [Ten] tu van dau tu can ho Simona Heights Quy Nhon. Anh/chi tien nghe may luc nao de em goi lai a?",
+          "placeholders": [
+            "Ten"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 1,
+      "channel": "PHONE"
+    },
+    {
+      "code": "b1-2",
+      "title": "Gọi buổi tối",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Bắt được khách sau giờ làm.",
+      "steps": [
+        "Gọi 19:00 – 20:00.",
+        "Đã kết bạn Zalo: gọi Zalo.",
+        "Không nhắn thêm."
+      ],
+      "templates": [],
+      "situations": [],
+      "dayOffset": 2,
+      "channel": "PHONE"
+    },
+    {
+      "code": "b1-4",
+      "title": "Gọi buổi sáng và nhắn Z8",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Gợi tò mò bằng một con số cụ thể để khách chủ động hẹn giờ.",
+      "steps": [
+        "Gọi 9:00 – 10:00.",
+        "Không nghe: nhắn Z8."
+      ],
+      "templates": [
+        {
+          "code": "Z8",
+          "title": "Tin gợi tò mò",
+          "text": "Em chào anh/chị [Tên]. Em có tính sẵn phương án sở hữu căn 1PN tại Simona Heights với vốn ban đầu khoảng [số tiền], phần còn lại trả chậm 28 tháng. Anh/chị muốn em gửi bảng tính qua đây, hay em gọi giải thích 5 phút sẽ nhanh hơn ạ?",
+          "placeholders": [
+            "Tên",
+            "số tiền"
+          ]
+        }
+      ],
+      "notes": "Điền số tiền theo bảng giá hiện hành trước khi gửi.",
+      "situations": [],
+      "dayOffset": 4,
+      "channel": "PHONE"
+    },
+    {
+      "code": "b1-7",
+      "title": "Gọi cuối tuần và nhắn Z9",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Khép lại lịch sự, để cửa mở cho khách quay lại.",
+      "steps": [
+        "Gọi 9:00 – 11:00 thứ Bảy hoặc Chủ nhật.",
+        "Không nghe: nhắn Z9 rồi đóng."
+      ],
+      "templates": [
+        {
+          "code": "Z9",
+          "title": "Tin khép lại",
+          "text": "Em xin phép tạm dừng gọi để không làm phiền anh/chị ạ. Khi nào anh/chị cần bảng tính dòng tiền, giỏ hàng hoặc muốn xem dự án Simona Heights, cứ nhắn em qua Zalo này hoặc gọi [SĐT]. Em cảm ơn anh/chị.",
+          "placeholders": [
+            "SĐT"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 7,
+      "channel": "PHONE"
+    },
+    {
+      "code": "lienlac",
+      "title": "Liên lạc được chưa?",
+      "kind": "DECISION",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Khách nghe máy ở bất kỳ lần nào thì chuyển ngay sang Cuộc gọi đầu.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Câu mở đầu",
+          "text": "Dạ em là [Tên] bên Simona Heights. Mấy hôm nay em có gọi mà chưa gặp được anh/chị. Em có một phương án đầu tư căn hộ ven biển muốn trình bày nhanh trong 5 phút, anh/chị tiện nghe bây giờ không ạ?",
+          "placeholders": [
+            "Tên"
+          ]
+        }
+      ],
+      "situations": []
+    },
+    {
+      "code": "dong",
+      "title": "Đóng: không liên hệ được",
+      "kind": "END",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Đóng hồ sơ, giữ cơ hội quay lại.",
+      "steps": [
+        "Ghi \"Không liên hệ được\", ngày đóng, số lần gọi.",
+        "Sau 30 ngày thử lại 1 tin nếu có tin mới thật.",
+        "Không phản hồi thì dừng hẳn."
+      ],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Tin thử lại sau 30 ngày",
+          "text": "Em chào anh/chị [Tên], em [Tên] bên Simona Heights. Dự án vừa có [chính sách mới / giỏ hàng mới]. Nếu anh/chị vẫn đang tìm kênh đầu tư bất động sản, anh/chị quan tâm phần dòng tiền cho thuê hay phần chính sách thanh toán trước ạ?",
+          "placeholders": [
+            "Tên",
+            "chính sách mới / giỏ hàng mới"
+          ]
+        }
+      ],
+      "situations": []
+    },
+    {
+      "code": "goidau",
+      "title": "Cuộc gọi đầu, 5 – 10 phút",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Hiểu mục tiêu đầu tư, vốn và khẩu vị rủi ro của khách. Hẹn được buổi gửi bảng tính hoặc gặp trực tiếp.",
+      "steps": [
+        "Mở đầu: chào, nhắc nguồn, xin 5 phút.",
+        "Khai thác: mục tiêu đầu tư, vốn, thời gian nắm giữ, kinh nghiệm.",
+        "Trình bày: tối đa 3 điểm theo mục tiêu của khách.",
+        "Kết: hẹn gửi bảng tính dòng tiền, mời xem dự án."
+      ],
+      "templates": [],
+      "notes": "Nhà đầu tư thích con số. Chuẩn bị sẵn giá căn, vốn ban đầu theo từng chính sách trước khi gọi.",
+      "situations": [],
+      "channel": "PHONE"
+    },
+    {
+      "code": "goi-mo",
+      "title": "Chào và xin phép thời gian",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Khách đồng ý nghe vì thấy cuộc gọi có giá trị.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Chào và xác nhận",
+          "text": "Alo, em chào anh/chị ạ. Có phải anh/chị [Tên] không ạ?",
+          "placeholders": [
+            "Tên"
+          ]
+        },
+        {
+          "code": "M2",
+          "title": "Giới thiệu",
+          "text": "Em là [Tên], tư vấn dự án Simona Heights Quy Nhơn. Em thấy anh/chị có quan tâm dự án trên [nguồn], em gọi để chia sẻ nhanh phương án đầu tư, khoảng 5 phút thôi ạ. Anh/chị tiện nghe không ạ?",
+          "placeholders": [
+            "Tên",
+            "nguồn"
+          ]
+        },
+        {
+          "code": "M3",
+          "title": "Nếu khách bận",
+          "text": "Dạ vâng, em gửi trước bảng tóm tắt qua Zalo để anh/chị xem khi rảnh. Anh/chị tiện khung giờ nào để em gọi lại ạ?",
+          "placeholders": []
+        }
+      ],
+      "situations": [],
+      "channel": "PHONE"
+    },
+    {
+      "code": "goi-khai",
+      "title": "Câu hỏi khai thác nhà đầu tư",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Biết khách thuộc nhóm nào: cho thuê dài hạn, cho thuê ngắn ngày, hay giữ chờ tăng giá. Biết vốn và thời gian nắm giữ.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Khi khách trả lời chung chung",
+          "text": "Để em tính phương án sát nhất, anh/chị chia sẻ thêm giúp em: một khoản đầu tư như thế nào thì anh/chị coi là thành công ạ?",
+          "placeholders": []
+        }
+      ],
+      "situations": [
+        "Mục tiêu: Với khoản đầu tư này, anh/chị ưu tiên dòng tiền cho thuê đều đặn hay giá trị tài sản tăng theo thời gian ạ?",
+        "Kinh nghiệm: Trước đây anh/chị đã đầu tư bất động sản nào chưa? Kinh nghiệm đó cho anh/chị bài học gì ạ?",
+        "Vốn: Anh/chị dự kiến dành khoảng bao nhiêu vốn tự có cho khoản đầu tư này ạ?",
+        "Đòn bẩy: Anh/chị có tính dùng vốn vay hoặc chính sách trả chậm để tối ưu vốn không ạ?",
+        "Thời gian nắm giữ: Anh/chị hình dung sẽ giữ tài sản này trong bao lâu ạ?",
+        "Cách khai thác: Anh/chị muốn tự cho thuê, hay giao cho đơn vị quản lý vận hành ạ?",
+        "Khách thuê mục tiêu: Anh/chị nhắm đến khách thuê dài hạn như người đi làm, chuyên gia, hay khách du lịch ngắn ngày ạ?",
+        "So sánh kênh: Ngoài bất động sản, anh/chị đang cân nhắc kênh nào khác ạ?",
+        "Rủi ro: Điều gì khiến anh/chị lo nhất khi đầu tư căn hộ ở một thành phố biển ạ?",
+        "Người quyết định: Khoản đầu tư này anh/chị tự quyết, hay có người cùng góp vốn ạ?"
+      ],
+      "channel": "PHONE"
+    },
+    {
+      "code": "goi-gioi",
+      "title": "Trình bày theo mục tiêu của khách",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Tối đa 3 điểm, nói bằng con số khi có thể.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Khách ưu tiên dòng tiền",
+          "text": "Với mục tiêu cho thuê, có 3 điểm em nghĩ anh/chị sẽ quan tâm: căn bàn giao full nội thất nên nhận nhà là cho thuê được ngay; vị trí trung tâm, gần biển, dễ tìm khách thuê; và căn 1PN khoảng 44 m² có mức vốn vừa phải.",
+          "placeholders": []
+        },
+        {
+          "code": "M2",
+          "title": "Khách ưu tiên tăng giá",
+          "text": "Nếu anh/chị ưu tiên tăng giá, điểm đáng chú ý là vị trí ngay trục Trần Hưng Đạo, sở hữu lâu dài, và chính sách The Harbour chỉ cần 30% để nhận nhà, phần còn lại trả chậm 28 tháng, nên vốn bỏ ra ban đầu không quá lớn.",
+          "placeholders": []
+        }
+      ],
+      "notes": "Không đưa ra con số lợi suất hay mức tăng giá như một lời hứa. Nếu nêu, nói rõ là ví dụ tham khảo và nguồn.",
+      "situations": [],
+      "channel": "PHONE"
+    },
+    {
+      "code": "goi-ket",
+      "title": "Hẹn bước tiếp theo",
+      "kind": "CALL",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Khách đồng ý nhận bảng tính và hẹn trao đổi lại.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Đề xuất",
+          "text": "Em gửi anh/chị bảng tính dòng tiền cho 2 phương án thanh toán và 2 – 3 căn phù hợp qua Zalo nhé. Sau khi anh/chị xem, mình hẹn 15 phút trao đổi kỹ, anh/chị tiện tối mai hay sáng thứ Bảy ạ?",
+          "placeholders": []
+        },
+        {
+          "code": "Z3",
+          "title": "Tin sau cuộc gọi",
+          "text": "Em cảm ơn anh/chị đã dành thời gian. Theo mục tiêu [cho thuê dài hạn, vốn khoảng ...], em gửi anh/chị:\n- Giỏ căn phù hợp: [ảnh hoặc link]\n- Bảng tính 2 phương án thanh toán: [ảnh]\n\nAnh/chị xem thử, phương án nào gần với cách anh/chị muốn phân bổ vốn hơn ạ?",
+          "placeholders": [
+            "cho thuê dài hạn, vốn khoảng ...",
+            "ảnh hoặc link",
+            "ảnh"
+          ]
+        }
+      ],
+      "situations": [],
+      "channel": "PHONE"
+    },
+    {
+      "code": "phanloai",
+      "title": "Phân loại nhà đầu tư",
+      "kind": "DECISION",
+      "stage": "Giai đoạn 1 · Tiếp cận số mới",
+      "goal": "Xếp khách theo mức độ sẵn sàng và theo mục tiêu đầu tư để chọn căn, chính sách và nội dung tin phù hợp.",
+      "steps": [],
+      "templates": [],
+      "situations": [
+        "Nóng: Có vốn, đã hỏi căn cụ thể hoặc bảng tính. Gửi bảng tính trong ngày, hẹn gặp trong 48 giờ.",
+        "Ấm: Quan tâm, đang so sánh kênh hoặc dự án. Đi theo lộ trình 30 ngày.",
+        "Lạnh: Chờ vốn hoặc chờ thị trường. 1 tin mỗi 2 tuần.",
+        "Dừng: Từ chối rõ ràng. Ngừng liên hệ.",
+        "Cho thuê dài hạn: Ưu tiên căn 1PN, 2PN, nói về vị trí, nội thất, nhu cầu thuê.",
+        "Cho thuê ngắn ngày: Ưu tiên căn view biển, nói về du lịch và quản lý vận hành.",
+        "Giữ chờ tăng giá: Ưu tiên chính sách trả chậm, nói về vị trí, tiến độ, sở hữu lâu dài."
+      ]
+    },
+    {
+      "code": "vaolotrinh",
+      "title": "Vào lộ trình 30 ngày",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách Nóng và Ấm đi theo lộ trình. Khách Nóng có thể nhảy thẳng đến bảng so sánh chính sách (T7) và lời mời gặp (T8).",
+      "steps": [],
+      "templates": [],
+      "situations": []
+    },
+    {
+      "code": "phanhoi",
+      "title": "Sau mỗi tin, khách phản ứng thế nào?",
+      "kind": "DECISION",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Sau mỗi tin gửi đi, xếp khách vào một trong ba trường hợp theo phản ứng và làm theo lịch của trường hợp đó.",
+      "steps": [],
+      "templates": [],
+      "situations": []
+    },
+    {
+      "code": "T1",
+      "title": "T1 · Tóm tắt mục tiêu, gửi giỏ căn",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách xác nhận mục tiêu đầu tư và chọn căn quan tâm nhất.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T1",
+          "text": "Em cảm ơn anh/chị [Tên] đã chia sẻ. Em hiểu anh/chị đang tìm [căn để cho thuê dài hạn, vốn khoảng ...]. Em lọc được 3 căn phù hợp nhất [ảnh mặt bằng, đánh dấu vị trí căn]:\n- [Mã căn 1]: [diện tích, view, giá]\n- [Mã căn 2]: ...\n- [Mã căn 3]: ...\n\nNếu là anh/chị đi thuê, anh/chị sẽ chọn căn nào trong ba căn này, và vì sao ạ?",
+          "placeholders": [
+            "Tên",
+            "căn để cho thuê dài hạn, vốn khoảng ...",
+            "ảnh mặt bằng, đánh dấu vị trí căn",
+            "Mã căn 1",
+            "diện tích, view, giá",
+            "Mã căn 2",
+            "Mã căn 3"
+          ]
+        }
+      ],
+      "notes": "Hỏi theo góc nhìn người thuê giúp khách tự đánh giá khả năng cho thuê.",
+      "situations": [],
+      "dayOffset": 0,
+      "channel": "ZALO"
+    },
+    {
+      "code": "T2",
+      "title": "T2 · Bảng vốn ban đầu",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách thấy rõ cần bỏ ra bao nhiêu và khi nào.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T2",
+          "text": "Em tính sẵn cho căn [mã căn] anh/chị đang để ý [ảnh bảng tính]:\n- Vốn để nhận nhà theo chính sách The Harbour: 30% là khoảng [số tiền]\n- 70% còn lại chia trong 28 tháng: khoảng [số tiền]/tháng\n\nVới cách phân bổ vốn của anh/chị, mức thanh toán hàng tháng như vậy anh/chị thấy cần điều chỉnh ở đâu ạ?",
+          "placeholders": [
+            "mã căn",
+            "ảnh bảng tính",
+            "số tiền"
+          ]
+        }
+      ],
+      "notes": "Dùng bảng giá và chính sách hiện hành. Ghi rõ \"bảng tính tham khảo\".",
+      "situations": [],
+      "dayOffset": 1,
+      "channel": "ZALO"
+    },
+    {
+      "code": "G1",
+      "title": "G1 · Gọi hỏi kỳ vọng",
+      "kind": "CALL",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Biết kỳ vọng lợi nhuận, thời gian nắm giữ và mức vốn thật.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Kỳ vọng",
+          "text": "Xem bảng tính, anh/chị kỳ vọng khoản đầu tư này mang lại điều gì sau 2 – 3 năm ạ?",
+          "placeholders": []
+        },
+        {
+          "code": "M2",
+          "title": "Thời gian nắm giữ",
+          "text": "Anh/chị định giữ tài sản trong bao lâu thì cân nhắc bán ạ?",
+          "placeholders": []
+        },
+        {
+          "code": "M3",
+          "title": "Vốn",
+          "text": "Để em tính đúng, anh/chị thoải mái nhất với mức vốn ban đầu khoảng bao nhiêu ạ?",
+          "placeholders": []
+        }
+      ],
+      "situations": [],
+      "dayOffset": 2,
+      "channel": "PHONE"
+    },
+    {
+      "code": "T3",
+      "title": "T3 · Vị trí và nguồn khách thuê",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách tin vào khả năng tìm khách thuê.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T3",
+          "text": "Anh/chị [Tên] ơi, em gửi bản đồ khu vực quanh Simona Heights [ảnh]. Từ dự án ra biển khoảng [x phút], quanh đây có [trường học, bệnh viện, văn phòng, khu du lịch]. Đây là những nhóm hay thuê căn hộ trung tâm.\n\nTheo anh/chị, nhóm khách thuê nào ở Quy Nhơn sẽ ổn định nhất ạ?",
+          "placeholders": [
+            "Tên",
+            "ảnh",
+            "x phút",
+            "trường học, bệnh viện, văn phòng, khu du lịch"
+          ]
+        }
+      ],
+      "notes": "Kiểm tra khoảng cách và tiện ích thực tế trước khi gửi.",
+      "situations": [],
+      "dayOffset": 3,
+      "channel": "ZALO"
+    },
+    {
+      "code": "T4",
+      "title": "T4 · Full nội thất = cho thuê ngay",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách thấy được lợi thế tiết kiệm thời gian và chi phí hoàn thiện.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T4",
+          "text": "Một điểm nhiều nhà đầu tư hay bỏ qua: căn hộ thô thường mất thêm [x tháng] và khoảng [số tiền] để hoàn thiện trước khi cho thuê. Simona Heights bàn giao full nội thất theo danh mục này [link Danh mục bàn giao], nhận nhà là có thể đón khách thuê.\n\nNếu bắt đầu có khách thuê sớm hơn vài tháng, anh/chị sẽ dùng dòng tiền đó cho việc gì ạ?",
+          "placeholders": [
+            "x tháng",
+            "số tiền",
+            "link Danh mục bàn giao"
+          ]
+        }
+      ],
+      "notes": "Điền số tháng và chi phí hoàn thiện ước tính có nguồn.",
+      "situations": [],
+      "dayOffset": 5,
+      "channel": "ZALO"
+    },
+    {
+      "code": "T5",
+      "title": "T5 · Tiến độ và mốc có dòng tiền",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách tin vào tiến độ và biết khi nào bắt đầu có dòng tiền.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T5",
+          "text": "Em gửi anh/chị ảnh công trường tuần này [ảnh]. Hai tòa đã cất nóc. The Sea dự kiến bàn giao 12/2026, The Harbour dự kiến 05/2027. Đó cũng là mốc anh/chị có thể bắt đầu cho thuê.\n\nVới kế hoạch vốn của anh/chị, mốc bàn giao nào hợp hơn ạ?",
+          "placeholders": [
+            "ảnh"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 7,
+      "channel": "ZALO"
+    },
+    {
+      "code": "G2",
+      "title": "G2 · Gọi mời xem dự án",
+      "kind": "MEETING",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Có lịch xem dự án, nhà mẫu và khu vực xung quanh.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Mời xem",
+          "text": "Con số trên giấy là một chuyện, đứng ở căn thật nhìn ra biển và đi một vòng khu xung quanh mới thấy được khả năng cho thuê. Anh/chị muốn em sắp xếp buổi sáng hay chiều cuối tuần này ạ?",
+          "placeholders": []
+        },
+        {
+          "code": "M2",
+          "title": "Khách ở xa",
+          "text": "Nếu anh/chị chưa tiện ra Quy Nhơn, em gọi video dẫn anh/chị xem căn và khu xung quanh. Anh/chị rảnh tối nào trong tuần ạ?",
+          "placeholders": []
+        }
+      ],
+      "situations": [],
+      "dayOffset": 8
+    },
+    {
+      "code": "T6",
+      "title": "T6 · Pháp lý và thanh khoản",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách yên tâm về quyền sở hữu và khả năng chuyển nhượng sau này.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T6",
+          "text": "Với nhà đầu tư, pháp lý quyết định khả năng bán lại. Em gửi anh/chị bộ hồ sơ: giấy phép xây dựng, giấy chứng nhận quyền sử dụng đất, thông báo đủ điều kiện bán hàng [link Pháp lý]. Dự án sở hữu lâu dài.\n\nKhi đánh giá pháp lý một dự án, anh/chị thường kiểm tra kỹ nhất điểm nào ạ?",
+          "placeholders": [
+            "link Pháp lý"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 10,
+      "channel": "ZALO"
+    },
+    {
+      "code": "T7",
+      "title": "T7 · So sánh hai phương án thanh toán",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách chọn được phương án hợp với cách dùng vốn của mình.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T7",
+          "text": "Em đặt hai phương án cạnh nhau để anh/chị dễ so sánh [ảnh bảng]:\n- The Sea: chiết khấu khi thanh toán bằng vốn tự có, giãn tiến độ 12 tháng, hỗ trợ lãi suất 0%, bàn giao dự kiến 12/2026\n- The Harbour: 30% nhận nhà, 70% trả chậm 28 tháng, chiết khấu thanh toán sớm đến 18%, bàn giao dự kiến 05/2027\n\nAnh/chị ưu tiên giữ vốn mỏng để linh hoạt, hay thanh toán nhanh để lấy chiết khấu ạ?",
+          "placeholders": [
+            "ảnh bảng"
+          ]
+        }
+      ],
+      "notes": "Điền con số cụ thể cho căn khách quan tâm theo bảng giá hiện hành.",
+      "situations": [],
+      "dayOffset": 12,
+      "channel": "ZALO"
+    },
+    {
+      "code": "T8",
+      "title": "T8 · Mời gặp trực tiếp",
+      "kind": "MEETING",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Chốt lịch gặp và xem dự án.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T8",
+          "text": "Cuối tuần này em có thể dành 45 phút cho anh/chị: xem căn [mã căn], đi một vòng khu xung quanh và rà lại bảng tính cùng nhau.\n\nSáng thứ Bảy [9:00] hay chiều Chủ nhật [15:00] thì tiện cho anh/chị hơn ạ?",
+          "placeholders": [
+            "mã căn",
+            "9:00",
+            "15:00"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 14,
+      "channel": "ZALO"
+    },
+    {
+      "code": "T9",
+      "title": "T9 · Chọn cách khai thác",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách hình dung cách vận hành tài sản và nói ra lựa chọn của mình.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T9",
+          "text": "Có hai cách khai thác căn hộ phổ biến, em tóm tắt để anh/chị so sánh:\n- Cho thuê dài hạn: khách ổn định, ít công quản lý\n- Cho thuê ngắn ngày: tận dụng mùa du lịch, cần quản lý vận hành\n\nVới thời gian anh/chị có thể dành cho việc quản lý, cách nào hợp với anh/chị hơn ạ?",
+          "placeholders": []
+        }
+      ],
+      "notes": "Nếu dự án hoặc đối tác có dịch vụ quản lý vận hành thì giới thiệu thêm. Không nêu thu nhập cho thuê nếu chưa có số liệu kiểm chứng.",
+      "situations": [],
+      "dayOffset": 16,
+      "channel": "ZALO"
+    },
+    {
+      "code": "G3",
+      "title": "G3 · Gọi hỏi rủi ro",
+      "kind": "CALL",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Biết rủi ro khách lo nhất để xử lý đúng.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Rủi ro",
+          "text": "Với khoản đầu tư này, điều gì khiến anh/chị còn chần chừ nhất ạ?",
+          "placeholders": []
+        },
+        {
+          "code": "M2",
+          "title": "Điều kiện quyết định",
+          "text": "Nếu giải quyết được điều đó, anh/chị cần thêm thông tin gì để ra quyết định ạ?",
+          "placeholders": []
+        },
+        {
+          "code": "M3",
+          "title": "Thời điểm",
+          "text": "Anh/chị đang dự tính giải ngân vào khoảng thời gian nào ạ?",
+          "placeholders": []
+        }
+      ],
+      "situations": [],
+      "dayOffset": 18,
+      "channel": "PHONE"
+    },
+    {
+      "code": "T10",
+      "title": "T10 · Kế hoạch thoát vốn",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách nghĩ đến kịch bản bán lại, từ đó thấy giá trị của vị trí và pháp lý.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T10",
+          "text": "Nhà đầu tư giỏi thường tính đường ra trước khi vào. Với căn hộ trung tâm, sở hữu lâu dài, đầy đủ nội thất, người mua lại có thể là nhà đầu tư khác hoặc gia đình mua để ở.\n\nNếu đến lúc muốn chốt lời, anh/chị hình dung sẽ bán cho nhóm khách nào ạ?",
+          "placeholders": []
+        }
+      ],
+      "notes": "Không hứa hẹn mức giá bán lại.",
+      "situations": [],
+      "dayOffset": 20,
+      "channel": "ZALO"
+    },
+    {
+      "code": "T11",
+      "title": "T11 · So sánh với kênh khác",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Khách nói thật lý do chần chừ.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T11",
+          "text": "Em đoán anh/chị cũng đang cân nhắc vài kênh khác như gửi tiết kiệm, đất nền hay dự án khác, đó là cách làm rất nên ạ.\n\nNếu đặt Simona Heights cạnh các lựa chọn đó, anh/chị thấy điểm nào còn chưa thuyết phục ạ?",
+          "placeholders": []
+        }
+      ],
+      "notes": "Khách nêu lo ngại: xử lý theo nhóm 1B.",
+      "situations": [],
+      "dayOffset": 23,
+      "channel": "ZALO"
+    },
+    {
+      "code": "T12",
+      "title": "T12 · Chính sách và hạn thật",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Tạo lý do hành động sớm dựa trên hạn thật.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T12",
+          "text": "Em cập nhật cho anh/chị: [chính sách, ví dụ chiết khấu thanh toán sớm đến 18% tại The Harbour] áp dụng đến [ngày]. Với căn [mã căn], phần chiết khấu khoảng [số tiền], tương đương [x tháng] tiền thuê dự kiến.\n\nNếu tính khoản này vào bài toán, anh/chị thấy bài toán thay đổi thế nào ạ?",
+          "placeholders": [
+            "chính sách, ví dụ chiết khấu thanh toán sớm đến 18% tại The Harbour",
+            "ngày",
+            "mã căn",
+            "số tiền",
+            "x tháng"
+          ]
+        }
+      ],
+      "notes": "Chỉ nêu hạn chót và số căn còn lại khi đúng thực tế. Số tháng tiền thuê phải dựa trên giá thuê có nguồn.",
+      "situations": [],
+      "dayOffset": 25,
+      "channel": "ZALO"
+    },
+    {
+      "code": "G4",
+      "title": "G4 · Gọi đề xuất giữ chỗ",
+      "kind": "CALL",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Giữ chỗ căn cụ thể hoặc có lịch gặp.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Đề xuất giữ chỗ",
+          "text": "Căn [mã căn] anh/chị chọn đang có thêm khách hỏi. Anh/chị muốn em giữ chỗ để mình rà lại bảng tính lần cuối, hay xem thêm một căn thay thế ạ?",
+          "placeholders": [
+            "mã căn"
+          ]
+        }
+      ],
+      "notes": "Chỉ nói \"đang có thêm khách hỏi\" khi đúng thực tế.",
+      "situations": [],
+      "dayOffset": 27,
+      "channel": "PHONE"
+    },
+    {
+      "code": "T13",
+      "title": "T13 · Tổng kết và hỏi kế hoạch vốn",
+      "kind": "TASK",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Biết kế hoạch vốn của khách để phân loại cho giai đoạn sau.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "T13",
+          "text": "Anh/chị [Tên] ơi, cảm ơn anh/chị đã dành thời gian tìm hiểu Simona Heights trong tháng qua. Để em gửi thông tin đúng lúc, anh/chị chia sẻ giúp em kế hoạch phân bổ vốn của mình trong vài tháng tới đang như thế nào ạ?",
+          "placeholders": [
+            "Tên"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 30,
+      "channel": "ZALO"
+    },
+    {
+      "code": "th1",
+      "title": "Trường hợp 1: khách có trả lời",
+      "kind": "DECISION",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Trả lời trong 15 phút, xếp khách vào nhóm 1A – 1D.",
+      "steps": [],
+      "templates": [],
+      "situations": [
+        "1A · Hỏi sâu: Hỏi giá căn cụ thể, bảng tính, giá thuê, lịch xem.",
+        "1B · Còn phân vân: Lo về lợi suất, thanh khoản, nguồn cung, lãi suất.",
+        "1C · Trả lời xã giao: \"Ok em\", sticker.",
+        "1D · Để sau: Chờ vốn, chờ thị trường."
+      ],
+      "channel": "ZALO"
+    },
+    {
+      "code": "1A",
+      "title": "1A · Khách hỏi sâu: gửi số, hẹn gặp",
+      "kind": "MEETING",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Gặp hoặc gọi video trong 48 giờ, có bảng tính cho căn cụ thể.",
+      "steps": [
+        "Trả lời đúng câu hỏi bằng con số.",
+        "Gửi bảng tính 2 phương án cho 2 – 3 căn, so sánh giá/m², view, tầng.",
+        "Gọi trong 30 phút để giải thích bảng tính.",
+        "Hẹn gặp hoặc gọi video trong 48 giờ."
+      ],
+      "templates": [
+        {
+          "code": "1A",
+          "title": "Trả lời câu hỏi giá",
+          "text": "Dạ căn [mã căn] giá [giá], đã gồm full nội thất. Theo chính sách The Harbour, vốn để nhận nhà khoảng [số tiền]. Em gửi kèm 2 căn so sánh [bảng].\n\nAnh/chị muốn em đi sâu vào căn nào trước, để mình rà bảng tính chi tiết trong 15 phút ạ?",
+          "placeholders": [
+            "mã căn",
+            "giá",
+            "số tiền",
+            "bảng"
+          ]
+        }
+      ],
+      "situations": []
+    },
+    {
+      "code": "1B",
+      "title": "1B · Khách còn phân vân",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Hiểu và gỡ được lo ngại chính bằng bằng chứng.",
+      "steps": [
+        "Công nhận lo ngại là hợp lý.",
+        "Hỏi một câu mở để hiểu gốc.",
+        "Trả lời bằng tài liệu, số liệu có nguồn, không bằng lời hứa."
+      ],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Hỏi gốc lo ngại",
+          "text": "Dạ em hiểu, với một khoản đầu tư thì thận trọng là đúng ạ. Anh/chị chia sẻ thêm giúp em: điều gì trong bài toán làm anh/chị chưa thật sự yên tâm ạ?",
+          "placeholders": []
+        }
+      ],
+      "notes": "Không cam kết lợi nhuận hay giá thuê.",
+      "situations": [
+        "\"Lợi suất cho thuê thấp\": Hỏi khách đang so với kênh nào. Đưa số liệu giá thuê khu trung tâm có nguồn. Nhấn vào chi phí hoàn thiện tiết kiệm được và chính sách trả chậm giúp giảm vốn bỏ ra.",
+        "\"Khó bán lại\": Nêu sở hữu lâu dài, pháp lý đầy đủ, vị trí trung tâm. Hỏi khách định giữ bao lâu.",
+        "\"Nguồn cung căn hộ nhiều\": Hỏi khách đang so với dự án nào. So sánh vị trí, nội thất, tiến độ (đã cất nóc).",
+        "\"Lãi suất vay cao\": Giới thiệu hỗ trợ lãi suất 0% (The Sea) hoặc trả chậm 28 tháng (The Harbour).",
+        "\"Sợ chậm tiến độ\": Đã cất nóc, mốc bàn giao dự kiến 12/2026 và 05/2027. Mời xem công trường."
+      ],
+      "channel": "ZALO"
+    },
+    {
+      "code": "1C",
+      "title": "1C · Khách trả lời xã giao",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Khách nói thêm một câu về mục tiêu của mình.",
+      "steps": [
+        "Đáp lại nhẹ nhàng.",
+        "Đưa hai lựa chọn để khách chọn và nói lý do."
+      ],
+      "templates": [
+        {
+          "code": "1C",
+          "title": "Chọn giữa hai hướng",
+          "text": "Dạ không có gì ạ. Em hỏi nhanh một câu để gửi đúng thông tin: anh/chị nghiêng về cho thuê dài hạn cho người đi làm, hay cho thuê ngắn ngày cho khách du lịch ạ? Mỗi hướng em sẽ gợi ý một loại căn khác.",
+          "placeholders": []
+        },
+        {
+          "code": "M2",
+          "title": "Biến thể: 1PN hay 2PN",
+          "text": "Em có hai căn ở hai mức vốn khác nhau [ảnh 1PN] [ảnh 2PN]. Anh/chị thấy căn nào dễ cho thuê hơn ở Quy Nhơn ạ?",
+          "placeholders": [
+            "ảnh 1PN",
+            "ảnh 2PN"
+          ]
+        }
+      ],
+      "situations": [],
+      "channel": "ZALO"
+    },
+    {
+      "code": "1D",
+      "title": "1D · Khách chờ vốn hoặc chờ thị trường",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Biết tín hiệu khách đang chờ, giữ quan hệ.",
+      "steps": [
+        "Cảm ơn, không thuyết phục ngay.",
+        "Hỏi khách đang chờ tín hiệu gì.",
+        "Xin phép cập nhật, nhịp 2 tuần một tin. Gọi lại đúng mốc."
+      ],
+      "templates": [
+        {
+          "code": "1D",
+          "title": "Hỏi tín hiệu",
+          "text": "Dạ em hiểu ạ. Để em gửi thông tin đúng lúc, anh/chị đang chờ tín hiệu gì để quyết định: thời điểm có vốn, chính sách mới, hay diễn biến thị trường ạ?",
+          "placeholders": []
+        },
+        {
+          "code": "M2",
+          "title": "Khi đến mốc",
+          "text": "Anh/chị [Tên] ơi, hôm trước anh/chị có nói sẽ xem lại vào khoảng [mốc]. Kế hoạch vốn của anh/chị giờ thế nào rồi ạ?",
+          "placeholders": [
+            "Tên",
+            "mốc"
+          ]
+        }
+      ],
+      "situations": [],
+      "channel": "ZALO"
+    },
+    {
+      "code": "th2",
+      "title": "Trường hợp 2: đọc nhưng không trả lời",
+      "kind": "DECISION",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Làm cho việc trả lời dễ hơn. Với nhà đầu tư, một con số ngắn gọn thường hiệu quả hơn tin dài.",
+      "steps": [],
+      "templates": [],
+      "notes": "Bấm từng mốc để xem việc cụ thể.",
+      "situations": []
+    },
+    {
+      "code": "th2-1",
+      "title": "Gọi Zalo trong 30 phút",
+      "kind": "CALL",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Gọi đúng lúc khách đang cầm điện thoại.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Câu mở đầu",
+          "text": "Dạ em [Tên] bên Simona Heights. Em thấy anh/chị vừa xem bảng tính, em gọi 2 phút để giải thích nhanh chỗ nào anh/chị thấy chưa rõ ạ.",
+          "placeholders": [
+            "Tên"
+          ]
+        }
+      ],
+      "situations": [],
+      "channel": "PHONE"
+    },
+    {
+      "code": "th2-2",
+      "title": "Đổi sang tin thoại hoặc ảnh tóm tắt",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Tạo cảm giác gần gũi, dễ tiếp nhận.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "2A",
+          "title": "Tin nhắn thoại (nói)",
+          "text": "Anh/chị [Tên] ơi, em [Tên] đây ạ. Em tóm tắt nhanh: căn [mã căn], vốn để nhận nhà khoảng [số tiền], phần còn lại trả trong 28 tháng, nhận nhà là cho thuê được ngay vì đã có nội thất. Anh/chị thấy phần nào cần em làm rõ thêm thì nhắn em nhé.",
+          "placeholders": [
+            "Tên",
+            "mã căn",
+            "số tiền"
+          ]
+        },
+        {
+          "code": "2B",
+          "title": "Ảnh tóm tắt 3 dòng",
+          "text": "[Ảnh thẻ tóm tắt: Vốn nhận nhà · Trả hàng tháng · Mốc bàn giao] Em gói bài toán vào một tấm ảnh để anh/chị xem nhanh. Con số nào anh/chị muốn em tính lại theo cách khác ạ?",
+          "placeholders": [
+            "Ảnh thẻ tóm tắt: Vốn nhận nhà · Trả hàng tháng · Mốc bàn giao"
+          ]
+        }
+      ],
+      "situations": []
+    },
+    {
+      "code": "th2-3",
+      "title": "Tin giảm áp lực, giãn nhịp",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Gỡ cảm giác bị ép. Giãn còn 4 – 5 ngày một tin.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "2C",
+          "title": "Giảm áp lực",
+          "text": "Em biết anh/chị đang cân nhắc nhiều kênh, nên anh/chị không cần trả lời ngay đâu ạ. Khi nào cần tính lại bảng số theo vốn mới, anh/chị chỉ cần nhắn em một chữ \"?\" là em gửi liền.",
+          "placeholders": []
+        },
+        {
+          "code": "2D",
+          "title": "Nhờ cho ý kiến",
+          "text": "Anh/chị [Tên] ơi, em đang làm tài liệu cho nhà đầu tư và muốn hỏi người có kinh nghiệm: theo anh/chị, khi mua căn hộ để cho thuê, điều gì quan trọng nhất mà người mới hay bỏ qua ạ?",
+          "placeholders": [
+            "Tên"
+          ]
+        }
+      ],
+      "situations": []
+    },
+    {
+      "code": "th2-5",
+      "title": "Gọi số thường, rồi nuôi dưỡng",
+      "kind": "CALL",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Thử kênh gọi điện; không được thì 2 tuần một tin.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "2E",
+          "title": "Gợi tò mò (khi có tin thật)",
+          "text": "Em vừa có thông tin về [chính sách mới / căn mới mở] có thể làm bài toán của anh/chị thay đổi. Anh/chị tiện nghe 2 phút lúc nào ạ?",
+          "placeholders": [
+            "chính sách mới / căn mới mở"
+          ]
+        }
+      ],
+      "situations": [],
+      "channel": "PHONE"
+    },
+    {
+      "code": "th3",
+      "title": "Trường hợp 3: khách không tương tác",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Kiểm tra tin có tới được tay khách, rồi đổi kênh.",
+      "steps": [
+        "Khách đã đồng ý kết bạn chưa?",
+        "Tin hiện \"Đã nhận\" hay chỉ \"Đã gửi\"?",
+        "Số có đổ chuông không?",
+        "Có người giới thiệu thì nhờ nhắc khách."
+      ],
+      "templates": [],
+      "situations": []
+    },
+    {
+      "code": "th3-3",
+      "title": "Gửi lại lời mời kết bạn",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Vào danh sách bạn bè Zalo.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Lời nhắn kèm lời mời",
+          "text": "Em chào anh/chị [Tên], em [Tên] bên Simona Heights Quy Nhơn. Em gửi lại lời kết bạn để chia sẻ bảng tính đầu tư căn hộ anh/chị đã quan tâm ạ.",
+          "placeholders": [
+            "Tên"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 3
+    },
+    {
+      "code": "th3-4",
+      "title": "SMS giới thiệu",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Khách biết mình là ai.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "3A",
+          "title": "SMS",
+          "text": "Chao anh/chi [Ten], em la [Ten] du an Simona Heights Quy Nhon. Em co bang tinh dau tu can ho ven bien muon gui anh/chi. Anh/chi tien nghe may luc nao a? [SDT]",
+          "placeholders": [
+            "Ten",
+            "SDT"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 4,
+      "channel": "SMS"
+    },
+    {
+      "code": "th3-7",
+      "title": "Gọi cuối tuần",
+      "kind": "CALL",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Nói chuyện được lần đầu.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Câu mở đầu",
+          "text": "Dạ em chào anh/chị [Tên], em là [Tên] bên Simona Heights Quy Nhơn. Em có một phương án đầu tư căn hộ ven biển muốn chia sẻ trong 5 phút, anh/chị tiện nghe không ạ?",
+          "placeholders": [
+            "Tên"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 7,
+      "channel": "PHONE"
+    },
+    {
+      "code": "th3-10",
+      "title": "Tin một hình ảnh có con số",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Khách mở tin vì thấy con số đáng chú ý.",
+      "steps": [
+        "Thiết kế 1 ảnh đơn giản: ảnh view biển kèm 2 – 3 con số lớn (vốn nhận nhà, trả hàng tháng, mốc bàn giao).",
+        "Gửi ảnh trước, câu chữ sau, tối đa 2 câu.",
+        "Gửi vào 19:30 – 21:00."
+      ],
+      "templates": [
+        {
+          "code": "3B",
+          "title": "Tin hình ảnh",
+          "text": "[Ảnh: view biển + \"Vốn nhận nhà từ [số tiền] · Trả chậm 28 tháng · Full nội thất\"] Em tóm tắt bài toán căn hộ cho thuê ở Simona Heights trong một ảnh ạ. Anh/chị thấy con số nào đáng chú ý nhất ạ?",
+          "placeholders": [
+            "số tiền"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 10
+    },
+    {
+      "code": "th3-14",
+      "title": "Gọi tối hoặc gọi Zalo",
+      "kind": "CALL",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Nghe máy.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Tin sau cuộc gọi nhỡ",
+          "text": "Em vừa gọi anh/chị mà chưa gặp được ạ. Không gấp đâu ạ, khi nào tiện anh/chị nhắn em giờ rảnh nhé.",
+          "placeholders": []
+        }
+      ],
+      "situations": [],
+      "dayOffset": 14,
+      "channel": "PHONE"
+    },
+    {
+      "code": "th3-21",
+      "title": "Tin cập nhật",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Khách mở tin vì có thông tin mới.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Tin cập nhật",
+          "text": "Em cập nhật nhanh: [tiến độ / chính sách mới]. Anh/chị đang ưu tiên tiêu chí nào nhất khi chọn kênh đầu tư lúc này ạ?",
+          "placeholders": [
+            "tiến độ / chính sách mới"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 21
+    },
+    {
+      "code": "th3-30",
+      "title": "Tin khép lại",
+      "kind": "TASK",
+      "stage": "Giai đoạn 3 · Rẽ nhánh theo phản ứng",
+      "goal": "Khép lại lịch sự.",
+      "steps": [],
+      "templates": [
+        {
+          "code": "3C",
+          "title": "Tin khép lại",
+          "text": "Anh/chị [Tên] ơi, em đã thử liên hệ vài lần nhưng chưa gặp được. Em xin phép dừng làm phiền ạ. Khi nào anh/chị cần bảng tính đầu tư căn hộ ven biển Quy Nhơn, em vẫn ở đây: [SĐT]. Chúc anh/chị một tuần nhiều thuận lợi ạ.",
+          "placeholders": [
+            "Tên",
+            "SĐT"
+          ]
+        }
+      ],
+      "situations": [],
+      "dayOffset": 30
+    },
+    {
+      "code": "xemnha",
+      "title": "Khách gặp và xem dự án",
+      "kind": "GOAL",
+      "stage": "Kết thúc",
+      "goal": "Buổi gặp có đủ người quyết định, có bảng tính in sẵn, và có đề xuất giữ chỗ.",
+      "steps": [
+        "Đưa 2 lựa chọn thời gian cụ thể.",
+        "Hỏi có ai cùng góp vốn để mời cùng đi.",
+        "Chuẩn bị bảng tính in sẵn cho 2 – 3 căn, 2 phương án thanh toán.",
+        "Nhắc lịch trước 1 ngày và trước 2 giờ.",
+        "Sau buổi gặp: nhắn tóm tắt trong ngày."
+      ],
+      "templates": [
+        {
+          "code": "Z6",
+          "title": "Nhắc lịch",
+          "text": "Em nhắc anh/chị lịch hẹn [giờ, ngày] tại [địa chỉ]. Em đã chuẩn bị bảng tính cho căn [mã căn]. Số em: [SĐT] ạ.",
+          "placeholders": [
+            "giờ, ngày",
+            "địa chỉ",
+            "mã căn",
+            "SĐT"
+          ]
+        },
+        {
+          "code": "M2",
+          "title": "Sau buổi gặp",
+          "text": "Em cảm ơn anh/chị đã dành thời gian hôm nay. Em gửi lại bảng tính đã rà cùng nhau [ảnh]. Sau buổi xem, căn nào anh/chị thấy bài toán hợp lý nhất ạ?",
+          "placeholders": [
+            "ảnh"
+          ]
+        }
+      ],
+      "situations": []
+    },
+    {
+      "code": "nuoiduong",
+      "title": "Hết 30 ngày chưa quyết: nuôi dưỡng",
+      "kind": "TASK",
+      "stage": "Kết thúc",
+      "goal": "Giữ liên lạc bằng thông tin có giá trị cho nhà đầu tư.",
+      "steps": [
+        "Tháng 1 – 3: 1 tin mỗi 2 tuần. Từ tháng 4: 1 tin mỗi tháng.",
+        "Nội dung: tiến độ, chính sách mới, mốc bàn giao, tin hạ tầng khu vực có nguồn.",
+        "Khách phản hồi: gọi trong 30 phút.",
+        "Dừng ngay khi khách yêu cầu."
+      ],
+      "templates": [
+        {
+          "code": "Z7",
+          "title": "Tin nuôi dưỡng",
+          "text": "Em cập nhật anh/chị: [tin tiến độ / chính sách / hạ tầng]. Kế hoạch phân bổ vốn của anh/chị dạo này có gì thay đổi không ạ?",
+          "placeholders": [
+            "tin tiến độ / chính sách / hạ tầng"
+          ]
+        }
+      ],
+      "situations": []
+    },
+    {
+      "code": "dung",
+      "title": "Khách yêu cầu dừng",
+      "kind": "END",
+      "stage": "Kết thúc",
+      "goal": "Tôn trọng yêu cầu, để lại ấn tượng tốt.",
+      "steps": [
+        "Xin lỗi, cảm ơn.",
+        "Ghi lý do, đánh dấu \"Dừng\".",
+        "Không liên hệ lại."
+      ],
+      "templates": [
+        {
+          "code": "M1",
+          "title": "Tin phản hồi",
+          "text": "Dạ em xin lỗi nếu đã làm phiền anh/chị. Em sẽ không liên hệ nữa ạ. Chúc anh/chị nhiều thành công.",
+          "placeholders": []
+        }
+      ],
+      "situations": []
+    },
+    {
+      "code": "rest-n4",
+      "title": "Ngày 4 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T4: Full nội thất, cho thuê ngay.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 4
+    },
+    {
+      "code": "rest-n6",
+      "title": "Ngày 6 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T5: Tiến độ và mốc có dòng tiền.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 6
+    },
+    {
+      "code": "rest-n9",
+      "title": "Ngày 9 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T6: Pháp lý và thanh khoản.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 9
+    },
+    {
+      "code": "rest-n11",
+      "title": "Ngày 11 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T7: So sánh 2 phương án thanh toán.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 11
+    },
+    {
+      "code": "rest-n13",
+      "title": "Ngày 13 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T8: Mời gặp trực tiếp.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 13
+    },
+    {
+      "code": "rest-n15",
+      "title": "Ngày 15 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T9: Chọn cách khai thác.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 15
+    },
+    {
+      "code": "rest-n17",
+      "title": "Ngày 17 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị G3: Gọi hỏi rủi ro.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 17
+    },
+    {
+      "code": "rest-n19",
+      "title": "Ngày 19 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T10: Kế hoạch thoát vốn.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 19
+    },
+    {
+      "code": "rest-n21",
+      "title": "Ngày 21 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T11: So sánh với kênh khác.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 21
+    },
+    {
+      "code": "rest-n22",
+      "title": "Ngày 22 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T11: So sánh với kênh khác.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 22
+    },
+    {
+      "code": "rest-n24",
+      "title": "Ngày 24 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T12: Chính sách ưu đãi, hạn thật.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 24
+    },
+    {
+      "code": "rest-n26",
+      "title": "Ngày 26 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị G4: Gọi đề xuất giữ chỗ.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 26
+    },
+    {
+      "code": "rest-n28",
+      "title": "Ngày 28 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T13: Tổng kết, hỏi kế hoạch vốn.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 28
+    },
+    {
+      "code": "rest-n29",
+      "title": "Ngày 29 · Ngày không chủ động liên hệ",
+      "kind": "REST",
+      "stage": "Giai đoạn 2 · Lộ trình 30 ngày",
+      "goal": "Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.",
+      "steps": [
+        "Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.",
+        "Thấy khách vừa \"Đã xem\" tin trước: gọi Zalo trong 30 phút.",
+        "Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).",
+        "Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.",
+        "Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo."
+      ],
+      "templates": [],
+      "notes": "Chuẩn bị T13: Tổng kết, hỏi kế hoạch vốn.\nKhông gửi tin \"hỏi thăm\" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.",
+      "situations": [],
+      "dayOffset": 29
+    }
+  ],
+  "edges": [
+    {
+      "from": "batdau",
+      "to": "ketban",
+      "label": "Trong 15 phút",
+      "order": 0,
+      "condition": {
+        "code": "batdau.bat-dau",
+        "text": "Gọi và kết bạn trong 15 phút sau khi có số",
+        "afterMinutes": 15
+      }
+    },
+    {
+      "from": "ketban",
+      "to": "nghemay",
+      "label": "Sau cuộc gọi lần 1",
+      "order": 0
+    },
+    {
+      "from": "nghemay",
+      "to": "b1",
+      "label": "Không nghe máy, không trả lời",
+      "order": 0,
+      "condition": {
+        "code": "nghemay.khong",
+        "text": "Khách không nghe máy hoặc không trả lời"
+      }
+    },
+    {
+      "from": "nghemay",
+      "to": "goidau",
+      "label": "Nghe máy hoặc trả lời",
+      "order": 1,
+      "condition": {
+        "code": "nghemay.co",
+        "text": "Khách nghe máy hoặc trả lời"
+      }
+    },
+    {
+      "from": "b1",
+      "to": "b1-0",
+      "label": "Ngày 0",
+      "order": 0
+    },
+    {
+      "from": "b1-0",
+      "to": "b1-1",
+      "label": "Ngày 1",
+      "order": 0,
+      "condition": {
+        "code": "b1-0.tiep",
+        "text": "Chưa liên lạc được, gọi lại vào ngày 1",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "b1-1",
+      "to": "b1-2",
+      "label": "Ngày 2",
+      "order": 0,
+      "condition": {
+        "code": "b1-1.tiep",
+        "text": "Chưa liên lạc được, gọi lại vào ngày 2",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "b1-2",
+      "to": "b1-4",
+      "label": "Ngày 4",
+      "order": 0,
+      "condition": {
+        "code": "b1-2.tiep",
+        "text": "Chưa liên lạc được, gọi lại vào ngày 4",
+        "afterDays": 2
+      }
+    },
+    {
+      "from": "b1-4",
+      "to": "b1-7",
+      "label": "Ngày 7",
+      "order": 0,
+      "condition": {
+        "code": "b1-4.tiep",
+        "text": "Chưa liên lạc được, gọi lại vào ngày 7",
+        "afterDays": 3
+      }
+    },
+    {
+      "from": "b1-7",
+      "to": "lienlac",
+      "label": "Hết lịch 7 ngày",
+      "order": 0
+    },
+    {
+      "from": "b1-0",
+      "to": "goidau",
+      "label": "Khách nghe máy",
+      "order": 1,
+      "condition": {
+        "code": "b1-0.nghe",
+        "text": "Khách nghe máy ở lần gọi này"
+      }
+    },
+    {
+      "from": "b1-1",
+      "to": "goidau",
+      "label": "Khách nghe máy",
+      "order": 1,
+      "condition": {
+        "code": "b1-1.nghe",
+        "text": "Khách nghe máy ở lần gọi này"
+      }
+    },
+    {
+      "from": "b1-2",
+      "to": "goidau",
+      "label": "Khách nghe máy",
+      "order": 1,
+      "condition": {
+        "code": "b1-2.nghe",
+        "text": "Khách nghe máy ở lần gọi này"
+      }
+    },
+    {
+      "from": "b1-4",
+      "to": "goidau",
+      "label": "Khách nghe máy",
+      "order": 1,
+      "condition": {
+        "code": "b1-4.nghe",
+        "text": "Khách nghe máy ở lần gọi này"
+      }
+    },
+    {
+      "from": "b1-7",
+      "to": "goidau",
+      "label": "Khách nghe máy",
+      "order": 1,
+      "condition": {
+        "code": "b1-7.nghe",
+        "text": "Khách nghe máy ở lần gọi này"
+      }
+    },
+    {
+      "from": "lienlac",
+      "to": "goidau",
+      "label": "Liên lạc được",
+      "order": 0,
+      "condition": {
+        "code": "lienlac.duoc",
+        "text": "Khách nghe máy ở bất kỳ lần nào"
+      }
+    },
+    {
+      "from": "lienlac",
+      "to": "dong",
+      "label": "Vẫn không liên lạc được",
+      "order": 1,
+      "condition": {
+        "code": "lienlac.khong",
+        "text": "Hết 7 ngày vẫn không liên lạc được"
+      }
+    },
+    {
+      "from": "goidau",
+      "to": "goi-mo",
+      "label": "Mở đầu",
+      "order": 0
+    },
+    {
+      "from": "goi-mo",
+      "to": "goi-khai",
+      "label": "Khai thác",
+      "order": 0
+    },
+    {
+      "from": "goi-khai",
+      "to": "goi-gioi",
+      "label": "Trình bày",
+      "order": 0
+    },
+    {
+      "from": "goi-gioi",
+      "to": "goi-ket",
+      "label": "Kết",
+      "order": 0
+    },
+    {
+      "from": "goi-ket",
+      "to": "phanloai",
+      "label": "Sau cuộc gọi",
+      "order": 0
+    },
+    {
+      "from": "phanloai",
+      "to": "vaolotrinh",
+      "label": "Nóng, Ấm",
+      "order": 0,
+      "condition": {
+        "code": "phanloai.nong-am",
+        "text": "Khách Nóng hoặc Ấm"
+      }
+    },
+    {
+      "from": "phanloai",
+      "to": "nuoiduong",
+      "label": "Lạnh",
+      "order": 1,
+      "condition": {
+        "code": "phanloai.lanh",
+        "text": "Khách Lạnh: chờ vốn hoặc chờ thị trường"
+      }
+    },
+    {
+      "from": "phanloai",
+      "to": "dung",
+      "label": "Dừng",
+      "order": 2,
+      "condition": {
+        "code": "phanloai.dung",
+        "text": "Khách từ chối rõ ràng"
+      }
+    },
+    {
+      "from": "vaolotrinh",
+      "to": "T1",
+      "label": "Vào lộ trình",
+      "order": 0,
+      "condition": {
+        "code": "vaolotrinh.vao",
+        "text": "Vào lộ trình 30 ngày"
+      }
+    },
+    {
+      "from": "vaolotrinh",
+      "to": "T7",
+      "label": "Khách Nóng: nhảy tới so sánh chính sách",
+      "order": 1,
+      "condition": {
+        "code": "vaolotrinh.nong-t7",
+        "text": "Khách Nóng nhảy thẳng đến bảng so sánh chính sách"
+      }
+    },
+    {
+      "from": "vaolotrinh",
+      "to": "T8",
+      "label": "Khách Nóng: nhảy tới lời mời gặp",
+      "order": 2,
+      "condition": {
+        "code": "vaolotrinh.nong-t8",
+        "text": "Khách Nóng nhảy thẳng đến lời mời gặp"
+      }
+    },
+    {
+      "from": "vaolotrinh",
+      "to": "phanhoi",
+      "label": "Sau mỗi tin gửi đi",
+      "order": 3,
+      "condition": {
+        "code": "vaolotrinh.phan-hoi",
+        "text": "Khách phản ứng với tin vừa gửi"
+      }
+    },
+    {
+      "from": "T1",
+      "to": "T2",
+      "label": "Ngày 1",
+      "order": 0,
+      "condition": {
+        "code": "T1.tiep",
+        "text": "Đến ngày 1 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T2",
+      "to": "G1",
+      "label": "Ngày 2",
+      "order": 0,
+      "condition": {
+        "code": "T2.tiep",
+        "text": "Đến ngày 2 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "G1",
+      "to": "T3",
+      "label": "Ngày 3",
+      "order": 0,
+      "condition": {
+        "code": "G1.tiep",
+        "text": "Đến ngày 3 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T3",
+      "to": "rest-n4",
+      "label": "Ngày 4",
+      "order": 0,
+      "condition": {
+        "code": "T3.tiep",
+        "text": "Đến ngày 4 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n4",
+      "to": "T4",
+      "label": "Ngày 5",
+      "order": 0,
+      "condition": {
+        "code": "rest-n4.tiep",
+        "text": "Đến ngày 5 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T4",
+      "to": "rest-n6",
+      "label": "Ngày 6",
+      "order": 0,
+      "condition": {
+        "code": "T4.tiep",
+        "text": "Đến ngày 6 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n6",
+      "to": "T5",
+      "label": "Ngày 7",
+      "order": 0,
+      "condition": {
+        "code": "rest-n6.tiep",
+        "text": "Đến ngày 7 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T5",
+      "to": "G2",
+      "label": "Ngày 8",
+      "order": 0,
+      "condition": {
+        "code": "T5.tiep",
+        "text": "Đến ngày 8 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "G2",
+      "to": "rest-n9",
+      "label": "Ngày 9",
+      "order": 0,
+      "condition": {
+        "code": "G2.tiep",
+        "text": "Đến ngày 9 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n9",
+      "to": "T6",
+      "label": "Ngày 10",
+      "order": 0,
+      "condition": {
+        "code": "rest-n9.tiep",
+        "text": "Đến ngày 10 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T6",
+      "to": "rest-n11",
+      "label": "Ngày 11",
+      "order": 0,
+      "condition": {
+        "code": "T6.tiep",
+        "text": "Đến ngày 11 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n11",
+      "to": "T7",
+      "label": "Ngày 12",
+      "order": 0,
+      "condition": {
+        "code": "rest-n11.tiep",
+        "text": "Đến ngày 12 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T7",
+      "to": "rest-n13",
+      "label": "Ngày 13",
+      "order": 0,
+      "condition": {
+        "code": "T7.tiep",
+        "text": "Đến ngày 13 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n13",
+      "to": "T8",
+      "label": "Ngày 14",
+      "order": 0,
+      "condition": {
+        "code": "rest-n13.tiep",
+        "text": "Đến ngày 14 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T8",
+      "to": "rest-n15",
+      "label": "Ngày 15",
+      "order": 0,
+      "condition": {
+        "code": "T8.tiep",
+        "text": "Đến ngày 15 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n15",
+      "to": "T9",
+      "label": "Ngày 16",
+      "order": 0,
+      "condition": {
+        "code": "rest-n15.tiep",
+        "text": "Đến ngày 16 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T9",
+      "to": "rest-n17",
+      "label": "Ngày 17",
+      "order": 0,
+      "condition": {
+        "code": "T9.tiep",
+        "text": "Đến ngày 17 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n17",
+      "to": "G3",
+      "label": "Ngày 18",
+      "order": 0,
+      "condition": {
+        "code": "rest-n17.tiep",
+        "text": "Đến ngày 18 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "G3",
+      "to": "rest-n19",
+      "label": "Ngày 19",
+      "order": 0,
+      "condition": {
+        "code": "G3.tiep",
+        "text": "Đến ngày 19 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n19",
+      "to": "T10",
+      "label": "Ngày 20",
+      "order": 0,
+      "condition": {
+        "code": "rest-n19.tiep",
+        "text": "Đến ngày 20 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T10",
+      "to": "rest-n21",
+      "label": "Ngày 21",
+      "order": 0,
+      "condition": {
+        "code": "T10.tiep",
+        "text": "Đến ngày 21 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n21",
+      "to": "rest-n22",
+      "label": "Ngày 22",
+      "order": 0,
+      "condition": {
+        "code": "rest-n21.tiep",
+        "text": "Đến ngày 22 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n22",
+      "to": "T11",
+      "label": "Ngày 23",
+      "order": 0,
+      "condition": {
+        "code": "rest-n22.tiep",
+        "text": "Đến ngày 23 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T11",
+      "to": "rest-n24",
+      "label": "Ngày 24",
+      "order": 0,
+      "condition": {
+        "code": "T11.tiep",
+        "text": "Đến ngày 24 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n24",
+      "to": "T12",
+      "label": "Ngày 25",
+      "order": 0,
+      "condition": {
+        "code": "rest-n24.tiep",
+        "text": "Đến ngày 25 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "T12",
+      "to": "rest-n26",
+      "label": "Ngày 26",
+      "order": 0,
+      "condition": {
+        "code": "T12.tiep",
+        "text": "Đến ngày 26 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n26",
+      "to": "G4",
+      "label": "Ngày 27",
+      "order": 0,
+      "condition": {
+        "code": "rest-n26.tiep",
+        "text": "Đến ngày 27 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "G4",
+      "to": "rest-n28",
+      "label": "Ngày 28",
+      "order": 0,
+      "condition": {
+        "code": "G4.tiep",
+        "text": "Đến ngày 28 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n28",
+      "to": "rest-n29",
+      "label": "Ngày 29",
+      "order": 0,
+      "condition": {
+        "code": "rest-n28.tiep",
+        "text": "Đến ngày 29 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "rest-n29",
+      "to": "T13",
+      "label": "Ngày 30",
+      "order": 0,
+      "condition": {
+        "code": "rest-n29.tiep",
+        "text": "Đến ngày 30 của lộ trình",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "G2",
+      "to": "xemnha",
+      "label": "Khách hẹn gặp hoặc gọi video",
+      "order": 1,
+      "condition": {
+        "code": "G2.hen",
+        "text": "Khách nhận lời hẹn gặp hoặc gọi video"
+      }
+    },
+    {
+      "from": "T8",
+      "to": "xemnha",
+      "label": "Khách chốt lịch gặp",
+      "order": 1,
+      "condition": {
+        "code": "T8.hen",
+        "text": "Khách chốt lịch gặp xem dự án"
+      }
+    },
+    {
+      "from": "T13",
+      "to": "nuoiduong",
+      "label": "Hết 30 ngày chưa quyết",
+      "order": 0,
+      "condition": {
+        "code": "T13.chua-quyet",
+        "text": "Hết 30 ngày khách chưa quyết"
+      }
+    },
+    {
+      "from": "phanhoi",
+      "to": "th1",
+      "label": "Có trả lời",
+      "order": 0,
+      "condition": {
+        "code": "phanhoi.tra-loi",
+        "text": "Khách có trả lời"
+      }
+    },
+    {
+      "from": "phanhoi",
+      "to": "th2",
+      "label": "Đọc, không trả lời",
+      "order": 1,
+      "condition": {
+        "code": "phanhoi.doc",
+        "text": "Khách đã xem tin nhưng không trả lời"
+      }
+    },
+    {
+      "from": "phanhoi",
+      "to": "th3",
+      "label": "Không tương tác",
+      "order": 2,
+      "condition": {
+        "code": "phanhoi.khong",
+        "text": "Khách không tương tác"
+      }
+    },
+    {
+      "from": "th1",
+      "to": "1A",
+      "label": "Hỏi sâu",
+      "order": 0,
+      "condition": {
+        "code": "th1.1A",
+        "text": "Hỏi giá căn cụ thể, bảng tính, giá thuê, lịch xem"
+      }
+    },
+    {
+      "from": "th1",
+      "to": "1B",
+      "label": "Còn phân vân",
+      "order": 1,
+      "condition": {
+        "code": "th1.1B",
+        "text": "Lo về lợi suất, thanh khoản, nguồn cung, lãi suất"
+      }
+    },
+    {
+      "from": "th1",
+      "to": "1C",
+      "label": "Trả lời xã giao",
+      "order": 2,
+      "condition": {
+        "code": "th1.1C",
+        "text": "Trả lời xã giao: \"Ok em\", sticker"
+      }
+    },
+    {
+      "from": "th1",
+      "to": "1D",
+      "label": "Để sau",
+      "order": 3,
+      "condition": {
+        "code": "th1.1D",
+        "text": "Chờ vốn hoặc chờ thị trường"
+      }
+    },
+    {
+      "from": "th1",
+      "to": "th2",
+      "label": "Đã trả lời rồi 3 tin liên tiếp chỉ xem",
+      "order": 4,
+      "condition": {
+        "code": "th1.chi-xem",
+        "text": "Khách đã trả lời, rồi 3 tin liên tiếp chỉ xem"
+      }
+    },
+    {
+      "from": "1C",
+      "to": "1A",
+      "label": "Bắt đầu hỏi giá, hỏi lịch",
+      "order": 0,
+      "condition": {
+        "code": "1C.hoi-gia",
+        "text": "Khách 1C bắt đầu hỏi giá, hỏi lịch"
+      }
+    },
+    {
+      "from": "1A",
+      "to": "xemnha",
+      "label": "Chốt được lịch gặp",
+      "order": 0,
+      "condition": {
+        "code": "1A.hen",
+        "text": "Khách đồng ý gặp hoặc gọi video trong 48 giờ"
+      }
+    },
+    {
+      "from": "1A",
+      "to": "1B",
+      "label": "Hủy hẹn hoặc im lặng 3 ngày",
+      "order": 1,
+      "condition": {
+        "code": "1A.huy",
+        "text": "Khách 1A hủy hẹn hoặc im lặng 3 ngày",
+        "afterDays": 3
+      }
+    },
+    {
+      "from": "1D",
+      "to": "nuoiduong",
+      "label": "Giữ nhịp 2 tuần một tin",
+      "order": 0,
+      "condition": {
+        "code": "1D.giu-nhip",
+        "text": "Khách chờ tín hiệu: cập nhật nhịp 2 tuần một tin",
+        "afterDays": 14
+      }
+    },
+    {
+      "from": "th2",
+      "to": "th2-1",
+      "label": "Đã xem 1 tin",
+      "order": 0,
+      "condition": {
+        "code": "th2.xem1",
+        "text": "Khách xem 1 tin mà không trả lời"
+      }
+    },
+    {
+      "from": "th2",
+      "to": "th1",
+      "label": "Khách bỗng trả lời",
+      "order": 1,
+      "condition": {
+        "code": "th2.tra-loi",
+        "text": "Khách đọc mà im lặng bỗng trả lời"
+      }
+    },
+    {
+      "from": "th2-1",
+      "to": "th2-2",
+      "label": "Đã xem 2 tin",
+      "order": 0,
+      "condition": {
+        "code": "th2-1.xem2",
+        "text": "Khách xem 2 tin mà không trả lời"
+      }
+    },
+    {
+      "from": "th2-2",
+      "to": "th2-3",
+      "label": "Đã xem 3 tin",
+      "order": 0,
+      "condition": {
+        "code": "th2-2.xem3",
+        "text": "Khách xem 3 tin mà không trả lời"
+      }
+    },
+    {
+      "from": "th2-3",
+      "to": "th2-5",
+      "label": "Đã xem 5 tin",
+      "order": 0,
+      "condition": {
+        "code": "th2-3.xem5",
+        "text": "Khách xem 5 tin mà không trả lời"
+      }
+    },
+    {
+      "from": "th2-5",
+      "to": "nuoiduong",
+      "label": "Không gọi được: 2 tuần một tin",
+      "order": 0,
+      "condition": {
+        "code": "th2-5.nuoi-duong",
+        "text": "Gọi số thường không được: chuyển sang nuôi dưỡng",
+        "afterDays": 14
+      }
+    },
+    {
+      "from": "th3",
+      "to": "th2",
+      "label": "Bắt đầu đọc tin",
+      "order": 0,
+      "condition": {
+        "code": "th3.da-xem",
+        "text": "Khách không tương tác bắt đầu đọc tin"
+      }
+    },
+    {
+      "from": "th3",
+      "to": "th3-3",
+      "label": "Ngày 3",
+      "order": 1,
+      "condition": {
+        "code": "th3.tiep",
+        "text": "Đến ngày 3",
+        "afterDays": 3
+      }
+    },
+    {
+      "from": "th3-3",
+      "to": "th3-4",
+      "label": "Ngày 4",
+      "order": 0,
+      "condition": {
+        "code": "th3-3.tiep",
+        "text": "Đến ngày 4",
+        "afterDays": 1
+      }
+    },
+    {
+      "from": "th3-4",
+      "to": "th3-7",
+      "label": "Ngày 7",
+      "order": 0,
+      "condition": {
+        "code": "th3-4.tiep",
+        "text": "Đến ngày 7",
+        "afterDays": 3
+      }
+    },
+    {
+      "from": "th3-7",
+      "to": "th3-10",
+      "label": "Ngày 10",
+      "order": 0,
+      "condition": {
+        "code": "th3-7.tiep",
+        "text": "Đến ngày 10",
+        "afterDays": 3
+      }
+    },
+    {
+      "from": "th3-10",
+      "to": "th3-14",
+      "label": "Ngày 14",
+      "order": 0,
+      "condition": {
+        "code": "th3-10.tiep",
+        "text": "Đến ngày 14",
+        "afterDays": 4
+      }
+    },
+    {
+      "from": "th3-14",
+      "to": "th3-21",
+      "label": "Ngày 21",
+      "order": 0,
+      "condition": {
+        "code": "th3-14.tiep",
+        "text": "Đến ngày 21",
+        "afterDays": 7
+      }
+    },
+    {
+      "from": "th3-21",
+      "to": "th3-30",
+      "label": "Ngày 30",
+      "order": 0,
+      "condition": {
+        "code": "th3-21.tiep",
+        "text": "Đến ngày 30",
+        "afterDays": 9
+      }
+    },
+    {
+      "from": "th3-30",
+      "to": "dong",
+      "label": "Khép lại sau 30 ngày",
+      "order": 0,
+      "condition": {
+        "code": "th3-30.dong",
+        "text": "Đã gửi tin khép lại, khách vẫn không phản hồi"
+      }
+    },
+    {
+      "from": "nuoiduong",
+      "to": "th1",
+      "label": "Khách phản hồi",
+      "order": 0,
+      "condition": {
+        "code": "nuoiduong.phan-hoi",
+        "text": "Khách phản hồi tin nuôi dưỡng"
+      }
+    },
+    {
+      "from": "nuoiduong",
+      "to": "dung",
+      "label": "Khách yêu cầu dừng",
+      "order": 1,
+      "condition": {
+        "code": "nuoiduong.dung",
+        "text": "Khách yêu cầu dừng"
+      }
+    }
+  ]
+}

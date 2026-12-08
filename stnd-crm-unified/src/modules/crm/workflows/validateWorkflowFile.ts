@@ -42,7 +42,8 @@ const LIMITS = {
   steps: 50,
   templates: 20,
   templateText: 4000,
-  placeholder: 50,
+  placeholder: 120,
+  templateTitle: 200,
   placeholders: 20,
   notes: 4000,
   situation: 2000,
@@ -54,10 +55,13 @@ const LIMITS = {
 
 const FILE_KEYS = ['schemaVersion', 'name', 'description', 'startNode', 'nodes', 'edges'];
 const NODE_KEYS = ['code', 'title', 'kind', 'stage', 'goal', 'steps', 'templates', 'notes', 'situations', 'dayOffset', 'channel'];
-const TEMPLATE_KEYS = ['code', 'text', 'placeholders'];
+const TEMPLATE_KEYS = ['code', 'title', 'text', 'placeholders'];
 const EDGE_KEYS = ['from', 'to', 'label', 'order', 'condition'];
 const CONDITION_KEYS = ['code', 'text', 'afterMinutes', 'afterDays'];
 const FORBIDDEN_KEYS = ['__proto__', 'constructor'];
+
+/** Danh sách trường cho phép — test đối chiếu với `public/care-workflow.schema.json` để 2 nguồn không lệch nhau. */
+export const WORKFLOW_FIELD_KEYS = { file: FILE_KEYS, node: NODE_KEYS, template: TEMPLATE_KEYS, edge: EDGE_KEYS, condition: CONDITION_KEYS } as const;
 
 /** Escape 1 đoạn JSON pointer (RFC 6901). */
 const seg = (key: string | number): string => String(key).replace(/~/g, '~0').replace(/\//g, '~1');
@@ -164,6 +168,7 @@ const checkNode = (raw: unknown, path: string, errors: ErrorCollector): string |
           if (first !== undefined) errors.add(`${templatePath}/code`, `Mã mẫu tin trùng với /templates/${first} của cùng nút.`);
           else seen.set(template.code, index);
         }
+        checkString(template.title, `${templatePath}/title`, LIMITS.templateTitle, errors);
         checkString(template.text, `${templatePath}/text`, LIMITS.templateText, errors, { required: true });
         if (template.placeholders !== undefined) checkStringList(template.placeholders, `${templatePath}/placeholders`, LIMITS.placeholders, LIMITS.placeholder, errors);
       });
@@ -205,7 +210,12 @@ const normalizeNode = (node: WorkflowNodeInput): WorkflowNode => ({
   ...(node.stage !== undefined ? { stage: node.stage } : {}),
   ...(node.goal !== undefined ? { goal: node.goal } : {}),
   steps: node.steps ?? [],
-  templates: (node.templates ?? []).map((template) => ({ code: template.code, text: template.text, placeholders: template.placeholders ?? [] })),
+  templates: (node.templates ?? []).map((template) => ({
+    code: template.code,
+    ...(template.title !== undefined ? { title: template.title } : {}),
+    text: template.text,
+    placeholders: template.placeholders ?? [],
+  })),
   ...(node.notes !== undefined ? { notes: node.notes } : {}),
   situations: node.situations ?? [],
   ...(node.dayOffset !== undefined ? { dayOffset: node.dayOffset } : {}),
@@ -273,7 +283,34 @@ const unsupported = (message: string): ValidationResult => ({
   hint: FORMAT_UNSUPPORTED_HINT,
 });
 
-const invalid = (errors: ValidationError[]): ValidationResult => ({ ok: false, code: 'WORKFLOW_VALIDATION_FAILED', httpStatus: 422, errors });
+const invalid = (errors: ValidationError[], warnings?: WorkflowWarning[]): ValidationResult => ({
+  ok: false,
+  code: 'WORKFLOW_VALIDATION_FAILED',
+  httpStatus: 422,
+  errors,
+  ...(warnings && warnings.length > 0 ? { warnings } : {}),
+});
+
+/**
+ * Cảnh báo "best effort" khi file ĐÃ có lỗi chặn: người dùng thấy luôn cả nút mồ côi để sửa một lượt, khỏi tải lại nhiều lần.
+ * Chỉ dùng các nút/cạnh đọc được (mã nút duy nhất đầu tiên, cạnh có cả 2 đầu tồn tại); mọi bất thường khác bỏ qua.
+ */
+const bestEffortWarnings = (parsed: Record<string, unknown>): WorkflowWarning[] => {
+  if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges) || typeof parsed.startNode !== 'string') return [];
+  const nodes: WorkflowNode[] = [];
+  const seen = new Set<string>();
+  parsed.nodes.forEach((node) => {
+    if (!isRecord(node) || typeof node.code !== 'string' || seen.has(node.code)) return;
+    seen.add(node.code);
+    nodes.push({ code: node.code, title: String(node.title ?? ''), kind: NODE_KINDS.includes(node.kind as NodeKind) ? (node.kind as NodeKind) : 'TASK', steps: [], templates: [], situations: [] });
+  });
+  const edges: WorkflowEdge[] = parsed.edges.flatMap((edge, index) =>
+    isRecord(edge) && typeof edge.from === 'string' && typeof edge.to === 'string' && seen.has(edge.from) && seen.has(edge.to)
+      ? [{ from: edge.from, to: edge.to, label: '', order: index }]
+      : [],
+  );
+  return seen.has(parsed.startNode) ? buildWorkflowWarnings({ startNode: parsed.startNode, nodes, edges }) : [];
+};
 
 /** Kiểm 1 file JSON dạng chữ. `fileName` chỉ dùng để từ chối đuôi rõ ràng không phải JSON (.html, .docx...). */
 export const validateWorkflowFile = (text: string, fileName?: string): ValidationResult => {
@@ -338,7 +375,7 @@ export const validateWorkflowFile = (text: string, fileName?: string): Validatio
     });
   }
 
-  if (errors.list.length > 0) return invalid(errors.list);
+  if (errors.list.length > 0) return invalid(errors.list, bestEffortWarnings(parsed));
 
   // Từ đây cấu trúc đã đúng -> ép kiểu an toàn rồi tính cảnh báo trên đồ thị đã chuẩn hóa.
   const file = parsed as unknown as CareWorkflowFile;

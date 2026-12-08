@@ -25,6 +25,8 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 export interface WorkflowTemplate {
   /** Mã mẫu tin (vd `Z1`) — duy nhất trong nút. */
   code: string;
+  /** Tên hiển thị của mẫu (vd "Lời mời kết bạn"); [Prototype] mở rộng thêm so với spec để giữ nhãn của tài liệu gốc. */
+  title?: string;
   text: string;
   /** Tên chỗ trống trong `text` dạng `{ten_khach}` (không kèm ngoặc). */
   placeholders: string[];
@@ -50,7 +52,7 @@ export interface WorkflowNode {
   notes?: string;
   /** Tình huống thường gặp / cách xử lý. */
   situations: string[];
-  /** Số ngày kể từ nút trước (gợi ý lịch nhắc). */
+  /** Ngày (tính từ lúc bắt đầu lộ trình chứa nút) nên thực hiện nút này — gợi ý lịch nhắc. */
   dayOffset?: number;
   channel?: string;
 }
@@ -70,6 +72,7 @@ export interface WorkflowEdge {
  */
 export interface WorkflowTemplateInput {
   code: string;
+  title?: string;
   text: string;
   placeholders?: string[];
 }
@@ -228,7 +231,7 @@ export type WorkflowErrorCode = 'WORKFLOW_FORMAT_UNSUPPORTED' | 'WORKFLOW_VALIDA
 
 export type ValidationResult =
   | { ok: true; file: CareWorkflowFile; warnings: WorkflowWarning[] }
-  | { ok: false; code: WorkflowErrorCode; httpStatus: 415 | 422; errors: ValidationError[]; hint?: string };
+  | { ok: false; code: WorkflowErrorCode; httpStatus: 415 | 422; errors: ValidationError[]; hint?: string; warnings?: WorkflowWarning[] };
 
 /** Kết quả tải lên thành công: đã lưu bản nháp, UI hiển thị preview + cảnh báo. */
 export interface WorkflowUploadPreview {
@@ -242,7 +245,7 @@ export interface WorkflowUploadPreview {
 
 export type WorkflowUploadResult =
   | { ok: true; preview: WorkflowUploadPreview }
-  | { ok: false; code: WorkflowErrorCode; httpStatus: 415 | 422; errors: ValidationError[]; hint?: string };
+  | { ok: false; code: WorkflowErrorCode; httpStatus: 415 | 422; errors: ValidationError[]; hint?: string; warnings?: WorkflowWarning[] };
 
 // ---------------------------------------------------------------------------
 // Kết quả cho UI (hook useCustomerWorkflow)
