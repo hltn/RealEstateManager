@@ -1,7 +1,8 @@
 // Dòng thời gian nhật ký chăm sóc (C2, 02 §5 "Mục dòng thời gian"): ngày giờ đầy đủ (giờ VN), người viết,
 // dấu "Chính" chỉ khi tác giả là phụ trách chính của khách, kênh + kết quả liên hệ, bước tiếp theo, ảnh đính kèm.
-import { Activity, CalendarClock, Images, X } from 'lucide-react';
+import { Activity, Bot, CalendarClock, Images, Network, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { CareLogView } from '@crm/api';
 import { ConfirmDialog } from '@crm/components/ConfirmDialog';
 import { CONTACT_CHANNEL_LABELS } from '@crm/lib/customerAdapters';
@@ -9,6 +10,7 @@ import { formatVnDateTime, formatVnRelative } from '@crm/lib/dateTime';
 import { CARD_CLASS, CHIP_SMALL_CLASS, CHIP_TONE_CLASS, INSET_CLASS, MUTED_TEXT_CLASS } from '@crm/lib/uiClasses';
 import { useCrmActions } from '@crm/store';
 import type { GalleryImage } from '@crm/types/crm';
+import { buildCustomerWorkflowPath } from '@crm/workflows/links';
 import { getHiddenImageCount, getShortCaption } from '../customerDetailUtils';
 import { useRemoveCareLogPhoto } from '../useRemoveCareLogPhoto';
 import { CardHeading } from './DetailParts';
@@ -158,13 +160,37 @@ export const CareTimeline = ({ careLogs, isFramed = true, isLoading = false, has
                 <time dateTime={log.occurredAt} title={formatVnDateTime(log.occurredAt)} className="text-sm font-semibold text-gray-800 dark:text-white/90">
                   {formatVnRelative(log.occurredAt)}
                 </time>
-                <span className={`${CHIP_SMALL_CLASS} ${log.isPrimaryAuthor ? CHIP_TONE_CLASS.warning : CHIP_TONE_CLASS.gray}`}>
-                  {log.isPrimaryAuthor ? `★ ${log.author.displayName} (Chính)` : log.author.displayName}
-                </span>
-                <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.success}`}>{CONTACT_CHANNEL_LABELS[log.contactChannel]}</span>
-                {log.contactResult && <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.brand}`}>{log.contactResult.label}</span>}
+                {log.source === 'AGENT_NOTICE' ? (
+                  // Ghi vết của agent: nhãn riêng "Agent", không hiện kênh/kết quả liên hệ vì đây KHÔNG phải lần nhân viên liên hệ khách.
+                  <>
+                    <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.purple}`}>
+                      <Bot size={12} aria-hidden="true" />
+                      Agent
+                    </span>
+                    {log.workflowRef && (
+                      <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.gray}`} title={`Bản v${log.workflowRef.version}`}>
+                        <span className="font-mono">{log.workflowRef.nodeCode}</span>
+                        <span>· v{log.workflowRef.version}</span>
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className={`${CHIP_SMALL_CLASS} ${log.isPrimaryAuthor ? CHIP_TONE_CLASS.warning : CHIP_TONE_CLASS.gray}`}>
+                      {log.isPrimaryAuthor ? `★ ${log.author.displayName} (Chính)` : log.author.displayName}
+                    </span>
+                    <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.success}`}>{CONTACT_CHANNEL_LABELS[log.contactChannel]}</span>
+                    {log.contactResult && <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.brand}`}>{log.contactResult.label}</span>}
+                  </>
+                )}
               </div>
               <p className="whitespace-pre-line text-theme-sm leading-relaxed text-gray-700 dark:text-gray-300">{log.content}</p>
+              {log.source === 'AGENT_NOTICE' && log.workflowRef && (
+                <Link to={buildCustomerWorkflowPath(customerId, log.workflowRef.nodeCode, log.workflowRef.version)} className="inline-flex items-center gap-1 text-theme-xs font-medium text-brand-500 hover:underline dark:text-brand-400">
+                  <Network size={12} aria-hidden="true" />
+                  Xem nút {log.workflowRef.nodeCode} trên sơ đồ
+                </Link>
+              )}
               {log.nextAction && (log.nextAction.suggestion || log.nextAction.dueAt) && (
                 <p className="flex items-start gap-1.5 text-theme-xs text-gray-600 dark:text-gray-400">
                   <CalendarClock size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-500" />

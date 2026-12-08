@@ -7,6 +7,7 @@ export type MainTab = (typeof MAIN_TABS)[number];
 /** Màn hình con của module CRM (cần khách hàng đang chọn hoặc là form). */
 export const CRM_SUB_VIEWS = [
   'customer_detail',
+  'customer_workflow',
   'create_customer',
   'edit_persona',
   'edit_investment',

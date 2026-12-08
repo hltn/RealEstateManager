@@ -14,7 +14,8 @@ export const countActiveAdvancedFilters = (filters: CustomerFilters): number => 
   const arrayCount = arrayKeys.filter((key) => (filters[key] as unknown[]).length > 0).length;
   const dateCount = filters.updatedFrom || filters.updatedTo ? 1 : 0;
   const occupationCount = filters.occupation.trim() ? 1 : 0;
-  return arrayCount + dateCount + occupationCount;
+  const watchCount = filters.agentCare === undefined ? 0 : 1;
+  return arrayCount + dateCount + occupationCount + watchCount;
 };
 
 /** Có từ khoá tìm kiếm hoặc bộ lọc nâng cao nào đang bật (tab danh sách không tính). */

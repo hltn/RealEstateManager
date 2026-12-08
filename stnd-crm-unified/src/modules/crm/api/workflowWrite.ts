@@ -36,7 +36,7 @@ const fail = <T>(statusCode: number, errorCode: string, message: string, details
 });
 
 /** Số khách tối đa mỗi lần hàng loạt (cùng giới hạn với `customer-bulk-operations`). */
-const MAX_BULK_SIZE = 200;
+export const MAX_BULK_SIZE = 200;
 
 export interface WorkflowWriteContext {
   getState: () => CrmState;

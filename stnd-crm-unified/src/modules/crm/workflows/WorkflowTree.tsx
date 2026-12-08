@@ -141,14 +141,17 @@ const WorkflowTreeInner = ({ version, progress, selectedNode, onSelectNode, read
     (instance: ReactFlowInstance<TreeFlowNode, TreeFlowEdge>) => {
       const box = graphRef.current;
       const fitZoom = box && layout.width > 0 && layout.height > 0 ? Math.min(box.clientWidth / layout.width, box.clientHeight / layout.height) : 1;
-      const focus = layout.nodes.find((node) => node.code === (progress?.currentNode ?? version.startNode));
+      // Có nút đang chọn lúc mở (vd link sâu `?node=`) thì ưu tiên đưa tầm nhìn tới đó, rồi mới tới nút đang ở / nút bắt đầu.
+      const focus =
+        layout.nodes.find((node) => node.code === selectedNode) ?? layout.nodes.find((node) => node.code === (progress?.currentNode ?? version.startNode));
+      // Sơ đồ nhỏ thì vừa khung là đủ thấy mọi nút, kể cả nút được chọn.
       if (fitZoom >= READABLE_ZOOM || !focus) {
         void instance.fitView({ padding: 0.1 });
         return;
       }
       void instance.setCenter(focus.x + focus.width / 2, focus.y + focus.height / 2 + (box?.clientHeight ?? 0) / FOCUS_ZOOM / 4, { zoom: FOCUS_ZOOM });
     },
-    [layout, progress?.currentNode, version.startNode],
+    [layout, progress?.currentNode, selectedNode, version.startNode],
   );
   const minimapVisible = showMiniMap ?? version.nodes.length >= MINIMAP_FROM;
 

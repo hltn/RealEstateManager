@@ -8,6 +8,7 @@ import { TAB_ACTIVE_CLASS, TAB_BASE_CLASS, TAB_INACTIVE_CLASS } from '@crm/lib/u
 import { useCrmState } from '@crm/store';
 import { CareLogForm } from './components/CareLogForm';
 import { CareTeamCard } from './components/CareTeamCard';
+import { WorkflowCareCard } from './components/WorkflowCareCard';
 import { CareTimeline } from './components/CareTimeline';
 import { CriteriaBoard } from './components/CriteriaBoard';
 import { CustomerHeader } from './components/CustomerHeader';
@@ -77,6 +78,7 @@ export const CustomerDetailDesktop = () => {
         <div className="flex min-w-0 flex-col gap-6">
           <UpcomingAppointmentsSection customerId={customer.id} />
           <CriteriaBoard customer={customer} />
+          <WorkflowCareCard customerId={customer.id} />
           <CareTeamCard customer={customer} />
           <NextStepNotice suggestions={customer.nextActionSuggestions} />
         </div>

@@ -1,5 +1,5 @@
 /** Nhãn tiếng Việt dùng chung cho các màn workflow (cây, danh sách chữ, panel chi tiết, màn khách). */
-import type { NodeKind, ProgressEndedReason, VisitedDelivery, VisitedKind } from './types';
+import type { BulkAgentCareSkipReason, EffectiveMode, NodeKind, ProgressEndedReason, VisitedDelivery, VisitedKind } from './types';
 
 export const NODE_KIND_LABELS: Record<NodeKind, string> = {
   TASK: 'Việc',
@@ -38,3 +38,18 @@ export const NODE_STATUS_LABELS: Record<NodeStatus, string> = {
   VISITED: 'Đã đi qua',
   IDLE: 'Chưa tới',
 };
+
+/** Chế độ chạy hiệu lực: v1 luôn NOTIFY vì chưa có kênh gửi thật (Zalo) nên agent chỉ nhắc nhân viên. */
+export const EFFECTIVE_MODE_LABELS: Record<EffectiveMode, string> = {
+  NOTIFY: 'NOTIFY: agent nhắc nhân viên, không nhắn khách',
+  AUTO: 'AUTO: agent tự nhắn khách',
+};
+
+/** Lý do khách bị bỏ qua trong thao tác hàng loạt (hiện ở báo cáo từng khách). */
+export const BULK_SKIP_REASON_LABELS: Record<BulkAgentCareSkipReason, string> = {
+  NOT_PRIMARY_ASSIGNEE: 'bạn không phải người chăm chính',
+  NO_WORKFLOW: 'khách chưa có workflow',
+};
+
+/** Lý do đặt cạnh phần bị khóa của người không phải phụ trách chính: nói rõ vì sao và agent nào đang (không) chăm khách. */
+export const NOT_PRIMARY_EXPLANATION = 'Chỉ người chăm chính của khách mới bật/đổi workflow; agent của bạn không chăm khách này.';
