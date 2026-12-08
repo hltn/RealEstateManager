@@ -9,6 +9,7 @@ import { DEFAULT_CURRENT_USER_ID, DEFAULT_SETTINGS, SEED_CATALOGS, SEED_TEAMS, S
 import { seedNationalIds } from '@crm/lib/nationalIdVault';
 import { createInitialState, crmReducer, type CrmAction, type CrmDataState, type CrmSession, type CrmState } from './crmReducer';
 import { loadCrmData, loadCrmSession, saveCrmData, saveCrmSession } from './crmStorage';
+import { markWorkflowSeedCurrent, syncWorkflowSeed } from './workflowSeedRefresh';
 
 export interface CrmStoreShape {
   state: CrmState;
@@ -98,7 +99,10 @@ const pickData = (state: CrmState): CrmDataState => ({
 export const createCrmStore = ({ initialData, initialSession, shouldPersist: shouldPersistOption = true, onPersistError }: CreateCrmStoreOptions = {}): CrmStore => {
   // [Prototype] Luôn dùng dữ liệu mẫu (app chính chỉ dựng khi bật cờ mock báo cáo/nhập xuất).
   const shouldPersist = shouldPersistOption;
-  const data = initialData ?? ((shouldPersist ? loadCrmData() : null) ?? createSeedDataState());
+  // Dữ liệu đã lưu mà bộ mẫu workflow trong mã nguồn đã đổi -> tự làm mới phần mẫu workflow (xem workflowSeedRefresh.ts).
+  const stored = initialData || !shouldPersist ? null : loadCrmData();
+  const data = initialData ?? (stored ? syncWorkflowSeed(stored) : createSeedDataState());
+  if (shouldPersist && !initialData && !stored) markWorkflowSeedCurrent();
   const storedSession = initialSession ?? (shouldPersist ? loadCrmSession() : null);
   const session: CrmSession =
     storedSession && data.users.some((user) => user.id === storedSession.currentUserId)
