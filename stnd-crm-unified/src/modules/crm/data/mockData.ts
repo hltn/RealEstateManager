@@ -22,6 +22,7 @@ import {
 } from '@crm/lib/customerRules';
 import type { Appointment, CareLog, CareTeamRequest, CriterionKey, Customer, PersonaValue, StoredNotification } from '@crm/types/crm';
 import { DEFAULT_AGENT_CARE, type CareWorkflow, type CareWorkflowVersion, type CustomerWorkflowProgress } from '@crm/workflows/types';
+import { buildWorkflowSeed, buildWorkflowSeedNotifications, SEED_AGENT_CARE } from '@crm/workflows/seed';
 import { PERSONA_FIELDS } from './personaFields';
 import { SEED_USERS } from './seedCatalogs';
 
@@ -149,6 +150,9 @@ export interface SeedData {
   /** CCCD đầy đủ của dữ liệu mẫu -> nạp vào kho mô phỏng (không lưu trong hồ sơ). */
   nationalIds: Record<string, string>;
 }
+
+/** Tên khách của vài khách workflow mẫu dùng trong thông báo mẫu (giữ khớp với danh sách seed bên dưới; có test khóa). */
+export const WORKFLOW_SEED_CUSTOMER_NAMES: Record<string, string> = { 'CUST-021': 'Đỗ Mạnh Cường', 'CUST-023': 'Ngô Đức Thịnh' };
 
 /** Dựng toàn bộ dữ liệu mẫu theo thời điểm `now`. */
 export const buildSeedData = (now: Date = new Date()): SeedData => {
@@ -334,9 +338,55 @@ export const buildSeedData = (now: Date = new Date()): SeedData => {
       statusId: 'st-not-contacted', sourceId: 'src-website', areaId: 'area-ha-noi',
       primaryId: 'tuan', createdDaysAgo: 1,
     },
+    // [Prototype] Workflow chăm sóc (spec 03): 8 khách của Thảo (KD1; Hạnh là Quản lý nhóm nên xem được, chỉ đọc) ở đủ trạng thái theo dõi.
+    // Tạo từ lâu (46-53 ngày) để xếp cuối danh sách mặc định (sắp theo cập nhật mới nhất), không chen vào các khách mẫu cũ mà test hiện có tìm trên trang đầu.
+    // Cấu hình theo dõi + tiến độ nằm ở `workflows/seed.ts` (khớp theo id khách), ở đây chỉ khai báo hồ sơ khách.
+    {
+      id: 'CUST-019', fullName: 'Lê Quang Huy', phone: '+84903110019', email: 'huy.lequang@example.com',
+      statusId: 'st-not-contacted', sourceId: 'src-facebook', projectIds: ['proj-1'], areaId: 'area-tp-ho-chi-minh',
+      primaryId: 'thao', memberIds: ['tuan'], createdDaysAgo: 46, notes: 'Chưa bật theo dõi workflow: dùng để thử bật cho một khách.',
+    },
+    {
+      id: 'CUST-020', fullName: 'Phan Thu Hà', phone: '+84903110020', email: 'ha.phanthu@example.com',
+      statusId: 'st-not-contacted', sourceId: 'src-website', projectIds: ['proj-2'], areaId: 'area-ha-noi',
+      primaryId: 'thao', memberIds: ['tuan'], createdDaysAgo: 47, notes: 'Mới vào workflow Simona, đang ở bài gọi lần 1.',
+    },
+    {
+      id: 'CUST-021', fullName: 'Đỗ Mạnh Cường', phone: '+84903110021', email: 'cuong.domanh@example.com',
+      statusId: 'st-interested', sourceId: 'src-referral', projectIds: ['proj-1', 'proj-2'], areaId: 'area-tp-ho-chi-minh', doneCriteria: ['demand'],
+      primaryId: 'thao', createdDaysAgo: 48, notes: 'Đã đi hết lộ trình tới nút Hẹn gặp trực tiếp (bật tự gửi nhưng v1 chưa có kênh gửi thật).',
+    },
+    {
+      id: 'CUST-022', fullName: 'Vương Thị Lan Anh', phone: '+84903110022', email: '',
+      statusId: 'st-not-contacted', sourceId: 'src-google', projectIds: ['proj-3'], areaId: 'area-ha-noi',
+      primaryId: 'thao', createdDaysAgo: 49, notes: 'Còn chạy bản v1 trong khi workflow đã có v2.',
+    },
+    {
+      id: 'CUST-023', fullName: 'Ngô Đức Thịnh', phone: '+84903110023', email: 'thinh.ngoduc@example.com',
+      statusId: 'st-interested', sourceId: 'src-event', projectIds: ['proj-2'], areaId: 'area-ha-noi', doneCriteria: ['demand', 'timing'],
+      primaryId: 'thao', memberIds: ['trang'], createdDaysAgo: 50, notes: 'Khách đọc tin mà chưa trả lời (nhánh v2). Hạnh (Quản lý nhóm) xem ở chế độ chỉ đọc.',
+    },
+    {
+      id: 'CUST-024', fullName: 'Hồ Bảo Ngọc', phone: '+84903110024', email: 'ngoc.hobao@example.com',
+      statusId: 'st-not-contacted', sourceId: 'src-telesales', projectIds: ['proj-1'], areaId: 'area-tp-ho-chi-minh',
+      primaryId: 'thao', createdDaysAgo: 51, notes: 'Đã chuyển từ v1 sang v2: dòng tiến độ v1 đã đóng (REPLACED), v2 mở lại từ đầu.',
+    },
+    {
+      id: 'CUST-025', fullName: 'Trịnh Văn Khải', phone: '+84903110025', email: '',
+      statusId: 'st-net', sourceId: 'src-facebook', projectIds: ['proj-3'], areaId: 'area-ha-noi',
+      primaryId: 'thao', createdDaysAgo: 52, notes: 'Đã tắt theo dõi nhưng vẫn nhớ workflow đã chọn.',
+    },
+    {
+      id: 'CUST-026', fullName: 'Lương Gia Bảo', phone: '+84903110026', email: 'bao.luonggia@example.com',
+      statusId: 'st-interested', sourceId: 'src-referral', projectIds: ['proj-1'], areaId: 'area-tp-ho-chi-minh', doneCriteria: ['demand', 'motivation', 'finance'],
+      primaryId: 'thao', createdDaysAgo: 53, notes: 'Đã tới mục tiêu của workflow (đã xem nhà mẫu): tiến độ 100%.',
+    },
   ];
 
-  const customers = seeds.map((seed, index) => buildCustomer(seed, at, index + 1));
+  const workflowSeed = buildWorkflowSeed(at);
+  const baseCustomers = seeds.map((seed, index) => buildCustomer(seed, at, index + 1));
+  // Gắn cấu hình theo dõi workflow cho các khách mẫu có trong bảng; khách khác giữ mặc định (tắt).
+  const customers = baseCustomers.map((customer) => (SEED_AGENT_CARE[customer.id] ? { ...customer, agentCare: { ...SEED_AGENT_CARE[customer.id] } } : customer));
   const nationalIds = Object.fromEntries(seeds.filter((seed) => seed.nationalId).map((seed) => [seed.id, seed.nationalId as string]));
 
   const log = (
@@ -363,6 +413,7 @@ export const buildSeedData = (now: Date = new Date()): SeedData => {
 
   // Mới nhất trước.
   const careLogs: CareLog[] = [
+    ...workflowSeed.careLogs,
     log('LOG-011', 'CUST-007', 'hanh', at(0, '09:15'), 'ZALO', 'Nhắn Zalo xác nhận xe đón anh Long lúc 14:45 sang văn phòng xem sa bàn.'),
     log('LOG-010', 'CUST-004', 'hanh', at(0, '08:45'), 'OTHER', 'Đã chuẩn bị file phụ lục trang thiết bị bàn giao The Privia để chị Trang đối chiếu.', {
       nextAction: { suggestion: 'Hẹn chị Trang đối chiếu phụ lục hoàn thiện', dueAt: at(0, '16:00'), appointmentId: null },
@@ -448,7 +499,7 @@ export const buildSeedData = (now: Date = new Date()): SeedData => {
   // v1.0.5: backend đã bỏ luồng xin tham gia nhóm chăm sóc -> không còn đề nghị mẫu (mảng giữ lại cho dữ liệu lưu cũ).
   const careTeamRequests: CareTeamRequest[] = [];
 
-  return { customers: enrichedCustomers, careLogs, appointments, careTeamRequests, nationalIds, workflows: [], workflowVersions: [], workflowProgress: [] };
+  return { customers: enrichedCustomers, careLogs, appointments, careTeamRequests, nationalIds, workflows: workflowSeed.workflows, workflowVersions: workflowSeed.workflowVersions, workflowProgress: workflowSeed.workflowProgress };
 };
 
 /**
@@ -483,6 +534,7 @@ export const buildSeedNotifications = (now: Date = new Date()): StoredNotificati
     item('NTF-009', 'thao', 'FOLLOW_UP_DUE', 'Việc cần làm quá hạn', 'Gửi thông tin mới của dự án cho khách Nguyễn Văn An.', at(-2, '19:05'), { customerId: 'CUST-001' }),
     item('NTF-010', 'huy', 'CUSTOMER_ASSIGNED', 'Bạn là phụ trách chính của khách', 'Đinh Hoài An được giao cho bạn phụ trách chính.', at(-14, '09:00'), { customerId: 'CUST-016', isRead: true }),
     item('NTF-011', 'huy', 'APPOINTMENT_DUE', 'Lịch hẹn sắp tới', 'Xem căn mẫu Lumiere Riverside sau 3 ngày với khách Đinh Hoài An.', at(0, '07:35'), { customerId: 'CUST-016', appointmentId: 'APT-008' }),
+    ...buildWorkflowSeedNotifications(at, (customerId) => WORKFLOW_SEED_CUSTOMER_NAMES[customerId] ?? customerId),
     ...forEveryone('NTF-W', ['admin', 'hanh', 'minh', 'thao', 'huy', 'khoa', 'lan'], (userId, id) =>
       item(id, userId, 'CUSTOMER_OCCASION', 'Chào mừng đến với CRM', 'Đây là thông báo mẫu của bản prototype thiết kế.', at(-3, '08:00'), { isRead: true, deepLink: '/crm/today' }),
     ),

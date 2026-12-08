@@ -202,7 +202,7 @@ describe('theo dõi trên khách (agentCare)', () => {
     const after = harness.state().customers.find((item) => item.id === customerId);
     expect(after?.agentCare).toEqual({ enabled: false, workflowId: null, version: null, autoSend: false });
     expect(harness.state().workflowProgress.find((item) => item.customerId === customerId)).toMatchObject({ endedReason: 'PRIMARY_CHANGED' });
-    expect(harness.state().workflowProgress.filter((item) => item.endedAt === null)).toHaveLength(0);
+    expect(harness.state().workflowProgress.filter((item) => item.customerId === customerId && item.endedAt === null)).toHaveLength(0);
   });
 
   it('bộ lọc agentCare: true chỉ khách đang theo dõi, false loại họ', async () => {
