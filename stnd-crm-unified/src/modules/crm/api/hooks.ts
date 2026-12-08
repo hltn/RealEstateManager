@@ -329,28 +329,31 @@ export const useDailyTaskSummary = (requestedScope?: 'mine' | 'team'): QueryStat
 // Thông báo trong app
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** Quản trị tắt loại `WORKFLOW_NOTICE` ở Cài đặt -> hộp thông báo không hiện (và không đếm) loại này; thiếu cờ (dữ liệu cũ) = bật. */
+const isNotificationVisible = (item: CrmState['notifications'][number], settings: CrmState['settings']): boolean => item.type !== 'WORKFLOW_NOTICE' || settings.workflowNoticeEnabled !== false;
+
 const toNotificationItem = ({ userId: _userId, ...item }: CrmState['notifications'][number]) => item;
 
 /** `GET /notifications/unread-count` */
 export const useUnreadNotificationCount = (isEnabled = true): number => {
-  const { notifications } = useCrmRawState();
+  const { notifications, settings } = useCrmRawState();
   const userId = useAuthStore((state) => state.user?._id);
-  return useMemo(() => (isEnabled ? notifications.filter((item) => item.userId === userId && !item.isRead).length : 0), [notifications, userId, isEnabled]);
+  return useMemo(() => (isEnabled ? notifications.filter((item) => item.userId === userId && !item.isRead && isNotificationVisible(item, settings)).length : 0), [notifications, settings, userId, isEnabled]);
 };
 
 /** `GET /notifications` — của người đang đăng nhập, mới nhất trước. */
 export const useNotifications = (query: { isRead?: boolean; page?: number; limit?: number } = {}, isEnabled = true) => {
-  const { notifications } = useCrmRawState();
+  const { notifications, settings } = useCrmRawState();
   const userId = useAuthStore((state) => state.user?._id);
   const { isRead, page = 1, limit = 20 } = query;
   return useMemo(() => {
     const own = isEnabled
-      ? notifications.filter((item) => item.userId === userId && (isRead === undefined || item.isRead === isRead)).sort((first, second) => second.createdAt.localeCompare(first.createdAt))
+      ? notifications.filter((item) => item.userId === userId && isNotificationVisible(item, settings) && (isRead === undefined || item.isRead === isRead)).sort((first, second) => second.createdAt.localeCompare(first.createdAt))
       : [];
     const totalPages = Math.max(1, Math.ceil(own.length / limit));
     const current = Math.min(totalPages, Math.max(1, page));
     return done({ data: own.slice((current - 1) * limit, current * limit).map(toNotificationItem), meta: { total: own.length, page: current, limit, totalPages } });
-  }, [notifications, userId, isEnabled, isRead, page, limit]);
+  }, [notifications, settings, userId, isEnabled, isRead, page, limit]);
 };
 
 /** Đánh dấu đã đọc. Nhẹ: không kéo danh mục, dùng được ở header của mọi trang. */

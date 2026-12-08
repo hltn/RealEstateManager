@@ -7,6 +7,7 @@ import { useCatalogs, useCrmApi } from '@crm/api';
 import { FieldError } from '@crm/components/form/FieldError';
 import { FormField } from '@crm/components/form/FormField';
 import { TextInput } from '@crm/components/form/TextInput';
+import { ToggleRow } from '@crm/components/form/ToggleRow';
 import { BUTTON_PRIMARY_CLASS, CARD_CLASS, MUTED_TEXT_CLASS } from '@crm/lib/uiClasses';
 import { useCrmActions } from '@crm/store';
 import type { CrmSettings } from '@crm/types/crm';
@@ -20,6 +21,8 @@ const ReminderForm = ({ settings }: ReminderFormProps) => {
   const api = useCrmApi();
   const { showToast } = useCrmActions();
   const [draft, setDraft] = useState<SettingsDraft>(() => toSettingsDraft(settings));
+  // Cờ loại thông báo nằm ngoài `SettingsDraft` (chuỗi nhập tay): bật/tắt, thiếu = bật (dữ liệu cũ).
+  const [isWorkflowNoticeOn, setIsWorkflowNoticeOn] = useState(settings.workflowNoticeEnabled !== false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -31,7 +34,7 @@ const ReminderForm = ({ settings }: ReminderFormProps) => {
       setError(parsed.error);
       return;
     }
-    const changes = diffSettings(settings, parsed.value);
+    const changes = diffSettings({ ...settings, workflowNoticeEnabled: settings.workflowNoticeEnabled !== false }, { ...parsed.value, workflowNoticeEnabled: isWorkflowNoticeOn });
     if (Object.keys(changes).length === 0) {
       showToast({ type: 'info', title: 'Chưa có thay đổi nào để lưu' });
       return;
@@ -68,6 +71,18 @@ const ReminderForm = ({ settings }: ReminderFormProps) => {
             </FormField>
           );
         })}
+      </div>
+      <div className="border-t border-gray-100 pt-4 dark:border-white/[0.05]">
+        <h4 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Loại thông báo</h4>
+        <ToggleRow
+          title="Agent nhắc nhắn khách theo workflow"
+          description="AI nhắc nhân viên nhắn khách đúng giờ và đúng nội dung của workflow chăm sóc; gửi tới mọi người chăm sóc khách. Tắt thì hộp thông báo không hiện loại này."
+          isChecked={isWorkflowNoticeOn}
+          onChange={(isChecked) => {
+            setIsWorkflowNoticeOn(isChecked);
+            setError(null);
+          }}
+        />
       </div>
       <FieldError id="settings-reminders-error" message={error ?? undefined} />
       <div className="flex justify-end">

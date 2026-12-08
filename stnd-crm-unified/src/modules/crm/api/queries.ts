@@ -412,6 +412,7 @@ export const toAppointmentView = (state: CrmDataState, actor: CrmActor, appointm
   outcome: appointment.outcome ?? null,
   createdBy: requireUserRef(state.users, appointment.createdBy),
   version: appointment.version ?? 1,
+  aiSource: appointment.aiSource ?? null,
   canEdit: canEditAppointment(actor, appointment),
   canDelete: canEditAppointment(actor, appointment),
 });

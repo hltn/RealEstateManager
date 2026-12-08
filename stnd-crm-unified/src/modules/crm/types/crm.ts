@@ -429,6 +429,16 @@ export interface Appointment {
   outcome?: string | null;
   /** [Prototype] Khóa lạc quan của lịch (backend `__v`); thiếu coi như 1. */
   version?: number;
+  /** [Prototype] Lịch do AI tạo ở bước hẹn gặp (nút MEETING) của workflow chăm sóc (spec 03 mục 3.7, nguồn `ai`); thiếu = nhân viên tự tạo. */
+  aiSource?: AppointmentAiSource;
+}
+
+/** Nguồn AI của một lịch hẹn: token đã tạo + nút MEETING của workflow (để hiện nhãn và link tới nút). */
+export interface AppointmentAiSource {
+  tokenName: string;
+  workflowId: string;
+  version: number;
+  nodeCode: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -535,6 +545,8 @@ export interface CrmSettings {
   careLogEditWindowHours: number;
   careLogNotifyDebounceMinutes: number;
   phoneViewAlertPerHour: number;
+  /** [Prototype] Bật loại thông báo `WORKFLOW_NOTICE` (agent nhắc nhắn khách theo workflow). Thiếu (dữ liệu cũ) = bật. */
+  workflowNoticeEnabled?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -561,6 +573,18 @@ export interface NotificationItem {
   priority: string;
   isRead: boolean;
   createdAt: string;
+  /** [Prototype] Chỉ có ở loại `WORKFLOW_NOTICE`: nút workflow + giờ nhắn khách + nội dung cần nhắn (spec 03 mục 3.7). */
+  workflowNotice?: WorkflowNoticeInfo;
+}
+
+/** Nội dung có cấu trúc của thông báo `WORKFLOW_NOTICE`. `scheduledAt` là GIỜ NHẮN KHÁCH (khác lịch hẹn gặp khách). */
+export interface WorkflowNoticeInfo {
+  customerName: string;
+  nodeCode: string;
+  version: number;
+  scheduledAt: string;
+  /** Nội dung cần nhắn khách (nút "Sao chép" chép đúng chuỗi này). */
+  text: string;
 }
 
 /** Thông báo trong store mock: gắn người nhận (`GET /notifications` chỉ trả của người đang đăng nhập). */

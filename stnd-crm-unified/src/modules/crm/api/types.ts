@@ -5,6 +5,7 @@
 import type { CustomerFilters } from '@crm/types/app';
 import type { CustomerAgentCare } from '@crm/workflows/types';
 import type {
+  AppointmentAiSource,
   AppointmentStatus,
   CareLogSource,
   CareLogWorkflowRef,
@@ -322,6 +323,8 @@ export interface AppointmentView {
   completedAt: string | null;
   outcome: string | null;
   createdBy: UserRef;
+  /** [Prototype] Có khi lịch do AI tạo ở bước hẹn gặp của workflow (nhãn "Tạo bởi AI"); thiếu/null = nhân viên tự tạo. */
+  aiSource?: AppointmentAiSource | null;
   /** Khóa lạc quan, gửi kèm khi sửa/đổi trạng thái. */
   version: number;
   /** Người gọi được sửa/đổi trạng thái lịch này: người tạo lịch hoặc Quản trị (FR-32; cờ do backend trả, không suy từ vai trò). */

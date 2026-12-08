@@ -326,30 +326,74 @@ export const buildWorkflowSeed = (at: AtFn): WorkflowSeed => {
   };
 };
 
-/** Thông báo "đến lượt chăm theo workflow" gửi cho người chăm chính (Thảo) của vài khách mẫu. */
-export const buildWorkflowSeedNotifications = (at: AtFn, customerName: (customerId: string) => string): StoredNotification[] => [
-  {
-    id: 'NTF-WF-001',
-    userId: OWNER_ID,
-    type: 'WORKFLOW_NOTICE',
-    title: 'Đến lượt chăm theo workflow',
-    body: `${customerName(SEED_WORKFLOW_CUSTOMER_IDS.atMeeting)}: Hẹn gặp trực tiếp: chuẩn bị bảng tính 3 căn phù hợp.`,
-    deepLink: `/crm/customers/${SEED_WORKFLOW_CUSTOMER_IDS.atMeeting}`,
-    customerId: SEED_WORKFLOW_CUSTOMER_IDS.atMeeting,
-    priority: 'NORMAL',
-    isRead: false,
-    createdAt: at(-1, '16:00'),
-  },
-  {
-    id: 'NTF-WF-002',
-    userId: OWNER_ID,
-    type: 'WORKFLOW_NOTICE',
-    title: 'Đến lượt chăm theo workflow',
-    body: `${customerName(SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager)}: Nhắc chăm sóc: nhắc lần 3 sau khi khách đã đọc tin.`,
-    deepLink: `/crm/customers/${SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager}`,
-    customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager,
-    priority: 'NORMAL',
-    isRead: true,
-    createdAt: at(-1, '09:30'),
-  },
-];
+/** Tên token mà các lịch hẹn mẫu do AI tạo hiển thị (cùng token với nhật ký AGENT_NOTICE của seed). */
+export const SEED_AGENT_TOKEN_NAME = TOKEN_NAME;
+
+/**
+ * Thông báo `WORKFLOW_NOTICE` mẫu (spec 03 mục 3.7): "đã đến giờ nhắn" (giờ nhắn khách trong quá khứ) và "hẹn giờ" (tương lai).
+ * Gửi tới TOÀN BỘ người chăm sóc khách: Thảo (chính) và Tuấn (phụ) của CUST-020, Thảo và Trang (phụ) của CUST-023, cộng Hạnh (Quản lý nhóm) cho CUST-023.
+ * Giờ nhắn dựng tương đối theo ngày nên "quá khứ/tương lai" luôn đúng dù xem vào ngày nào.
+ */
+export const buildWorkflowSeedNotifications = (at: AtFn, customerName: (customerId: string) => string): StoredNotification[] => {
+  interface NoticeSeed {
+    id: string;
+    userIds: string[];
+    customerId: string;
+    nodeCode: string;
+    version: number;
+    scheduledAt: string;
+    text: string;
+    createdAt: string;
+    isRead?: boolean;
+  }
+  const seeds: NoticeSeed[] = [
+    // Đã đến giờ nhắn (khách ở nút Hẹn gặp trực tiếp, chuẩn bị gặp).
+    { id: 'NTF-WF-001', userIds: [OWNER_ID], customerId: SEED_WORKFLOW_CUSTOMER_IDS.atMeeting, nodeCode: 'G2', version: 2, scheduledAt: at(-1, '16:00'), createdAt: at(-1, '16:00'), text: 'Hẹn gặp trực tiếp: chuẩn bị bảng tính 3 căn phù hợp.' },
+    { id: 'NTF-WF-002', userIds: [OWNER_ID], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'th3-4', version: 2, scheduledAt: at(-1, '09:30'), createdAt: at(-1, '09:30'), isRead: true, text: 'Nhắc chăm sóc: nhắc lần 3 sau khi khách đã đọc tin.' },
+    // CUST-020: người chăm chính (Thảo) và người chăm phụ (Tuấn) cùng nhận một thông báo đã đến giờ và một thông báo hẹn giờ.
+    ...[OWNER_ID, 'tuan'].flatMap((userId, index): NoticeSeed[] => [
+      {
+        id: `NTF-WF-01${index}`,
+        userIds: [userId],
+        customerId: SEED_WORKFLOW_CUSTOMER_IDS.early,
+        nodeCode: 'goi-khai',
+        version: 2,
+        scheduledAt: at(-1, '17:00'),
+        createdAt: at(-1, '17:00'),
+        text: 'Để em tính phương án sát nhất, anh/chị chia sẻ thêm giúp em: một khoản đầu tư như thế nào thì anh/chị thấy phù hợp, và dự kiến giữ trong bao lâu ạ?',
+      },
+      {
+        id: `NTF-WF-02${index}`,
+        userIds: [userId],
+        customerId: SEED_WORKFLOW_CUSTOMER_IDS.early,
+        nodeCode: 'goi-gioi',
+        version: 2,
+        scheduledAt: at(1, '09:00'),
+        createdAt: at(-1, '17:05'),
+        text: 'Với mục tiêu cho thuê, em gửi anh/chị 3 điểm đáng chú ý của căn bàn giao full nội thất qua Zalo để mình xem trước khi gọi ạ.',
+      },
+    ]),
+    // CUST-023: Trang (chăm phụ) và Hạnh (Quản lý nhóm) cũng nhận.
+    { id: 'NTF-WF-030', userIds: ['trang', 'hanh'], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'th3-4', version: 2, scheduledAt: at(-1, '09:30'), createdAt: at(-1, '09:30'), text: 'Chao anh/chi, em la du an Simona Heights Quy Nhon. Em co bang tinh dau tu can ho 1PN, anh/chi cho em xin gio tien goi nhe.' },
+    { id: 'NTF-WF-031', userIds: [OWNER_ID, 'trang', 'hanh'], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'th3-7', version: 2, scheduledAt: at(2, '10:30'), createdAt: at(-1, '09:35'), text: 'Dạ em chào anh/chị, em bên Simona Heights Quy Nhơn. Em có một phương án đầu tư vừa cập nhật, em xin gọi anh/chị 5 phút cuối tuần ạ.' },
+  ];
+  return seeds.flatMap((seed) =>
+    seed.userIds.map((userId): StoredNotification => {
+      const name = customerName(seed.customerId);
+      return {
+        // Một thông báo gửi nhiều người: id gắn thêm người nhận để không trùng.
+        id: seed.userIds.length > 1 ? `${seed.id}-${userId}` : seed.id,
+        userId,
+        type: 'WORKFLOW_NOTICE',
+        title: 'Agent nhắc nhắn khách theo workflow',
+        body: `${name}: ${seed.text}`,
+        deepLink: `/crm/customers/${seed.customerId}`,
+        customerId: seed.customerId,
+        priority: 'NORMAL',
+        isRead: seed.isRead ?? false,
+        createdAt: seed.createdAt,
+        workflowNotice: { customerName: name, nodeCode: seed.nodeCode, version: seed.version, scheduledAt: seed.scheduledAt, text: seed.text },
+      };
+    }),
+  );
+};

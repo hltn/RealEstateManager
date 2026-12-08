@@ -22,7 +22,7 @@ import {
 } from '@crm/lib/customerRules';
 import type { Appointment, CareLog, CareTeamRequest, CriterionKey, Customer, PersonaValue, StoredNotification } from '@crm/types/crm';
 import { DEFAULT_AGENT_CARE, type CareWorkflow, type CareWorkflowVersion, type CustomerWorkflowProgress } from '@crm/workflows/types';
-import { buildWorkflowSeed, buildWorkflowSeedNotifications, SEED_AGENT_CARE } from '@crm/workflows/seed';
+import { buildWorkflowSeed, buildWorkflowSeedNotifications, SEED_AGENT_CARE, SEED_AGENT_TOKEN_NAME, SEED_WORKFLOW_IDS } from '@crm/workflows/seed';
 import { PERSONA_FIELDS } from './personaFields';
 import { SEED_USERS } from './seedCatalogs';
 
@@ -152,7 +152,7 @@ export interface SeedData {
 }
 
 /** Tên khách của vài khách workflow mẫu dùng trong thông báo mẫu (giữ khớp với danh sách seed bên dưới; có test khóa). */
-export const WORKFLOW_SEED_CUSTOMER_NAMES: Record<string, string> = { 'CUST-021': 'Đỗ Mạnh Cường', 'CUST-023': 'Ngô Đức Thịnh' };
+export const WORKFLOW_SEED_CUSTOMER_NAMES: Record<string, string> = { 'CUST-020': 'Phan Thu Hà', 'CUST-021': 'Đỗ Mạnh Cường', 'CUST-023': 'Ngô Đức Thịnh' };
 
 /** Dựng toàn bộ dữ liệu mẫu theo thời điểm `now`. */
 export const buildSeedData = (now: Date = new Date()): SeedData => {
@@ -475,6 +475,9 @@ export const buildSeedData = (now: Date = new Date()): SeedData => {
     appointment({ id: 'APT-008', customerId: 'CUST-016', projectId: 'proj-5', type: 'SITE_VISIT', title: 'Xem căn mẫu Lumiere Riverside', startAt: at(3, '10:00'), location: 'Nhà mẫu Lumiere Riverside, Thảo Điền', note: 'Khách muốn xem tầng 20 trở lên.', assigneeId: 'huy', status: 'SCHEDULED' }),
     appointment({ id: 'APT-009', customerId: 'CUST-001', type: 'MEETING', title: 'Gặp tại văn phòng ký hồ sơ vay', startAt: at(-2, '09:30'), location: 'Văn phòng STND, Quận 1', note: '', assigneeId: 'hanh', status: 'CANCELED', outcome: 'Khách báo bận việc đột xuất, hẹn lại sau.' }),
     appointment({ id: 'APT-010', customerId: 'CUST-016', type: 'CALLBACK', title: 'Gọi hỏi ý kiến gia đình', startAt: at(-1, '15:00'), location: 'Gọi điện / Zalo', note: 'Quá hạn chưa gọi.', assigneeId: 'khoa', status: 'SCHEDULED' }),
+    // [Prototype] Lịch do AI tạo ở bước hẹn gặp (nút MEETING) của workflow Simona v2, token của Thảo (spec 03 mục 3.7).
+    appointment({ id: 'APT-011', projectId: 'proj-1', customerId: 'CUST-021', type: 'MEETING', title: 'Gặp trực tiếp xem bảng tính 3 căn phù hợp', startAt: at(1, '10:00'), location: "Văn phòng bán hàng Q'Terra, TP. Thủ Đức", note: 'Do Agent tạo ở bước G2 của workflow. Chuẩn bị bảng tính 3 căn phù hợp.', assigneeId: 'thao', status: 'SCHEDULED', aiSource: { tokenName: SEED_AGENT_TOKEN_NAME, workflowId: SEED_WORKFLOW_IDS.simona, version: 2, nodeCode: 'G2' } }),
+    appointment({ id: 'APT-012', projectId: 'proj-1', customerId: 'CUST-026', type: 'SITE_VISIT', title: 'Mời xem nhà mẫu cuối tuần', startAt: at(-2, '15:00'), location: "Nhà mẫu Q'Terra", note: 'Do Agent tạo ở bước T8 của workflow.', assigneeId: 'thao', status: 'DONE', completedAt: at(-2, '16:30'), outcome: 'Khách đã đến xem nhà mẫu.', aiSource: { tokenName: SEED_AGENT_TOKEN_NAME, workflowId: SEED_WORKFLOW_IDS.simona, version: 2, nodeCode: 'T8' } }),
   ];
 
   // Phi chuẩn hoá giống backend: lần chăm sóc gần nhất + lịch hẹn sắp tới gần nhất + ngày cập nhật cuối.
