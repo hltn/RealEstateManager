@@ -7,7 +7,7 @@
  * - Thứ tự DOM của nút theo thứ tự đọc (duyệt từ nút bắt đầu) để Tab đi đúng mạch lộ trình chứ không theo thứ tự file.
  * - Hướng mặc định dọc (TB): lộ trình Simona dài, xếp ngang thành dải rất rộng, đọc dọc dễ cuộn hơn.
  */
-import { MarkerType, Panel, ReactFlow, type ReactFlowInstance, ReactFlowProvider, Background, BackgroundVariant, MiniMap, useReactFlow } from '@xyflow/react';
+import { MarkerType, Panel, ReactFlow, type ReactFlowInstance, ReactFlowProvider, Background, BackgroundVariant, useReactFlow, useViewport } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { layoutWorkflow, pointsToPath, type LayoutDirection } from './layoutWorkflow';
@@ -21,26 +21,48 @@ export interface WorkflowTreeProps extends WorkflowViewProps {
   defaultView?: WorkflowViewMode;
   defaultDirection?: LayoutDirection;
   className?: string;
-  /** Mặc định chỉ hiện bản đồ thu nhỏ khi workflow từ 20 nút trở lên. */
-  showMiniMap?: boolean;
 }
 
 // Khai báo ngoài component để tham chiếu ổn định (React Flow cảnh báo và dựng lại nếu nodeTypes đổi mỗi lần render).
 const nodeTypes = { workflowNode: WorkflowTreeNodeCard };
 const edgeTypes = { workflowEdge: WorkflowTreeEdge };
 
-const MINIMAP_COLORS = { CURRENT: '#465fff', NEXT: '#7592ff', VISITED: '#12b76a', IDLE: '#d0d5dd' } as const;
 /** Từ ngưỡng này chỉ dựng phần đang nhìn thấy để 200 nút cuộn/zoom vẫn mượt. */
 const VIRTUALIZE_FROM = 120;
-const MINIMAP_FROM = 20;
 /** Dưới mức zoom này chữ trong nút không đọc được: khi mở lần đầu thì phóng vào nút đang ở thay vì thu cả sơ đồ. */
 const READABLE_ZOOM = 0.35;
 const FOCUS_ZOOM = 0.8;
+const MIN_ZOOM = 0.03;
+const MAX_ZOOM = 1.6;
 
 const buttonClass =
   'rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-theme-xs font-medium text-gray-700 outline-none hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800';
 
-const WorkflowTreeInner = ({ version, progress, selectedNode, onSelectNode, readOnly, defaultView = 'GRAPH', defaultDirection = 'TB', className, showMiniMap }: WorkflowTreeProps) => {
+/**
+ * Cụm phóng to/thu nhỏ ở góc dưới phải: [−] 55% [+]. Thay cho bản đồ thu nhỏ vì khung đó che vùng vẽ, còn nhân viên chỉ cần chỉnh cỡ chữ.
+ * Số % đọc thẳng từ transform của React Flow nên đúng cả khi zoom bằng chuột/cảm ứng.
+ */
+const ZoomControl = () => {
+  const flow = useReactFlow();
+  const { zoom } = useViewport();
+  const stepClass =
+    'flex h-8 w-8 items-center justify-center rounded-lg text-lg leading-none text-gray-600 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand-600 disabled:opacity-40 disabled:hover:bg-transparent dark:text-gray-300 dark:hover:bg-gray-800';
+  return (
+    <div className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white/95 px-1.5 py-1 shadow-theme-sm dark:border-gray-700 dark:bg-gray-900/95" role="group" aria-label="Phóng to, thu nhỏ">
+      <button type="button" className={stepClass} onClick={() => void flow.zoomOut({ duration: 150 })} disabled={zoom <= MIN_ZOOM + 0.001} aria-label="Thu nhỏ">
+        −
+      </button>
+      <span className="min-w-[3rem] text-center text-theme-xs tabular-nums text-gray-700 dark:text-gray-200" aria-live="polite">
+        {Math.round(zoom * 100)}%
+      </span>
+      <button type="button" className={stepClass} onClick={() => void flow.zoomIn({ duration: 150 })} disabled={zoom >= MAX_ZOOM - 0.001} aria-label="Phóng to">
+        +
+      </button>
+    </div>
+  );
+};
+
+const WorkflowTreeInner = ({ version, progress, selectedNode, onSelectNode, readOnly, defaultView = 'GRAPH', defaultDirection = 'TB', className }: WorkflowTreeProps) => {
   const [view, setView] = useState<WorkflowViewMode>(defaultView);
   const [direction, setDirection] = useState<LayoutDirection>(defaultDirection);
   const [query, setQuery] = useState('');
@@ -153,7 +175,6 @@ const WorkflowTreeInner = ({ version, progress, selectedNode, onSelectNode, read
     },
     [layout, progress?.currentNode, selectedNode, version.startNode],
   );
-  const minimapVisible = showMiniMap ?? version.nodes.length >= MINIMAP_FROM;
 
   return (
     <div className={`flex min-h-0 flex-col gap-2 ${className ?? ''}`}>
@@ -186,12 +207,6 @@ const WorkflowTreeInner = ({ version, progress, selectedNode, onSelectNode, read
         </div>
         {view === 'GRAPH' ? (
           <>
-            <button type="button" className={buttonClass} onClick={() => void flow.zoomIn({ duration: 150 })} aria-label="Phóng to">
-              +
-            </button>
-            <button type="button" className={buttonClass} onClick={() => void flow.zoomOut({ duration: 150 })} aria-label="Thu nhỏ">
-              −
-            </button>
             <button type="button" className={buttonClass} onClick={() => void flow.fitView({ padding: 0.1, duration: 300 })}>
               Vừa khung
             </button>
@@ -228,26 +243,18 @@ const WorkflowTreeInner = ({ version, progress, selectedNode, onSelectNode, read
             onlyRenderVisibleElements={version.nodes.length >= VIRTUALIZE_FROM}
             onPaneClick={() => onSelectNode(null)}
             onInit={handleInit}
-            minZoom={0.03}
-            maxZoom={1.6}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
             aria-label="Sơ đồ workflow chăm sóc"
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
-            {minimapVisible ? (
-              <MiniMap<TreeFlowNode>
-                pannable
-                zoomable
-                // Màn hẹp: khung 200x150 mặc định che gần hết vùng vẽ, nên chỉ hiện từ breakpoint sm trở lên.
-                className="!hidden sm:!block"
-                ariaLabel="Bản đồ thu nhỏ"
-                nodeColor={(node) => MINIMAP_COLORS[node.data.status]}
-                nodeStrokeWidth={2}
-              />
-            ) : null}
             <Panel position="bottom-left">
               <span className="rounded bg-white/90 px-2 py-1 text-[11px] text-gray-500 dark:bg-gray-900/90 dark:text-gray-400">
                 {version.nodes.length} nút · {version.edges.length} nhánh
               </span>
+            </Panel>
+            <Panel position="bottom-right">
+              <ZoomControl />
             </Panel>
           </ReactFlow>
         </div>
