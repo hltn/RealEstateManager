@@ -11,6 +11,8 @@
 import { reachableFromStart } from './engine';
 import {
   NODE_KINDS,
+  CONDITION_CODE_PATTERN,
+  NODE_CODE_PATTERN,
   WORKFLOW_CODE_PATTERN,
   WORKFLOW_LIMITS,
   WORKFLOW_SCHEMA_VERSION,
@@ -123,13 +125,17 @@ const checkStringList = (value: unknown, path: string, maxItems: number, maxLeng
   value.forEach((item, index) => checkString(item, `${path}/${index}`, maxLength, errors, { required: true }));
 };
 
-const checkCode = (value: unknown, path: string, errors: ErrorCollector): value is string => {
+const GENERIC_CODE_RULE = { pattern: WORKFLOW_CODE_PATTERN, message: 'Mã chỉ gồm chữ, số, dấu chấm, gạch dưới, gạch ngang (1–40 ký tự).' };
+const NODE_CODE_RULE = { pattern: NODE_CODE_PATTERN, message: 'Mã nút phải dạng N01, N02... (N001 nếu có từ 100 nút), đánh số theo thứ tự đọc.' };
+const CONDITION_CODE_RULE = { pattern: CONDITION_CODE_PATTERN, message: 'Mã điều kiện phải dạng <mã nút>#<tên>, ví dụ N03#khong (tên viết thường, không dấu, không cách).' };
+
+const checkCode = (value: unknown, path: string, errors: ErrorCollector, rule = GENERIC_CODE_RULE): value is string => {
   if (typeof value !== 'string') {
     errors.add(path, value === undefined ? 'Bắt buộc phải có.' : 'Mã phải là chuỗi chữ.');
     return false;
   }
-  if (!WORKFLOW_CODE_PATTERN.test(value)) {
-    errors.add(path, 'Mã chỉ gồm chữ, số, dấu chấm, gạch dưới, gạch ngang (1–40 ký tự).');
+  if (!rule.pattern.test(value)) {
+    errors.add(path, rule.message);
     return false;
   }
   return true;
@@ -142,7 +148,7 @@ const checkNode = (raw: unknown, path: string, errors: ErrorCollector): string |
     return null;
   }
   rejectUnknownKeys(raw, NODE_KEYS, path, errors);
-  const hasCode = checkCode(raw.code, `${path}/code`, errors);
+  const hasCode = checkCode(raw.code, `${path}/code`, errors, NODE_CODE_RULE);
   checkString(raw.title, `${path}/title`, LIMITS.title, errors, { required: true });
   if (typeof raw.kind !== 'string' || !NODE_KINDS.includes(raw.kind as NodeKind)) {
     errors.add(`${path}/kind`, `Loại nút phải là một trong: ${NODE_KINDS.join(', ')}.`);
@@ -199,7 +205,7 @@ const checkEdge = (raw: unknown, path: string, errors: ErrorCollector): string |
   checkInt(raw.condition.afterMinutes, `${conditionPath}/afterMinutes`, 0, 525600, errors);
   checkInt(raw.condition.afterDays, `${conditionPath}/afterDays`, 0, 3650, errors);
   if (raw.condition.code === undefined) return null;
-  return checkCode(raw.condition.code, `${conditionPath}/code`, errors) ? raw.condition.code : null;
+  return checkCode(raw.condition.code, `${conditionPath}/code`, errors, CONDITION_CODE_RULE) ? raw.condition.code : null;
 };
 
 /** Chuẩn hóa nút nhập -> nút lưu (mảng thiếu thành rỗng). */
@@ -223,7 +229,7 @@ const normalizeNode = (node: WorkflowNodeInput): WorkflowNode => ({
 });
 
 /**
- * Chuẩn hóa cạnh nhập -> cạnh lưu: `order` mặc định = vị trí trong file; thiếu `condition.code` thì sinh `<from>.C<n>`
+ * Chuẩn hóa cạnh nhập -> cạnh lưu: `order` mặc định = vị trí trong file; thiếu `condition.code` thì sinh `<from>#c<n>`
  * (n tăng dần theo từng nút nguồn, bỏ qua số đã bị mã khai báo tường minh chiếm để không đụng trùng).
  */
 export const normalizeWorkflowGraph = (file: Pick<CareWorkflowFile, 'startNode' | 'nodes' | 'edges'>): { startNode: string; nodes: WorkflowNode[]; edges: WorkflowEdge[] } => {
@@ -236,7 +242,7 @@ export const normalizeWorkflowGraph = (file: Pick<CareWorkflowFile, 'startNode' 
       let n = counters.get(edge.from) ?? 0;
       do {
         n += 1;
-        code = `${edge.from}.C${n}`;
+        code = `${edge.from}#c${n}`;
       } while (usedConditionCodes.has(code));
       counters.set(edge.from, n);
       usedConditionCodes.add(code);

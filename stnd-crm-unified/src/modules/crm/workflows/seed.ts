@@ -52,16 +52,17 @@ let simonaFileCache: CareWorkflowFile | null = null;
 const simonaFile = (): CareWorkflowFile => (simonaFileCache ??= JSON.parse(simonaRaw) as CareWorkflowFile);
 
 /**
- * v1 = Simona KHÔNG có nhánh "khách đọc mà không trả lời" (`th3*`): đó là phần bản v2 bổ sung, nhờ đó "có bản mới" có nội dung thật để so.
+ * v1 = Simona KHÔNG có nhánh "khách đọc mà không trả lời" (nút N64 trở đi, gồm nhánh `th3*` trong file gốc): đó là phần bản v2 bổ sung, nhờ đó "có bản mới" có nội dung thật để so.
  * Lọc cả cạnh chạm tới nút bị bỏ để đồ thị vẫn hợp lệ.
  */
-const SIMONA_V2_ONLY_NODE = /^th3(-|$)/;
+const SIMONA_V2_FIRST_NODE_NUMBER = 64;
+const isSimonaV2OnlyNode = (code: string): boolean => Number(code.slice(1)) >= SIMONA_V2_FIRST_NODE_NUMBER;
 const simonaV1File = (): CareWorkflowFile => {
   const file = simonaFile();
   return {
     ...file,
-    nodes: file.nodes.filter((node) => !SIMONA_V2_ONLY_NODE.test(node.code)),
-    edges: file.edges.filter((edge) => !SIMONA_V2_ONLY_NODE.test(edge.from) && !SIMONA_V2_ONLY_NODE.test(edge.to)),
+    nodes: file.nodes.filter((node) => !isSimonaV2OnlyNode(node.code)),
+    edges: file.edges.filter((edge) => !isSimonaV2OnlyNode(edge.from) && !isSimonaV2OnlyNode(edge.to)),
   };
 };
 
@@ -73,29 +74,29 @@ const draftFile = (): CareWorkflowFile => ({
   schemaVersion: 1,
   name: 'Chăm sóc khách xem nhà mẫu (bản nháp)',
   description: 'Bản nháp để thử xem trước: khách quan tâm dự án, cần hẹn xem nhà mẫu. Chưa công bố nên chưa gắn cho khách được.',
-  startNode: 'batdau',
+  startNode: 'N01',
   nodes: [
-    node('batdau', 'Nhận khách từ quảng cáo', 'TASK', { steps: ['Kiểm tra số điện thoại và nguồn khách.'], dayOffset: 0 }),
-    node('goi', 'Gọi lần 1', 'CALL', {
+    node('N01', 'Nhận khách từ quảng cáo', 'TASK', { steps: ['Kiểm tra số điện thoại và nguồn khách.'], dayOffset: 0 }),
+    node('N02', 'Gọi lần 1', 'CALL', {
       goal: 'Làm quen và hỏi nhu cầu, hẹn lịch xem nhà mẫu.',
       steps: ['Chào, giới thiệu ngắn.', 'Hỏi nhu cầu ở hay đầu tư.', 'Đề xuất lịch xem nhà mẫu.'],
       templates: [{ code: 'M1', title: 'Tin sau cuộc gọi', text: 'Em chào {ten_khach}, em là {ten_nhan_vien} ở STND. Em gửi anh/chị thông tin dự án như vừa trao đổi ạ.', placeholders: ['ten_khach', 'ten_nhan_vien'] }],
       situations: ['Khách bận: hỏi giờ rảnh rồi gọi lại.'],
       dayOffset: 0,
     }),
-    node('cho', 'Chờ một ngày', 'REST', { dayOffset: 1 }),
-    node('hen', 'Hẹn xem nhà mẫu', 'MEETING', { goal: 'Dẫn khách xem căn mẫu.', notes: 'Xác nhận lại lịch trước 1 ngày.', dayOffset: 3 }),
-    node('xong', 'Khách đã xem nhà mẫu', 'GOAL'),
-    node('dung', 'Khách từ chối', 'END'),
+    node('N03', 'Chờ một ngày', 'REST', { dayOffset: 1 }),
+    node('N04', 'Hẹn xem nhà mẫu', 'MEETING', { goal: 'Dẫn khách xem căn mẫu.', notes: 'Xác nhận lại lịch trước 1 ngày.', dayOffset: 3 }),
+    node('N05', 'Khách đã xem nhà mẫu', 'GOAL'),
+    node('N06', 'Khách từ chối', 'END'),
   ],
   edges: [
-    edge('batdau', 'goi', 'Bắt đầu gọi', 'batdau.goi'),
-    edge('goi', 'hen', 'Khách đồng ý xem nhà', 'goi.dong-y'),
-    edge('goi', 'cho', 'Khách không nghe máy', 'goi.khong-nghe'),
-    edge('goi', 'dung', 'Khách từ chối', 'goi.tu-choi'),
-    edge('cho', 'goi', 'Gọi lại', 'cho.goi-lai'),
-    edge('hen', 'xong', 'Khách đến xem', 'hen.den'),
-    edge('hen', 'cho', 'Khách hủy lịch', 'hen.huy'),
+    edge('N01', 'N02', 'Bắt đầu gọi', 'N01#goi'),
+    edge('N02', 'N04', 'Khách đồng ý xem nhà', 'N02#dongy'),
+    edge('N02', 'N03', 'Khách không nghe máy', 'N02#khongnghe'),
+    edge('N02', 'N06', 'Khách từ chối', 'N02#tuchoi'),
+    edge('N03', 'N02', 'Gọi lại', 'N03#goilai'),
+    edge('N04', 'N05', 'Khách đến xem', 'N04#den'),
+    edge('N04', 'N03', 'Khách hủy lịch', 'N04#huy'),
   ],
 });
 
@@ -104,9 +105,9 @@ const tuanFile = (): CareWorkflowFile => ({
   schemaVersion: 1,
   name: 'Nhắc lịch xem nhà (Tuấn)',
   description: 'Quy trình ngắn của riêng Tuấn.',
-  startNode: 'batdau',
-  nodes: [node('batdau', 'Nhận khách', 'TASK'), node('nhac', 'Nhắc lịch xem nhà', 'CALL', { steps: ['Gọi nhắc lịch trước 1 ngày.'] }), node('xong', 'Khách đã đến', 'GOAL')],
-  edges: [edge('batdau', 'nhac', 'Bắt đầu', 'batdau.nhac'), edge('nhac', 'xong', 'Khách xác nhận', 'nhac.xong')],
+  startNode: 'N01',
+  nodes: [node('N01', 'Nhận khách', 'TASK'), node('N02', 'Nhắc lịch xem nhà', 'CALL', { steps: ['Gọi nhắc lịch trước 1 ngày.'] }), node('N03', 'Khách đã đến', 'GOAL')],
+  edges: [edge('N01', 'N02', 'Bắt đầu', 'N01#nhac'), edge('N02', 'N03', 'Khách xác nhận', 'N02#xong')],
 });
 
 const toVersion = (id: string, workflowId: string, version: number, file: CareWorkflowFile, status: 'DRAFT' | 'PUBLISHED', createdAt: string, publishedAt: string | null): CareWorkflowVersion => {
@@ -143,32 +144,32 @@ const notify = (to: string, text?: string): StepSpec => ({ to, delivery: 'NOTIFI
 const rest = (to: string): StepSpec => ({ to, delivery: 'NONE' });
 
 /** Gọi lần 1 mà khách không nghe máy -> rẽ sang chuỗi gọi lại `b1*`. */
-const NO_ANSWER: StepSpec = notify('nghemay', 'Gọi lần 1: khách không nghe máy.');
+const NO_ANSWER: StepSpec = notify('N03', 'Gọi lần 1: khách không nghe máy.');
 
 /** Chuỗi bước chung: kết bạn -> gọi lần 1 (có nghe) -> 4 bước kịch bản gọi -> phân loại -> vào lộ trình. */
 const HEAD: StepSpec[] = [
-  sent('ketban', 'Kính chào anh/chị, em là Thảo - chuyên viên tư vấn dự án Simona Heights Quy Nhơn. Em xin phép kết bạn để gửi anh/chị thông tin cho thuê và dòng tiền của dự án ạ.'),
-  notify('nghemay', 'Gọi lần 1: khách nghe máy.'),
-  notify('goidau'),
-  notify('goi-mo'),
-  notify('goi-khai'),
-  notify('goi-gioi'),
-  notify('goi-ket'),
-  notify('phanloai', 'Phân loại: khách nóng ấm, vào lộ trình.'),
-  notify('vaolotrinh'),
+  sent('N02', 'Kính chào anh/chị, em là Thảo - chuyên viên tư vấn dự án Simona Heights Quy Nhơn. Em xin phép kết bạn để gửi anh/chị thông tin cho thuê và dòng tiền của dự án ạ.'),
+  notify('N03', 'Gọi lần 1: khách nghe máy.'),
+  notify('N05'),
+  notify('N07'),
+  notify('N09'),
+  notify('N11'),
+  notify('N13'),
+  notify('N15', 'Phân loại: khách nóng ấm, vào lộ trình.'),
+  notify('N17'),
 ];
 
 /** Lộ trình 8 ngày: tin nhắn mỗi ngày + ngày nghỉ, kết thúc ở cuộc gặp G2. */
 const TRACK_TO_MEETING: StepSpec[] = [
-  sent('T1', 'Em cảm ơn anh/chị đã chia sẻ. Em gửi anh/chị bảng tính vốn ban đầu và dòng tiền cho thuê của một căn 1PN để mình xem trước ạ.'),
-  sent('T2', 'Em gửi thêm hình ảnh cho thuê thực tế quanh khu vực và mức giá thuê hiện tại để anh/chị so sánh ạ.'),
-  notify('G1', 'Gọi lại hỏi ý kiến sau khi khách xem bảng tính.'),
-  sent('T3', 'Em gửi anh/chị bảng pháp lý và tiến độ bàn giao của dự án để anh/chị yên tâm ạ.'),
-  rest('rest-n4'),
-  sent('T4', 'Chính sách tháng này có ưu đãi thanh toán sớm, em gửi chi tiết để anh/chị cân nhắc ạ.'),
-  rest('rest-n6'),
-  sent('T5', 'Em muốn mời anh/chị ghé xem căn mẫu cuối tuần này, anh/chị rảnh khung giờ nào để em giữ lịch ạ?'),
-  notify('G2', 'Hẹn gặp trực tiếp: chuẩn bị bảng tính 3 căn phù hợp.'),
+  sent('N21', 'Em cảm ơn anh/chị đã chia sẻ. Em gửi anh/chị bảng tính vốn ban đầu và dòng tiền cho thuê của một căn 1PN để mình xem trước ạ.'),
+  sent('N26', 'Em gửi thêm hình ảnh cho thuê thực tế quanh khu vực và mức giá thuê hiện tại để anh/chị so sánh ạ.'),
+  notify('N35', 'Gọi lại hỏi ý kiến sau khi khách xem bảng tính.'),
+  sent('N38', 'Em gửi anh/chị bảng pháp lý và tiến độ bàn giao của dự án để anh/chị yên tâm ạ.'),
+  rest('N41'),
+  sent('N44', 'Chính sách tháng này có ưu đãi thanh toán sớm, em gửi chi tiết để anh/chị cân nhắc ạ.'),
+  rest('N47'),
+  sent('N49', 'Em muốn mời anh/chị ghé xem căn mẫu cuối tuần này, anh/chị rảnh khung giờ nào để em giữ lịch ạ?'),
+  notify('N51', 'Hẹn gặp trực tiếp: chuẩn bị bảng tính 3 căn phù hợp.'),
 ];
 
 const PLANS: ProgressPlan[] = [
@@ -177,14 +178,14 @@ const PLANS: ProgressPlan[] = [
   // CUST-021: đi hết lộ trình tới cuộc gặp (MEETING, APPOINTMENT chờ khách).
   { id: 'WFP-002', customerId: SEED_WORKFLOW_CUSTOMER_IDS.atMeeting, version: 2, startDay: -6, stepMinutes: 5 * 60, steps: [...HEAD, ...TRACK_TO_MEETING] },
   // CUST-022: còn chạy bản v1 trong khi v2 đã công bố -> hiện "có bản mới".
-  { id: 'WFP-003', customerId: SEED_WORKFLOW_CUSTOMER_IDS.runningOldVersion, version: 1, startDay: -4, stepMinutes: 14 * 60, steps: [HEAD[0], NO_ANSWER, notify('b1'), notify('b1-0'), notify('b1-1'), notify('b1-2')] },
+  { id: 'WFP-003', customerId: SEED_WORKFLOW_CUSTOMER_IDS.runningOldVersion, version: 1, startDay: -4, stepMinutes: 14 * 60, steps: [HEAD[0], NO_ANSWER, notify('N04'), notify('N06'), notify('N08'), notify('N10')] },
   // CUST-023: Hạnh (Quản lý nhóm) chỉ xem; khách đọc tin mà không trả lời nên đi nhánh th3 của v2.
-  { id: 'WFP-004', customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, version: 2, startDay: -5, stepMinutes: 8 * 60, steps: [...HEAD, notify('phanhoi'), notify('th3'), notify('th3-3'), notify('th3-4')] },
+  { id: 'WFP-004', customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, version: 2, startDay: -5, stepMinutes: 8 * 60, steps: [...HEAD, notify('N24'), notify('N64'), notify('N65'), notify('N66')] },
   // CUST-024: đã đổi từ v1 sang v2 -> dòng v1 đóng (REPLACED), dòng v2 mới mở lại từ đầu.
   { id: 'WFP-005', customerId: SEED_WORKFLOW_CUSTOMER_IDS.replaced, version: 1, startDay: -4, stepMinutes: 40, steps: HEAD.slice(0, 4), ended: { reason: 'REPLACED', day: -2 } },
   { id: 'WFP-006', customerId: SEED_WORKFLOW_CUSTOMER_IDS.replaced, version: 2, startDay: -2, stepMinutes: 30, steps: HEAD.slice(0, 1) },
   // CUST-025: đã tắt theo dõi (vẫn nhớ workflow đã chọn) -> dòng đóng DISABLED.
-  { id: 'WFP-007', customerId: SEED_WORKFLOW_CUSTOMER_IDS.disabled, version: 2, startDay: -5, stepMinutes: 60, steps: [HEAD[0], NO_ANSWER, notify('b1')], ended: { reason: 'DISABLED', day: -3 } },
+  { id: 'WFP-007', customerId: SEED_WORKFLOW_CUSTOMER_IDS.disabled, version: 2, startDay: -5, stepMinutes: 60, steps: [HEAD[0], NO_ANSWER, notify('N04')], ended: { reason: 'DISABLED', day: -3 } },
   // CUST-026: đã tới mục tiêu (xem nhà) -> tiến độ 100%.
   {
     id: 'WFP-008',
@@ -192,7 +193,7 @@ const PLANS: ProgressPlan[] = [
     version: 2,
     startDay: -9,
     stepMinutes: 6 * 60,
-    steps: [...HEAD, { to: 'T8', delivery: 'NOTIFIED', text: 'Hẹn xem nhà cuối tuần, chuẩn bị 2 căn phù hợp.' }, { to: 'xemnha', delivery: 'NOTIFIED', kind: 'REMINDER', text: 'Khách đã đến xem nhà mẫu.' }],
+    steps: [...HEAD, { to: 'N23', delivery: 'NOTIFIED', text: 'Hẹn xem nhà cuối tuần, chuẩn bị 2 căn phù hợp.' }, { to: 'N29', delivery: 'NOTIFIED', kind: 'REMINDER', text: 'Khách đã đến xem nhà mẫu.' }],
   },
 ];
 
@@ -349,15 +350,15 @@ export const buildWorkflowSeedNotifications = (at: AtFn, customerName: (customer
   }
   const seeds: NoticeSeed[] = [
     // Đã đến giờ nhắn (khách ở nút Hẹn gặp trực tiếp, chuẩn bị gặp).
-    { id: 'NTF-WF-001', userIds: [OWNER_ID], customerId: SEED_WORKFLOW_CUSTOMER_IDS.atMeeting, nodeCode: 'G2', version: 2, scheduledAt: at(-1, '16:00'), createdAt: at(-1, '16:00'), text: 'Hẹn gặp trực tiếp: chuẩn bị bảng tính 3 căn phù hợp.' },
-    { id: 'NTF-WF-002', userIds: [OWNER_ID], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'th3-4', version: 2, scheduledAt: at(-1, '09:30'), createdAt: at(-1, '09:30'), isRead: true, text: 'Nhắc chăm sóc: nhắc lần 3 sau khi khách đã đọc tin.' },
+    { id: 'NTF-WF-001', userIds: [OWNER_ID], customerId: SEED_WORKFLOW_CUSTOMER_IDS.atMeeting, nodeCode: 'N51', version: 2, scheduledAt: at(-1, '16:00'), createdAt: at(-1, '16:00'), text: 'Hẹn gặp trực tiếp: chuẩn bị bảng tính 3 căn phù hợp.' },
+    { id: 'NTF-WF-002', userIds: [OWNER_ID], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'N66', version: 2, scheduledAt: at(-1, '09:30'), createdAt: at(-1, '09:30'), isRead: true, text: 'Nhắc chăm sóc: nhắc lần 3 sau khi khách đã đọc tin.' },
     // CUST-020: người chăm chính (Thảo) và người chăm phụ (Tuấn) cùng nhận một thông báo đã đến giờ và một thông báo hẹn giờ.
     ...[OWNER_ID, 'tuan'].flatMap((userId, index): NoticeSeed[] => [
       {
         id: `NTF-WF-01${index}`,
         userIds: [userId],
         customerId: SEED_WORKFLOW_CUSTOMER_IDS.early,
-        nodeCode: 'goi-khai',
+        nodeCode: 'N09',
         version: 2,
         scheduledAt: at(-1, '17:00'),
         createdAt: at(-1, '17:00'),
@@ -367,7 +368,7 @@ export const buildWorkflowSeedNotifications = (at: AtFn, customerName: (customer
         id: `NTF-WF-02${index}`,
         userIds: [userId],
         customerId: SEED_WORKFLOW_CUSTOMER_IDS.early,
-        nodeCode: 'goi-gioi',
+        nodeCode: 'N11',
         version: 2,
         scheduledAt: at(1, '09:00'),
         createdAt: at(-1, '17:05'),
@@ -375,8 +376,8 @@ export const buildWorkflowSeedNotifications = (at: AtFn, customerName: (customer
       },
     ]),
     // CUST-023: Trang (chăm phụ) và Hạnh (Quản lý nhóm) cũng nhận.
-    { id: 'NTF-WF-030', userIds: ['trang', 'hanh'], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'th3-4', version: 2, scheduledAt: at(-1, '09:30'), createdAt: at(-1, '09:30'), text: 'Chao anh/chi, em la du an Simona Heights Quy Nhon. Em co bang tinh dau tu can ho 1PN, anh/chi cho em xin gio tien goi nhe.' },
-    { id: 'NTF-WF-031', userIds: [OWNER_ID, 'trang', 'hanh'], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'th3-7', version: 2, scheduledAt: at(2, '10:30'), createdAt: at(-1, '09:35'), text: 'Dạ em chào anh/chị, em bên Simona Heights Quy Nhơn. Em có một phương án đầu tư vừa cập nhật, em xin gọi anh/chị 5 phút cuối tuần ạ.' },
+    { id: 'NTF-WF-030', userIds: ['trang', 'hanh'], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'N66', version: 2, scheduledAt: at(-1, '09:30'), createdAt: at(-1, '09:30'), text: 'Chao anh/chi, em la du an Simona Heights Quy Nhon. Em co bang tinh dau tu can ho 1PN, anh/chi cho em xin gio tien goi nhe.' },
+    { id: 'NTF-WF-031', userIds: [OWNER_ID, 'trang', 'hanh'], customerId: SEED_WORKFLOW_CUSTOMER_IDS.viewedByManager, nodeCode: 'N67', version: 2, scheduledAt: at(2, '10:30'), createdAt: at(-1, '09:35'), text: 'Dạ em chào anh/chị, em bên Simona Heights Quy Nhơn. Em có một phương án đầu tư vừa cập nhật, em xin gọi anh/chị 5 phút cuối tuần ạ.' },
   ];
   return seeds.flatMap((seed) =>
     seed.userIds.map((userId): StoredNotification => {

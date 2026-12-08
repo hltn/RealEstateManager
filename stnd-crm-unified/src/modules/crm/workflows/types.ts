@@ -11,8 +11,17 @@ export const WORKFLOW_SCHEMA_VERSION = 1 as const;
 /** Giới hạn file (spec 3.2) — validator và backend dùng cùng số. */
 export const WORKFLOW_LIMITS = { maxNodes: 200, maxEdges: 500, maxFileBytes: 2 * 1024 * 1024 } as const;
 
-/** Mã nút/điều kiện: chữ-số, `.`, `_`, `-`, 1–40 ký tự. */
+/** Mã chung (mã mẫu tin...): chữ-số, `.`, `_`, `-`, 1–40 ký tự. */
 export const WORKFLOW_CODE_PATTERN = /^[A-Za-z0-9._-]{1,40}$/;
+
+/**
+ * Mã nút `N01`..`N99` (`N001`.. khi có từ 100 nút): số thứ tự theo mạch đọc từ nút bắt đầu, nên nhìn mã nút cuối là biết workflow có bao nhiêu nút.
+ * Mã đã cấp bất biến; bản mới thêm nút thì lấy số tiếp theo.
+ */
+export const NODE_CODE_PATTERN = /^N\d{2,3}$/;
+
+/** Mã điều kiện rẽ nhánh `N03#khong`: mã nút nguồn + `#` + tên điều kiện (chữ thường, số, không dấu). */
+export const CONDITION_CODE_PATTERN = /^N\d{2,3}#[a-z0-9]{1,30}$/;
 
 // ---------------------------------------------------------------------------
 // Nội dung workflow (file JSON + bản lưu)

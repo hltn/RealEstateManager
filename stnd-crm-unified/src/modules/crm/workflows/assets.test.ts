@@ -22,7 +22,7 @@ describe('tài nguyên tải về của màn upload workflow', () => {
     expect(reachableFromStart(graph).size).toBe(graph.nodes.length);
     // Có vòng: ví dụ Trường hợp 1 <-> Trường hợp 2.
     const has = (from: string, to: string) => graph.edges.some((edge) => edge.from === from && edge.to === to);
-    expect(has('th1', 'th2') && has('th2', 'th1')).toBe(true);
+    expect(has('N25', 'N30') && has('N30', 'N25')).toBe(true);
   });
 
   it('file lỗi mẫu báo đúng: mã trùng, cạnh trỏ sai (lỗi chặn) và nút mồ côi (cảnh báo)', () => {

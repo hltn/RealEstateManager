@@ -44,10 +44,10 @@ describe('Thông báo theo workflow: hiển thị và thao tác', () => {
     const user = userEvent.setup();
     renderCrm(<NotificationsScreen />, { actAs: 'tuan', route: '/notifications' });
     await screen.findAllByTestId('workflow-notice-item');
-    const item = noticeItems().find((node) => within(node).queryByText('Nút goi-gioi')) as HTMLElement;
+    const item = noticeItems().find((node) => within(node).queryByText('Nút N11')) as HTMLElement;
     expect(within(item).getByText(/^Lúc \d{2}:\d{2} ngày \d{2}\/\d{2} nhắn khách Phan Thu Hà$/)).toBeInTheDocument();
     expect(within(item).getByTestId('workflow-notice-text')).toHaveTextContent('Với mục tiêu cho thuê');
-    await user.click(within(item).getByRole('button', { name: /Mở nút goi-gioi/ }));
+    await user.click(within(item).getByRole('button', { name: /Mở nút N11/ }));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/crm/customers/CUST-020/workflow'));
   });
 
@@ -56,7 +56,7 @@ describe('Thông báo theo workflow: hiển thị và thao tác', () => {
     renderCrm(<NotificationsScreen />, { actAs: 'tuan', route: '/notifications' });
     await screen.findAllByTestId('workflow-notice-item');
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
-    const item = noticeItems().find((node) => within(node).queryByText('Nút goi-gioi')) as HTMLElement;
+    const item = noticeItems().find((node) => within(node).queryByText('Nút N11')) as HTMLElement;
     await user.click(within(item).getByTestId('workflow-notice-copy'));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Với mục tiêu cho thuê'));
     expect(screen.getByTestId('location')).toHaveTextContent('/notifications');

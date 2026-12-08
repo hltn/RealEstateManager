@@ -4,7 +4,7 @@ import { formatWorkflowNoticeHeadline, formatWorkflowNoticeTimingLabel, formatWo
 
 // 09:00 giờ Việt Nam ngày 12/12/2026 = 02:00 UTC.
 const SCHEDULED_AT = '2026-12-12T02:00:00.000Z';
-const NOTICE = { customerName: 'Phan Thu Hà', nodeCode: 'goi-gioi', version: 2, scheduledAt: SCHEDULED_AT, text: 'Nội dung nhắn' };
+const NOTICE = { customerName: 'Phan Thu Hà', nodeCode: 'N11', version: 2, scheduledAt: SCHEDULED_AT, text: 'Nội dung nhắn' };
 
 describe('thông báo WORKFLOW_NOTICE: định dạng giờ nhắn khách', () => {
   it('giờ Việt Nam, ngày/tháng không năm', () => {
@@ -25,9 +25,9 @@ describe('thông báo WORKFLOW_NOTICE: định dạng giờ nhắn khách', () =
 });
 
 describe('thông báo WORKFLOW_NOTICE: link tới nút', () => {
-  const base = { type: 'WORKFLOW_NOTICE', deepLink: '/crm/customers/CUST-020', customerId: 'CUST-020', workflowNotice: { nodeCode: 'goi-gioi', version: 2 } };
+  const base = { type: 'WORKFLOW_NOTICE', deepLink: '/crm/customers/CUST-020', customerId: 'CUST-020', workflowNotice: { nodeCode: 'N11', version: 2 } };
   it('mở thẳng nút của khách kèm phiên bản', () => {
-    expect(resolveNotificationPath(base)).toBe('/crm/customers/CUST-020/workflow?node=goi-gioi&v=2');
+    expect(resolveNotificationPath(base)).toBe('/crm/customers/CUST-020/workflow?node=N11&v=2');
   });
   it('thông báo cũ thiếu cấu trúc workflow vẫn về hồ sơ khách', () => {
     expect(resolveNotificationPath({ ...base, workflowNotice: undefined })).toBe('/crm/customers/CUST-020');

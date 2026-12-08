@@ -2,17 +2,55 @@
   "schemaVersion": 1,
   "name": "Mẫu có lỗi (để xem màn báo lỗi)",
   "description": "File cố ý sai: mã nút trùng, cạnh trỏ tới nút không có, và một nút mồ côi. Dùng để xem hệ thống báo lỗi theo đường dẫn JSON.",
-  "startNode": "chao",
+  "startNode": "N01",
   "nodes": [
-    { "code": "chao", "title": "Chào khách", "kind": "TASK", "steps": ["Gửi tin chào đầu tiên."] },
-    { "code": "goi", "title": "Gọi lần 1", "kind": "CALL", "steps": ["Gọi trong 15 phút."] },
-    { "code": "goi", "title": "Gọi lần 2 (trùng mã với nút trên)", "kind": "CALL" },
-    { "code": "ketthuc", "title": "Đóng hồ sơ", "kind": "END" },
-    { "code": "mocoi", "title": "Nút mồ côi (không ai trỏ tới)", "kind": "TASK" }
+    {
+      "code": "N01",
+      "title": "Chào khách",
+      "kind": "TASK",
+      "steps": [
+        "Gửi tin chào đầu tiên."
+      ]
+    },
+    {
+      "code": "N02",
+      "title": "Gọi lần 1",
+      "kind": "CALL",
+      "steps": [
+        "Gọi trong 15 phút."
+      ]
+    },
+    {
+      "code": "N02",
+      "title": "Gọi lần 2 (trùng mã với nút trên)",
+      "kind": "CALL"
+    },
+    {
+      "code": "N03",
+      "title": "Đóng hồ sơ",
+      "kind": "END"
+    },
+    {
+      "code": "N04",
+      "title": "Nút mồ côi (không ai trỏ tới)",
+      "kind": "TASK"
+    }
   ],
   "edges": [
-    { "from": "chao", "to": "goi", "label": "Sau 15 phút" },
-    { "from": "goi", "to": "daily", "label": "Trỏ tới nút không tồn tại" },
-    { "from": "goi", "to": "ketthuc", "label": "Không liên hệ được" }
+    {
+      "from": "N01",
+      "to": "N02",
+      "label": "Sau 15 phút"
+    },
+    {
+      "from": "N02",
+      "to": "N99",
+      "label": "Trỏ tới nút không tồn tại"
+    },
+    {
+      "from": "N02",
+      "to": "N03",
+      "label": "Không liên hệ được"
+    }
   ]
 }

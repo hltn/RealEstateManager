@@ -94,6 +94,8 @@ const WorkflowTreeNodeView = ({ data }: NodeProps<TreeFlowNode>) => {
     >
       <Handle type="target" position={positions.target} isConnectable={false} className={HIDDEN_HANDLE_CLASS} />
       <div className="flex items-center gap-1.5">
+        {/* Mã nút N01.. đứng đầu hàng: số thứ tự là thứ nhân viên tra trước tiên, và mã nút cuối cho biết workflow có bao nhiêu nút. */}
+        <span className="shrink-0 font-mono text-[12px] font-semibold leading-none text-gray-900 dark:text-white">{node.code}</span>
         <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium leading-none ${KIND_BADGE_CLASS[node.kind]}`}>{NODE_KIND_LABELS[node.kind]}</span>
         {isStart ? <span className="shrink-0 rounded bg-gray-900 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white dark:bg-white dark:text-gray-900">Bắt đầu</span> : null}
         {hasProgress && status !== 'IDLE' ? (
@@ -105,7 +107,6 @@ const WorkflowTreeNodeView = ({ data }: NodeProps<TreeFlowNode>) => {
         ) : null}
       </div>
       <p className="line-clamp-2 text-theme-xs font-medium leading-snug text-gray-800 dark:text-white/90">{node.title}</p>
-      <p className="truncate font-mono text-[10px] leading-none text-gray-400 dark:text-gray-500">{node.code}</p>
       <Handle type="source" position={positions.source} isConnectable={false} className={HIDDEN_HANDLE_CLASS} />
     </div>
   );

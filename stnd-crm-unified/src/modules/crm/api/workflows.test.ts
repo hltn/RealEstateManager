@@ -17,21 +17,21 @@ const errorOf = <T>(result: ApiResult<T>) => {
   return result.error;
 };
 
-/** Workflow nhỏ có vòng lặp (g -> goi: "chưa nghe máy" quay lại). */
+/** Workflow nhỏ có vòng lặp (N02 -> N02: "chưa nghe máy" quay lại). */
 const MINI = (name = 'Mini') =>
   JSON.stringify({
     schemaVersion: 1,
     name,
-    startNode: 'a',
+    startNode: 'N01',
     nodes: [
-      { code: 'a', title: 'Bắt đầu', kind: 'TASK' },
-      { code: 'goi', title: 'Gọi', kind: 'CALL' },
-      { code: 'xong', title: 'Xong', kind: 'END' },
+      { code: 'N01', title: 'Bắt đầu', kind: 'TASK' },
+      { code: 'N02', title: 'Gọi', kind: 'CALL' },
+      { code: 'N03', title: 'Xong', kind: 'END' },
     ],
     edges: [
-      { from: 'a', to: 'goi', label: 'Gọi khách' },
-      { from: 'goi', to: 'goi', label: 'Chưa nghe máy', condition: { text: 'Không bắt máy', afterDays: 1 } },
-      { from: 'goi', to: 'xong', label: 'Nghe máy' },
+      { from: 'N01', to: 'N02', label: 'Gọi khách' },
+      { from: 'N02', to: 'N02', label: 'Chưa nghe máy', condition: { text: 'Không bắt máy', afterDays: 1 } },
+      { from: 'N02', to: 'N03', label: 'Nghe máy' },
     ],
   });
 
@@ -140,8 +140,8 @@ describe('theo dõi trên khách (agentCare)', () => {
 
     const view = dataOf(await harness.api.setCustomerAgentCare(customerId, { workflowId, enabled: true, autoSend: true }));
     expect(view.state.kind).toBe('RUNNING');
-    expect(view.progress).toMatchObject({ currentNode: 'a', version: 1, endedAt: null });
-    expect(view.nextNodes.map((item) => item.node.code)).toEqual(['goi']);
+    expect(view.progress).toMatchObject({ currentNode: 'N01', version: 1, endedAt: null });
+    expect(view.nextNodes.map((item) => item.node.code)).toEqual(['N02']);
     expect(view.effectiveMode).toBe('NOTIFY');
     expect(view.agentCare.autoSend).toBe(true);
     expect(view).toMatchObject({ canEdit: true, canAct: true, hasNewerVersion: false });
@@ -166,19 +166,19 @@ describe('theo dõi trên khách (agentCare)', () => {
     const workflowId = await publishMini(harness);
     const customerId = await newCustomer(harness);
     dataOf(await harness.api.setCustomerAgentCare(customerId, { workflowId, enabled: true }));
-    dataOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'goi', kind: 'REMINDER', delivery: 'NOTIFIED', text: 'Gọi khách nhé' }));
+    dataOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'N02', kind: 'REMINDER', delivery: 'NOTIFIED', text: 'Gọi khách nhé' }));
     await harness.api.uploadWorkflowVersion(workflowId, MINI('v2'), 'v2.json');
     dataOf(await harness.api.publishWorkflow(workflowId));
 
     const before = dataOf(getCustomerWorkflow(harness.state(), harness.actor(), customerId));
     expect(before).toMatchObject({ hasNewerVersion: true, latestVersion: 2 });
-    expect(before.progress?.currentNode).toBe('goi');
+    expect(before.progress?.currentNode).toBe('N02');
 
     const after = dataOf(await harness.api.switchCustomerWorkflowVersion(customerId));
     expect(after.agentCare.version).toBe(2);
-    expect(after.progress).toMatchObject({ version: 2, currentNode: 'a' });
+    expect(after.progress).toMatchObject({ version: 2, currentNode: 'N01' });
     expect(after.hasNewerVersion).toBe(false);
-    expect(after.closedProgress[0]).toMatchObject({ version: 1, currentNode: 'goi', endedReason: 'REPLACED' });
+    expect(after.closedProgress[0]).toMatchObject({ version: 1, currentNode: 'N02', endedReason: 'REPLACED' });
   });
 
   it('đổi người chăm chính: tắt theo dõi + tắt tự gửi + bỏ gắn workflow + đóng tiến độ PRIMARY_CHANGED', async () => {
@@ -257,14 +257,14 @@ describe('đi tiếp bước + nhật ký AGENT_NOTICE', () => {
     const customerId = await newCustomer(harness);
     dataOf(await harness.api.setCustomerAgentCare(customerId, { workflowId, enabled: true }));
     const before = harness.state().customers.find((item) => item.id === customerId);
-    dataOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'goi', kind: 'CARE_MESSAGE', delivery: 'SENT_BY_AGENT', text: 'Chào anh, em gửi tài liệu', tokenName: 'Agent Zalo' }));
+    dataOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'N02', kind: 'CARE_MESSAGE', delivery: 'SENT_BY_AGENT', text: 'Chào anh, em gửi tài liệu', tokenName: 'Agent Zalo' }));
     const after = harness.state().customers.find((item) => item.id === customerId);
     expect(after?.lastCareLogAt).toBe(before?.lastCareLogAt);
     expect(after?.version).toBe(before?.version);
     const log = harness.state().careLogs.find((item) => item.customerId === customerId);
-    expect(log).toMatchObject({ source: 'AGENT_NOTICE', workflowRef: { workflowId, version: 1, nodeCode: 'goi' } });
+    expect(log).toMatchObject({ source: 'AGENT_NOTICE', workflowRef: { workflowId, version: 1, nodeCode: 'N02' } });
     const entry = harness.state().workflowProgress.find((item) => item.customerId === customerId)?.visited.at(-1);
-    expect(entry).toMatchObject({ nodeCode: 'goi', delivery: 'SENT_BY_AGENT', careLogId: log?.id });
+    expect(entry).toMatchObject({ nodeCode: 'N02', delivery: 'SENT_BY_AGENT', careLogId: log?.id });
   });
 
   it('nhật ký AGENT_NOTICE không sửa/xóa được; không có cạnh -> 409; người không phải chủ -> 403', async () => {
@@ -272,12 +272,12 @@ describe('đi tiếp bước + nhật ký AGENT_NOTICE', () => {
     const workflowId = await publishMini(harness);
     const customerId = await newCustomer(harness);
     dataOf(await harness.api.setCustomerAgentCare(customerId, { workflowId, enabled: true }));
-    dataOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'goi', kind: 'CARE_MESSAGE', delivery: 'SENT_BY_AGENT', text: 'x' }));
+    dataOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'N02', kind: 'CARE_MESSAGE', delivery: 'SENT_BY_AGENT', text: 'x' }));
     const logId = harness.state().careLogs.find((item) => item.customerId === customerId)?.id ?? '';
     expect(errorOf(await harness.api.deleteCareLog(customerId, logId)).statusCode).toBe(403);
-    expect(errorOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'a', kind: 'REMINDER', delivery: 'NOTIFIED', text: 'x' })).errorCode).toBe('WORKFLOW_EDGE_NOT_FOUND');
+    expect(errorOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'N01', kind: 'REMINDER', delivery: 'NOTIFIED', text: 'x' })).errorCode).toBe('WORKFLOW_EDGE_NOT_FOUND');
     harness.actAs('admin');
-    expect(errorOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'xong', kind: 'REMINDER', delivery: 'NOTIFIED', text: 'x' })).errorCode).toBe('WORKFLOW_NOT_OWNER');
+    expect(errorOf(await harness.api.advanceCustomerWorkflow({ customerId, toNode: 'N03', kind: 'REMINDER', delivery: 'NOTIFIED', text: 'x' })).errorCode).toBe('WORKFLOW_NOT_OWNER');
   });
 
   it('người xem khách (không phải chủ) đọc được useCustomerWorkflow nhưng canEdit/canAct = false', async () => {

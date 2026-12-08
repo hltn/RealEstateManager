@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeWorkflowGraph, validateWorkflowFile } from './validateWorkflowFile';
 
-/** File hợp lệ nhỏ nhất có vòng: a -> b -> a, b -> c(END). */
+/** File hợp lệ nhỏ nhất có vòng: N01 -> N02 -> N01, N02 -> N03 (END). Mã nút theo định dạng N01, N02... */
 const valid = () => ({
   schemaVersion: 1,
   name: 'Mẫu',
-  startNode: 'a',
+  startNode: 'N01',
   nodes: [
-    { code: 'a', title: 'A', kind: 'CALL' },
-    { code: 'b', title: 'B', kind: 'DECISION' },
-    { code: 'c', title: 'C', kind: 'END' },
+    { code: 'N01', title: 'A', kind: 'CALL' },
+    { code: 'N02', title: 'B', kind: 'DECISION' },
+    { code: 'N03', title: 'C', kind: 'END' },
   ],
   edges: [
-    { from: 'a', to: 'b', label: 'xong' },
-    { from: 'b', to: 'a', label: 'chưa nghe máy', condition: { text: 'Không nghe máy', afterDays: 1 } },
-    { from: 'b', to: 'c', label: 'đồng ý' },
+    { from: 'N01', to: 'N02', label: 'xong' },
+    { from: 'N02', to: 'N01', label: 'chưa nghe máy', condition: { text: 'Không nghe máy', afterDays: 1 } },
+    { from: 'N02', to: 'N03', label: 'đồng ý' },
   ],
 });
 
@@ -51,15 +51,34 @@ describe('validateWorkflowFile', () => {
   });
 
   it('startNode trỏ tới nút không có', () => {
-    expect(errorPaths(run({ ...valid(), startNode: 'zzz' }))).toEqual(['/startNode']);
+    expect(errorPaths(run({ ...valid(), startNode: 'N99' }))).toEqual(['/startNode']);
   });
 
   it('mã nút sai định dạng hoặc trùng, báo đúng đường dẫn nút thứ hai', () => {
     const file = valid();
-    file.nodes[1].code = 'a';
+    file.nodes[1].code = 'N01';
     file.nodes[2].code = 'mã có dấu';
     const result = run(file);
     expect(errorPaths(result)).toEqual(expect.arrayContaining(['/nodes/1/code', '/nodes/2/code']));
+  });
+
+  it('mã nút tự do như `ketban` bị từ chối ở /nodes/<i>/code, kèm thông báo dạng N01', () => {
+    const file = valid();
+    file.nodes[2].code = 'ketban';
+    const result = run(file);
+    expect(errorPaths(result)).toContain('/nodes/2/code');
+    if (!result.ok) {
+      const error = result.errors.find((item) => item.path === '/nodes/2/code');
+      expect(error?.message).toContain('N01');
+    }
+  });
+
+  it('mã điều kiện sai định dạng như `N01.abc` bị từ chối ở /edges/<i>/condition/code', () => {
+    const file = valid();
+    (file.edges[0] as Record<string, unknown>).condition = { code: 'N01.abc', text: 'cũ' };
+    const result = run(file);
+    expect(errorPaths(result)).toEqual(['/edges/0/condition/code']);
+    if (!result.ok) expect(result.errors[0].message).toContain('#');
   });
 
   it('kind ngoài danh sách', () => {
@@ -70,15 +89,15 @@ describe('validateWorkflowFile', () => {
 
   it('cạnh trỏ tới nút không có: báo /edges/n/to hoặc /from', () => {
     const file = valid();
-    file.edges[0].to = 'ghost';
-    file.edges[2].from = 'ghost2';
+    file.edges[0].to = 'N98';
+    file.edges[2].from = 'N99';
     expect(errorPaths(run(file))).toEqual(expect.arrayContaining(['/edges/0/to', '/edges/2/from']));
   });
 
   it('condition.code trùng toàn workflow', () => {
     const file = valid();
-    (file.edges[0] as Record<string, unknown>).condition = { code: 'x.C1', text: 'một' };
-    (file.edges[2] as Record<string, unknown>).condition = { code: 'x.C1', text: 'hai' };
+    (file.edges[0] as Record<string, unknown>).condition = { code: 'N01#cho', text: 'một' };
+    (file.edges[2] as Record<string, unknown>).condition = { code: 'N01#cho', text: 'hai' };
     expect(errorPaths(run(file))).toEqual(['/edges/2/condition/code']);
   });
 
@@ -97,12 +116,12 @@ describe('validateWorkflowFile', () => {
 
   it('quá 200 nút / 500 cạnh / 2 MB bị chặn', () => {
     const many = valid();
-    many.nodes = Array.from({ length: 201 }, (_, i) => ({ code: `n${i}`, title: 'N', kind: 'TASK' }));
-    many.startNode = 'n0';
+    many.nodes = Array.from({ length: 201 }, (_, i) => ({ code: `N${String(i + 1).padStart(3, '0')}`, title: 'N', kind: 'TASK' }));
+    many.startNode = 'N001';
     many.edges = [];
     expect(errorPaths(run(many))).toContain('/nodes');
 
-    const edges = { ...valid(), edges: Array.from({ length: 501 }, () => ({ from: 'a', to: 'b', label: 'x' })) };
+    const edges = { ...valid(), edges: Array.from({ length: 501 }, () => ({ from: 'N01', to: 'N02', label: 'x' })) };
     expect(errorPaths(run(edges))).toContain('/edges');
 
     const big = { ...valid(), description: 'x'.repeat(2 * 1024 * 1024 + 10) };
@@ -119,7 +138,7 @@ describe('validateWorkflowFile', () => {
   it('cảnh báo (không chặn): nút mồ côi, không có END/GOAL, MEETING không có cạnh ra', () => {
     const file = valid();
     file.nodes[2].kind = 'MEETING';
-    file.nodes.push({ code: 'd', title: 'D', kind: 'TASK' });
+    file.nodes.push({ code: 'N04', title: 'D', kind: 'TASK' });
     const result = run(file);
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -132,21 +151,21 @@ describe('validateWorkflowFile', () => {
   it('giới hạn lỗi trả về, không làm màn lỗi dài vô tận', () => {
     const file = valid();
     file.nodes = Array.from({ length: 150 }, () => ({ code: '!!', title: 'N', kind: 'TASK' }));
-    file.startNode = 'a';
+    file.startNode = 'N01';
     const result = run(file);
     expect(!result.ok && result.errors.length).toBeLessThanOrEqual(101);
   });
 });
 
 describe('normalizeWorkflowGraph', () => {
-  it('điền mảng rỗng, order theo vị trí, sinh mã điều kiện <from>.C<n> không đụng mã tường minh', () => {
+  it('điền mảng rỗng, order theo vị trí, sinh mã điều kiện <from>#c<n> không đụng mã tường minh', () => {
     const file = valid() as ReturnType<typeof valid> & { edges: Record<string, unknown>[] };
-    file.edges.push({ from: 'b', to: 'b', label: 'chờ', condition: { code: 'b.C1', text: 'đã có mã' } });
+    file.edges.push({ from: 'N02', to: 'N02', label: 'chờ', condition: { code: 'N02#c1', text: 'đã có mã' } });
     const graph = normalizeWorkflowGraph(file as never);
     expect(graph.nodes[0]).toMatchObject({ steps: [], templates: [], situations: [] });
     expect(graph.edges.map((edge) => edge.order)).toEqual([0, 1, 2, 3]);
-    // b.C1 đã bị mã tường minh chiếm -> mã sinh ra là b.C2.
-    expect(graph.edges[1].condition?.code).toBe('b.C2');
-    expect(graph.edges[3].condition?.code).toBe('b.C1');
+    // N02#c1 đã bị mã tường minh chiếm -> mã sinh ra là N02#c2.
+    expect(graph.edges[1].condition?.code).toBe('N02#c2');
+    expect(graph.edges[3].condition?.code).toBe('N02#c1');
   });
 });

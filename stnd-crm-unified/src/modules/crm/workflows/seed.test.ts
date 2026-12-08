@@ -20,7 +20,7 @@ describe('seed workflow chăm sóc', () => {
     expect(versionsOf(SEED_WORKFLOW_IDS.simona).map((version) => [version.version, version.status])).toEqual([[1, 'PUBLISHED'], [2, 'PUBLISHED']]);
     const [v1, v2] = versionsOf(SEED_WORKFLOW_IDS.simona);
     expect(v1.nodes.length).toBeLessThan(v2.nodes.length);
-    expect(v1.nodes.some((node) => node.code.startsWith('th3'))).toBe(false);
+    expect(v1.nodes.some((node) => node.code.startsWith('N64'))).toBe(false);
     expect(data.workflows.find((workflow) => workflow.id === SEED_WORKFLOW_IDS.draft)).toMatchObject({ status: 'DRAFT', currentVersion: 0 });
     expect(versionsOf(SEED_WORKFLOW_IDS.draft)[0].status).toBe('DRAFT');
     expect(data.workflows.find((workflow) => workflow.id === SEED_WORKFLOW_IDS.tuan)?.ownerId).toBe('tuan');
@@ -49,7 +49,7 @@ describe('seed workflow chăm sóc', () => {
     expect(progressOf(C.disabled)[0].endedReason).toBe('DISABLED');
     expect(customer(C.disabled)?.agentCare).toMatchObject({ enabled: false, workflowId: SEED_WORKFLOW_IDS.simona });
     const meeting = progressOf(C.atMeeting)[0];
-    expect(meeting.currentNode).toBe('G2');
+    expect(meeting.currentNode).toBe('N51');
     expect(meeting.visited.at(-1)?.kind).toBe('APPOINTMENT');
     const finished = progressOf(C.finished)[0];
     const v2 = data.workflowVersions.find((version) => version.workflowId === SEED_WORKFLOW_IDS.simona && version.version === 2);

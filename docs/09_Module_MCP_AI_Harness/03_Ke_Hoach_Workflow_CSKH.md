@@ -60,17 +60,17 @@ Khách gắn với **version cụ thể**, nên upload lại workflow không là
   "schemaVersion": 1,
   "name": "Chăm sóc nhà đầu tư Simona Heights",
   "description": "…",
-  "startNode": "ketban",
+  "startNode": "N02",
   "nodes": [
-    { "code": "ketban", "title": "Kết bạn Zalo", "kind": "TASK", "stage": "Mở đầu",
+    { "code": "N02", "title": "Kết bạn Zalo", "kind": "TASK", "stage": "Mở đầu",
       "goal": "…", "steps": ["…"], "notes": "…", "situations": ["…"],
       "templates": [ { "code": "Z1", "text": "Chào [tên], …", "placeholders": ["tên"] } ],
       "dayOffset": 0, "channel": "ZALO" },
-    { "code": "xemnha", "title": "Hẹn xem nhà", "kind": "MEETING" }
+    { "code": "N29", "title": "Hẹn xem nhà", "kind": "MEETING" }
   ],
   "edges": [
-    { "from": "ketban", "to": "xemnha", "label": "Khách đồng ý",
-      "condition": { "code": "ketban.C1", "text": "Khách trả lời đồng ý", "afterMinutes": 15 } }
+    { "from": "N02", "to": "N29", "label": "Khách đồng ý",
+      "condition": { "code": "N02#dongy", "text": "Khách trả lời đồng ý", "afterMinutes": 15 } }
   ]
 }
 ```
@@ -222,6 +222,8 @@ Giá nhà phải trả: giao diện được viết hai lần (prototype rồi A
 14. **Agent chỉ chăm được khách khi token thuộc chủ workflow của khách (= người chăm chính).** Workflow riêng của An thì agent của Bình (chăm phụ) không chăm được khách đó; Bình chỉ xem và nhận thông báo (3.3). Oniichan chỉnh 2026-12-04, thay cho giả định cũ "token người chăm phụ vẫn chạy chế độ thông báo".
 15. **Đầu vào upload không phải HTML, phải là JSON chuẩn hóa** (Oniichan, 2026-12-07). Bỏ bộ đọc HTML, bỏ suy luận cạnh, bỏ bước duyệt cạnh suy luận; việc chuyển nguồn sang JSON làm ngoài hệ thống bằng AI/tay theo schema và prompt CRM cung cấp (3.2).
 16. **Làm giao diện trước** (Oniichan, 2026-12-08): đợt UI trên prototype với dữ liệu giả, Oniichan xem và duyệt trước khi làm backend (mục 4 "Đợt UI", mục 5).
+
+17. **Định dạng mã** (Oniichan, 2026-12-08): mã nút là `N01`, `N02`... đánh số liên tục theo thứ tự đọc từ nút bắt đầu (`N001` nếu từ 100 nút) để nhìn mã là biết nút số mấy và workflow có bao nhiêu nút. Mã điều kiện rẽ nhánh là `<mã nút nguồn>#<tên>`, ví dụ `N01#batdau` (tên viết thường, không dấu). Mã đã cấp bất biến, bản mới thêm nút thì lấy số tiếp theo; mã gốc của nguồn (T5, G2...) nằm trong tiêu đề nút. Thiếu mã điều kiện thì hệ thống sinh `<from>#c<n>`. Schema, validator, prompt chuyển đổi, file mẫu và seed đã đổi theo.
 
 Không còn điểm chờ xác nhận ở mục này.
 

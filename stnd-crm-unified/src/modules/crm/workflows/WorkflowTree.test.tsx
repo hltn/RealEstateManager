@@ -43,32 +43,32 @@ const Harness = ({ withProgress = true, defaultView }: { withProgress?: boolean;
 describe('WorkflowTree', () => {
   it('dựng đủ nút Simona, đánh dấu nút đang ở / bước kế / đã qua và nút cuộc gặp', () => {
     render(<Harness />);
-    expect(screen.getByTestId('wf-node-batdau')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-node-N01')).toBeInTheDocument();
     expect(screen.getByTestId(`wf-node-${progress.currentNode}`)).toHaveAttribute('data-status', 'CURRENT');
-    expect(screen.getByTestId('wf-node-batdau')).toHaveAttribute('data-status', 'VISITED');
+    expect(screen.getByTestId('wf-node-N01')).toHaveAttribute('data-status', 'VISITED');
     expect(document.querySelectorAll('[data-status="NEXT"]').length).toBeGreaterThan(0);
-    expect(screen.getByTestId('wf-node-G2')).toHaveTextContent('Cuộc gặp');
+    expect(screen.getByTestId('wf-node-N51')).toHaveTextContent('Cuộc gặp');
     expect(screen.getByText('Chỉ xem')).toBeInTheDocument();
   });
 
   it('thẻ nút là nút bấm focus được: Enter và Space chọn nút, panel chi tiết hiện đúng nút', () => {
     render(<Harness />);
     expect(screen.getByTestId('wf-node-detail-empty')).toBeInTheDocument();
-    const target = screen.getByTestId('wf-node-batdau');
+    const target = screen.getByTestId('wf-node-N01');
     expect(target).toHaveAttribute('tabindex', '0');
     fireEvent.keyDown(target, { key: 'Enter' });
     expect(target).toHaveAttribute('aria-pressed', 'true');
     expect(within(screen.getByTestId('wf-node-detail')).getByRole('heading', { level: 3 })).toHaveTextContent('Có số điện thoại khách');
-    fireEvent.keyDown(screen.getByTestId('wf-node-G2'), { key: ' ' });
-    expect(within(screen.getByTestId('wf-node-detail')).getByRole('heading', { level: 3 })).toHaveTextContent('G2');
+    fireEvent.keyDown(screen.getByTestId('wf-node-N51'), { key: ' ' });
+    expect(within(screen.getByTestId('wf-node-detail')).getByRole('heading', { level: 3 })).toHaveTextContent('Gọi mời xem dự án');
   });
 
-  it('tìm nút theo mã: Enter chọn kết quả đầu', () => {
+  it('tìm nút theo mã (N03): Enter chọn kết quả đầu', () => {
     render(<Harness />);
     const search = screen.getByRole('searchbox', { name: /Tìm nút/ });
-    fireEvent.change(search, { target: { value: 'g2' } });
+    fireEvent.change(search, { target: { value: 'N03' } });
     fireEvent.keyDown(search, { key: 'Enter' });
-    expect(within(screen.getByTestId('wf-node-detail')).getByRole('heading', { level: 3 })).toHaveTextContent('G2');
+    expect(within(screen.getByTestId('wf-node-detail')).getByRole('heading', { level: 3 })).toHaveTextContent('Khách nghe máy hoặc trả lời?');
   });
 
   it('nút chuyển sang danh sách chữ rồi quay lại sơ đồ, vẫn chọn được nút', () => {
