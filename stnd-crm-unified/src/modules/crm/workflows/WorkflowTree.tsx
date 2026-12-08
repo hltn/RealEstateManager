@@ -237,6 +237,8 @@ const WorkflowTreeInner = ({ version, progress, selectedNode, onSelectNode, read
               <MiniMap<TreeFlowNode>
                 pannable
                 zoomable
+                // Màn hẹp: khung 200x150 mặc định che gần hết vùng vẽ, nên chỉ hiện từ breakpoint sm trở lên.
+                className="!hidden sm:!block"
                 ariaLabel="Bản đồ thu nhỏ"
                 nodeColor={(node) => MINIMAP_COLORS[node.data.status]}
                 nodeStrokeWidth={2}

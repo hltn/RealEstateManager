@@ -64,7 +64,7 @@ describe('seed workflow chăm sóc', () => {
       expect(log.workflowRef).toBeDefined();
       expect(isContactLog(log)).toBe(false);
       const entry = data.workflowProgress.flatMap((item) => item.visited).find((visited) => visited.careLogId === log.id);
-      expect(entry).toMatchObject({ nodeCode: log.workflowRef?.nodeCode, delivery: 'SENT_BY_AGENT' });
+      expect(entry).toMatchObject({ nodeCode: log.workflowRef?.nodeCode, delivery: 'NOTIFIED' });
     });
     // Khách chỉ có nhật ký agent thì chưa có lần chăm sóc thật.
     expect(data.customers.find((item) => item.id === C.early)?.lastCareLogAt).toBeNull();

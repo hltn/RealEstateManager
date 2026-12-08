@@ -137,7 +137,8 @@ interface ProgressPlan {
   ended?: { reason: ProgressEndedReason; day: number };
 }
 
-const sent = (to: string, text: string): StepSpec => ({ to, delivery: 'SENT_BY_AGENT', text });
+/** Bước nhắn khách: v1 chỉ ở chế độ NOTIFY (agent nhắc nhân viên nhắn), nên delivery luôn là NOTIFIED. */
+const sent = (to: string, text: string): StepSpec => ({ to, kind: 'CARE_MESSAGE', delivery: 'NOTIFIED', text });
 const notify = (to: string, text?: string): StepSpec => ({ to, delivery: 'NOTIFIED', ...(text ? { text } : {}) });
 const rest = (to: string): StepSpec => ({ to, delivery: 'NONE' });
 
@@ -218,7 +219,7 @@ export interface WorkflowSeed {
 const textOf = (step: StepSpec, title: string): string => {
   if (step.text) return step.text;
   if (step.delivery === 'NONE') return `Chờ theo lộ trình (${title}).`;
-  return step.delivery === 'SENT_BY_AGENT' ? `Đã gửi nội dung "${title}".` : `Nhắc chăm sóc: ${title}.`;
+  return `Nhắc chăm sóc: ${title}.`;
 };
 
 /** Đi theo `plan` trên đồ thị `graph`; trả dòng tiến độ + nhật ký agent sinh ra. Ném lỗi nếu một cạnh không tồn tại. */
@@ -238,13 +239,13 @@ const runPlan = (plan: ProgressPlan, graph: CareWorkflowVersion, workflowId: str
   const careLogs: CareLog[] = [];
   plan.steps.forEach((step, index) => {
     const target = graph.nodes.find((item) => item.code === step.to);
-    const kind: VisitedKind = step.kind ?? (target?.kind === 'MEETING' ? 'APPOINTMENT' : step.delivery === 'SENT_BY_AGENT' ? 'CARE_MESSAGE' : 'REMINDER');
+    const kind: VisitedKind = step.kind ?? (target?.kind === 'MEETING' ? 'APPOINTMENT' : 'REMINDER');
     const entryAt = new Date(startMs + (index + 1) * plan.stepMinutes * 60_000).toISOString();
     const text = textOf(step, target?.title ?? step.to);
-    const result = advance(graph, progress, { toNode: step.to, kind, delivery: step.delivery, text, tokenName: TOKEN_NAME }, entryAt);
+    const result = advance(graph, progress, { toNode: step.to, kind, delivery: step.delivery, text, tokenName: TOKEN_NAME, ...(kind === 'CARE_MESSAGE' ? { scheduledAt: entryAt } : {}) }, entryAt);
     if (!result.ok) throw new Error(`Seed workflow ${plan.id}: không đi được ${progress.currentNode} -> ${step.to} (${result.reason}).`);
     let entry: VisitedEntry = result.progress.visited[result.progress.visited.length - 1];
-    if (step.delivery === 'SENT_BY_AGENT') {
+    if (kind === 'CARE_MESSAGE') {
       const careLogId = `LOG-W${String(logCounter.next++).padStart(3, '0')}`;
       entry = { ...entry, careLogId };
       careLogs.push({
@@ -253,7 +254,7 @@ const runPlan = (plan: ProgressPlan, graph: CareWorkflowVersion, workflowId: str
         authorId: OWNER_ID,
         authorName: 'Thảo',
         occurredAt: entryAt,
-        content: text,
+        content: `Agent nhắc nhân viên nhắn khách: ${text}`,
         contactChannel: 'ZALO',
         contactResultId: null,
         nextAction: null,
