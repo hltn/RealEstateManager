@@ -10,7 +10,6 @@ import {
   ListIcon,
   PieChartIcon,
   PlugInIcon,
-  ShootingStarIcon,
   TableIcon,
   UserCircleIcon,
   UserIcon,
@@ -28,7 +27,6 @@ const HorizontaLDotsAny = HorizontaLDots as any;
 
 import { useSidebar } from "../context/SidebarContext";
 import SidebarWidget from "./SidebarWidget";
-import PendingProposalsBadge from "./PendingProposalsBadge";
 import { useAuth } from "../hooks/useAuth";
 import { hasAnyRole, hasCrmRole, isCrmOnlyAccount } from "../utils/userRoles";
 
@@ -36,8 +34,6 @@ type NavItem = {
   name: string;
   icon: React.ReactNode;
   path?: string;
-  /** Hiện huy hiệu số đề xuất AI đang chờ cạnh tên mục. */
-  showPendingProposals?: boolean;
   subItems?: { name: string; path: string; pro?: boolean; new?: boolean }[];
 };
 
@@ -71,14 +67,6 @@ const navItems: NavItem[] = [
     path: "/sources",
   },
 ];
-
-/** Mục của nhân viên CRM (ADMIN/MANAGER/STAFF), không nằm trong `adminItems` vì MANAGER/STAFF không thấy nhóm đó. */
-const proposalsItem: NavItem = {
-  icon: <ShootingStarIcon />,
-  name: "Đề xuất của AI",
-  path: "/agent-proposals",
-  showPendingProposals: true,
-};
 
 const othersItems: NavItem[] = [];
 
@@ -121,11 +109,6 @@ const adminItems: NavItem[] = [
     name: "Quản lý tài khoản",
     path: "/users",
   },
-  {
-    icon: <PlugInIcon />,
-    name: "Tài khoản AI",
-    path: "/agent-credentials",
-  },
 ];
 
 const AppSidebar: React.FC = () => {
@@ -139,16 +122,13 @@ const AppSidebar: React.FC = () => {
   // Quyền là HỢP của mọi role: STAFF+EDITOR thấy cả CRM lẫn tin tức; chỉ khi KHÔNG có role nào của phía kia mới ẩn.
   const isCrmOnlyRole = isCrmOnlyAccount(user);
   const isEditor = hasAnyRole(user, ["EDITOR"]) && !hasCrmRole(user);
-  const hasCrmAccess = hasCrmRole(user);
-  const mainItems = useMemo(() => {
-    const items = withCrmMenu(navItems, crmSubItems, CRM_FEATURE_FLAGS.isPrototypeEnabled).filter((item) =>
-      isCrmOnlyRole ? item.name === CRM_MENU_NAME : isEditor ? item.name !== CRM_MENU_NAME : true,
-    );
-    if (!hasCrmAccess) return items;
-    // Đặt ngay sau menu CRM để nhân viên thấy huy hiệu mà không phải cuộn; mục này đứng sau nên không làm lệch chỉ số submenu.
-    const crmIndex = items.findIndex((item) => item.name === CRM_MENU_NAME);
-    return [...items.slice(0, crmIndex + 1), proposalsItem, ...items.slice(crmIndex + 1)];
-  }, [crmSubItems, isCrmOnlyRole, isEditor, hasCrmAccess]);
+  const mainItems = useMemo(
+    () =>
+      withCrmMenu(navItems, crmSubItems, CRM_FEATURE_FLAGS.isPrototypeEnabled).filter((item) =>
+        isCrmOnlyRole ? item.name === CRM_MENU_NAME : isEditor ? item.name !== CRM_MENU_NAME : true,
+      ),
+    [crmSubItems, isCrmOnlyRole, isEditor],
+  );
   const canManagePrompts = hasAnyRole(user, ["ADMIN", "EDITOR"]);
 
   const [openSubmenu, setOpenSubmenu] = useState<{
@@ -283,7 +263,6 @@ const AppSidebar: React.FC = () => {
                 {(isExpanded || isHovered || isMobileOpen) && (
                   <span className="menu-item-text">{nav.name}</span>
                 )}
-                {nav.showPendingProposals && (isExpanded || isHovered || isMobileOpen) && <PendingProposalsBadge />}
               </Link>
             )
           )}

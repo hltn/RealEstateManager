@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -33,7 +34,8 @@ import { useAuth } from '../hooks/useAuth';
 import { MultiChoiceChips } from '@crm/components/form/MultiChoiceChips';
 import { crmKeys } from '@crm/api';
 import { UserRole, UserStatus } from '../types/user';
-import { ROLE_OPTIONS, isSameSet, normalizeRoles, rolesOf, withRoles } from '../utils/userRoles';
+import { ROLE_OPTIONS, hasCrmRole, isSameSet, normalizeRoles, rolesOf, withRoles } from '../utils/userRoles';
+import { buildUserAiTokensPath } from '@crm/workflows/links';
 import type { UserListItem, CreateUserPayload, UpdateUserPayload } from '../types/user';
 import { DEFAULT_PAGE_SIZE } from '../types/pagination';
 
@@ -79,6 +81,7 @@ const handleMutationError = (error: unknown, fallback: string): void => {
 };
 
 const UserManagementScreen: React.FC = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user: currentUser, clearAuth, setUser } = useAuth();
 
@@ -413,6 +416,17 @@ const UserManagementScreen: React.FC = () => {
                           >
                             Sửa
                           </button>
+                          {/* Chỉ tài khoản có vai trò CRM mới có token AI (EDITOR thuần bị backend từ chối). */}
+                          {hasCrmRole(user) && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(buildUserAiTokensPath(user._id))}
+                            aria-label={`Token AI của ${user.displayName}`}
+                            className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+                          >
+                            Token AI
+                          </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleToggleStatus(user)}
