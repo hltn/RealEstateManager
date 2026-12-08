@@ -9,6 +9,7 @@
  * tài khoản nhiều role/nhiều nhóm, khách đã XÓA MỀM (bình thường / đã ẩn danh hóa / xóa vĩnh viễn dở dang), đề nghị tham gia nhóm
  * chăm sóc (v1.0.5: đã bỏ luồng xin tham gia nên không còn đề nghị mẫu), khách CHƯA CÓ SĐT, khách TRÙNG SĐT với khách khác (cho phép từ v1.0.5), mã khách `KH-xxxxxx` theo thứ tự seed, lịch hẹn có dự án / đã hủy / đã hoàn thành kèm kết quả, thông báo trong app cho từng tài khoản mẫu.
  */
+import { isContactLog } from '@crm/lib/careLogs';
 import { formatCustomerCode } from '@crm/lib/customerCode';
 import { addDaysToDateKey, getVnTodayKey, vnDateTimeToIso } from '@crm/lib/dateTime';
 import {
@@ -20,6 +21,7 @@ import {
   getPrimaryUserId,
 } from '@crm/lib/customerRules';
 import type { Appointment, CareLog, CareTeamRequest, CriterionKey, Customer, PersonaValue, StoredNotification } from '@crm/types/crm';
+import { DEFAULT_AGENT_CARE, type CareWorkflow, type CareWorkflowVersion, type CustomerWorkflowProgress } from '@crm/workflows/types';
 import { PERSONA_FIELDS } from './personaFields';
 import { SEED_USERS } from './seedCatalogs';
 
@@ -112,6 +114,7 @@ const buildCustomer = (seed: CustomerSeed, at: AtFn, sequence: number): Customer
     notes: seed.notes ?? '',
     lastCareLogAt: null,
     nextAppointmentAt: null,
+    agentCare: { ...DEFAULT_AGENT_CARE },
     searchText: buildSearchText({ fullName: seed.fullName, phone: seed.phone, email: seed.email, customerCode: formatCustomerCode(sequence) }),
     createdAt,
     createdBy: creatorId,
@@ -140,6 +143,9 @@ export interface SeedData {
   careLogs: CareLog[];
   appointments: Appointment[];
   careTeamRequests: CareTeamRequest[];
+  workflows: CareWorkflow[];
+  workflowVersions: CareWorkflowVersion[];
+  workflowProgress: CustomerWorkflowProgress[];
   /** CCCD đầy đủ của dữ liệu mẫu -> nạp vào kho mô phỏng (không lưu trong hồ sơ). */
   nationalIds: Record<string, string>;
 }
@@ -423,7 +429,8 @@ export const buildSeedData = (now: Date = new Date()): SeedData => {
   // Phi chuẩn hoá giống backend: lần chăm sóc gần nhất + lịch hẹn sắp tới gần nhất + ngày cập nhật cuối.
   const nowValue = now.toISOString();
   const enrichedCustomers = customers.map((customer) => {
-    const lastLog = careLogs.filter((item) => item.customerId === customer.id).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0];
+    // Nhật ký AGENT_NOTICE (agent ghi vết) không phải lần liên hệ nên không tính vào lastCareLogAt.
+    const lastLog = careLogs.filter((item) => item.customerId === customer.id && isContactLog(item)).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0];
     const nextAppointment = appointments
       .filter((item) => item.customerId === customer.id && item.status === 'SCHEDULED' && item.startAt >= nowValue)
       .sort((a, b) => a.startAt.localeCompare(b.startAt))[0];
@@ -441,7 +448,7 @@ export const buildSeedData = (now: Date = new Date()): SeedData => {
   // v1.0.5: backend đã bỏ luồng xin tham gia nhóm chăm sóc -> không còn đề nghị mẫu (mảng giữ lại cho dữ liệu lưu cũ).
   const careTeamRequests: CareTeamRequest[] = [];
 
-  return { customers: enrichedCustomers, careLogs, appointments, careTeamRequests, nationalIds };
+  return { customers: enrichedCustomers, careLogs, appointments, careTeamRequests, nationalIds, workflows: [], workflowVersions: [], workflowProgress: [] };
 };
 
 /**

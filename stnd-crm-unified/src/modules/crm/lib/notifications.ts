@@ -10,6 +10,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   CARE_LOG_ADDED: 'Nhật ký mới',
   STALE_CUSTOMER: 'Khách lâu chưa chăm sóc',
   CUSTOMER_OCCASION: 'Dịp đặc biệt',
+  WORKFLOW_NOTICE: 'Nhắc theo workflow',
   CARE_TEAM_JOIN_REQUESTED: 'Đề nghị tham gia',
   CARE_TEAM_JOIN_RESOLVED: 'Kết quả đề nghị',
   IMPORT_COMPLETED: 'Nhập file xong',

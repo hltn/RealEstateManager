@@ -13,6 +13,7 @@
  */
 import { PERSONA_FIELDS } from '@crm/data/personaFields';
 import { getAppointmentAssigneeIds } from '@crm/lib/appointmentAssignees';
+import { isContactLog } from '@crm/lib/careLogs';
 import { getIdleDays, getListGroupOfStatus, getPrimaryUserId, isInCareTeam, isStaleCustomer } from '@crm/lib/customerRules';
 import { maskPhoneDisplay } from '@crm/lib/phone';
 import { toProjectLabel } from '@crm/lib/projectRules';
@@ -75,7 +76,7 @@ const toTaskCustomer = (state: CrmDataState, customer: Customer): DailyTask['cus
 });
 
 const getLastCareLog = (state: CrmDataState, customerId: string): DailyTask['lastCareLog'] => {
-  const log = state.careLogs.filter((item) => item.customerId === customerId).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0];
+  const log = state.careLogs.filter((item) => item.customerId === customerId && isContactLog(item)).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0];
   if (!log) return null;
   return { occurredAt: log.occurredAt, excerpt: log.content.length > EXCERPT_LENGTH ? `${log.content.slice(0, EXCERPT_LENGTH)}…` : log.content };
 };

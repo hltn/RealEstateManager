@@ -245,7 +245,46 @@ export interface WorkflowUploadPreview {
 
 export type WorkflowUploadResult =
   | { ok: true; preview: WorkflowUploadPreview }
-  | { ok: false; code: WorkflowErrorCode; httpStatus: 415 | 422; errors: ValidationError[]; hint?: string; warnings?: WorkflowWarning[] };
+  | { ok: false; code: WorkflowErrorCode; httpStatus: 415 | 422; errors: ValidationError[]; hint?: string; warnings?: WorkflowWarning[] }
+  /** Upload bản mới cho workflow không phải của mình / không tồn tại: 404 (workflow là riêng tư theo chủ, kể cả Quản trị). */
+  | { ok: false; code: 'WORKFLOW_NOT_FOUND'; httpStatus: 404; errors: ValidationError[] };
+
+// ---------------------------------------------------------------------------
+// Kết quả cho UI (hook useWorkflows / useWorkflow / useWorkflowVersion)
+// ---------------------------------------------------------------------------
+
+/** Một dòng của danh sách "Workflow của tôi". */
+export interface WorkflowSummary extends CareWorkflow {
+  /** Số nút của bản mới nhất (nháp nếu chưa công bố bản nào). */
+  nodeCount: number;
+  versionCount: number;
+  /** Các số hiệu bản đã công bố (tăng dần). */
+  publishedVersions: number[];
+  /** Số hiệu bản nháp đang chờ công bố (xem trước), `null` nếu không có. */
+  draftVersion: number | null;
+  /** Số khách đang được theo dõi bằng workflow này (mọi bản). */
+  watchingCount: number;
+}
+
+/** Bản tóm tắt (không kèm nút/cạnh) để liệt kê bản của 1 workflow. */
+export interface WorkflowVersionSummary {
+  id: string;
+  version: number;
+  status: WorkflowVersionStatus;
+  nodeCount: number;
+  edgeCount: number;
+  warnings: WorkflowWarning[];
+  createdAt: string;
+  publishedAt: string | null;
+  /** Số khách đang chạy đúng bản này. */
+  watchingCount: number;
+}
+
+export interface WorkflowDetail {
+  workflow: CareWorkflow;
+  versions: WorkflowVersionSummary[];
+  watchingCount: number;
+}
 
 // ---------------------------------------------------------------------------
 // Kết quả cho UI (hook useCustomerWorkflow)
@@ -280,6 +319,8 @@ export interface CustomerWorkflowView {
   canAct: boolean;
   /** Lý do khi `canEdit`=false (hiện dưới nút bị khóa). */
   readOnlyReason: string | null;
+  /** Các tiến độ đã đóng của khách (mới đóng trước) — tra cứu "trước đây chạy bản nào, tới nút nào". */
+  closedProgress: CustomerWorkflowProgress[];
 }
 
 // ---------------------------------------------------------------------------

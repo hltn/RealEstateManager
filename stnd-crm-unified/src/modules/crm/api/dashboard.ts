@@ -2,6 +2,7 @@
  * Thống kê Dashboard (X6 — 05 §2.13 `GET /crm/dashboard/summary | breakdowns | assignee-stats`), tính THẬT từ dữ liệu
  * khách trong phạm vi quyền. Bộ lọc thời gian áp cho dữ liệu khách theo ngày tạo hoặc ngày cập nhật cuối (giờ VN).
  */
+import { isContactLog } from '@crm/lib/careLogs';
 import { getListGroupOfStatus, getProgressPercent, isInCareTeam, isStaleCustomer, LIST_GROUP_LABELS } from '@crm/lib/customerRules';
 import { toVnDateKey } from '@crm/lib/dateTime';
 import { toProjectLabel } from '@crm/lib/projectRules';
@@ -175,7 +176,7 @@ export const getAssigneeStats = (state: CrmDataState, actor: CrmActor, query: Da
         user: { id: user.id, label: user.fullName },
         primaryCount: primary.length,
         memberCount: member.length,
-        careLogCount: state.careLogs.filter((log) => log.authorId === user.id && ids.has(log.customerId)).length,
+        careLogCount: state.careLogs.filter((log) => log.authorId === user.id && ids.has(log.customerId) && isContactLog(log)).length,
         averageProgress: average(primary.map((customer) => getProgressPercent(customer.criteria))),
       };
     })

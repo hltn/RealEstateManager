@@ -34,6 +34,9 @@ export const createSeedDataState = (now: Date = new Date()): CrmDataState => {
     careTeamRequests: seed.careTeamRequests,
     auditLogs: [],
     notifications: buildSeedNotifications(now),
+    workflows: seed.workflows,
+    workflowVersions: seed.workflowVersions,
+    workflowProgress: seed.workflowProgress,
   };
 };
 
@@ -51,6 +54,9 @@ export const createEmptyDataState = (): CrmDataState => ({
   careTeamRequests: [],
   auditLogs: [],
   notifications: [],
+  workflows: [],
+  workflowVersions: [],
+  workflowProgress: [],
 });
 
 export interface CreateCrmStoreOptions {
@@ -84,6 +90,9 @@ const pickData = (state: CrmState): CrmDataState => ({
   careTeamRequests: state.careTeamRequests,
   auditLogs: state.auditLogs,
   notifications: state.notifications,
+  workflows: state.workflows,
+  workflowVersions: state.workflowVersions,
+  workflowProgress: state.workflowProgress,
 });
 
 export const createCrmStore = ({ initialData, initialSession, shouldPersist: shouldPersistOption = true, onPersistError }: CreateCrmStoreOptions = {}): CrmStore => {

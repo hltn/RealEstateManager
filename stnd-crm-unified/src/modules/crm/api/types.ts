@@ -3,8 +3,11 @@
  * UI chỉ làm việc với các kiểu này; mapper ở `api/http/*` đổi response thô của backend sang các kiểu này.
  */
 import type { CustomerFilters } from '@crm/types/app';
+import type { CustomerAgentCare } from '@crm/workflows/types';
 import type {
   AppointmentStatus,
+  CareLogSource,
+  CareLogWorkflowRef,
   AppointmentType,
   CareTeamRole,
   ContactChannel,
@@ -85,6 +88,8 @@ export interface CustomerListItem {
   careTeamSize: number;
   nextAppointmentAt: string | null;
   lastCareLogAt: string | null;
+  /** Chăm sóc theo workflow của khách (bản tóm tắt để hiện cột/lọc; chi tiết ở `useCustomerWorkflow`). */
+  agentCare: CustomerAgentCare;
   lastUpdatedAt: string;
   /** Chỉ có ở chi tiết; danh sách của backend không trả `createdAt`. */
   createdAt?: string;
@@ -270,7 +275,9 @@ export interface CareLogView {
   contactChannel: ContactChannel;
   contactResult: Ref | null;
   nextAction: NextAction | null;
-  source: 'MANUAL' | 'IMPORT' | 'SYSTEM';
+  source: CareLogSource;
+  /** Có ở nhật ký `AGENT_NOTICE`: nút workflow dòng này nói tới (link sâu). */
+  workflowRef: CareLogWorkflowRef | null;
   /** Ảnh đính kèm: `src` là URL có chữ ký (hết hạn 15 phút), không phải dữ liệu nhúng. */
   images: GalleryImage[];
   attachmentIds: string[];

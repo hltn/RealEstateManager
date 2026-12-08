@@ -9,6 +9,8 @@
  * tham chiếu danh mục/người dùng luôn bằng id (không lưu tên).
  */
 
+import type { CustomerAgentCare } from '@crm/workflows/types';
+
 // ---------------------------------------------------------------------------
 // Người dùng, nhóm, phân quyền (04 §4.1)
 // ---------------------------------------------------------------------------
@@ -314,8 +316,11 @@ export interface Customer {
   shouldRemindOccasions: boolean;
   /** Ghi chú chung. */
   notes: string;
+  /** Lần cuối có người liên hệ khách. KHÔNG tính nhật ký `AGENT_NOTICE` (agent ghi vết, không phải lần chăm sóc thật). */
   lastCareLogAt: string | null;
   nextAppointmentAt: string | null;
+  /** Chăm sóc theo workflow (watch + workflow + bản + tự gửi). Chỉ người chăm chính đổi được; mặc định tắt. */
+  agentCare: CustomerAgentCare;
   /** Chuỗi bỏ dấu + biến thể SĐT để tìm kiếm (không hiển thị, backend không trả ra API). */
   searchText: string;
   createdAt: string;
@@ -362,6 +367,15 @@ export interface GalleryImage {
   caption: string;
 }
 
+export type CareLogSource = 'MANUAL' | 'IMPORT' | 'SYSTEM' | 'AGENT_NOTICE';
+
+/** Nút workflow mà một dòng nhật ký `AGENT_NOTICE` nói tới (để link sâu tới nút). */
+export interface CareLogWorkflowRef {
+  workflowId: string;
+  version: number;
+  nodeCode: string;
+}
+
 export interface CareLog {
   id: string;
   customerId: string;
@@ -373,7 +387,10 @@ export interface CareLog {
   contactChannel: ContactChannel;
   contactResultId: string | null;
   nextAction: NextAction | null;
-  source: 'MANUAL' | 'IMPORT' | 'SYSTEM';
+  /** `AGENT_NOTICE`: dòng vết do agent ghi khi đi qua một nút workflow; không tính là lần liên hệ khách và không sửa/xóa được. */
+  source: CareLogSource;
+  /** Chỉ có ở nhật ký `AGENT_NOTICE`. */
+  workflowRef?: CareLogWorkflowRef;
   images?: GalleryImage[];
   /** [Prototype] Lần sửa cuối (ISO); null/thiếu = chưa sửa. */
   editedAt?: string | null;

@@ -66,4 +66,6 @@ export interface CustomerFilters {
   updatedTo: string;
   occupation: string;
   tagIds: string[];
+  /** Lọc theo chăm sóc theo workflow: true = chỉ khách đang theo dõi, false = chỉ khách chưa. Thiếu = không lọc. (Tham số `agentCare` của API, spec 03 §3.3.) */
+  agentCare?: boolean;
 }

@@ -32,6 +32,8 @@ import { nextCustomerCode } from '@crm/lib/customerCode';
 import { createEmptyProject, diffProject, getFirstProjectError, getProjectErrors, isProjectCodeTaken, isValidProjectCode, normalizeProject } from '@crm/lib/projectRules';
 import { hasTeamRole, normalizeRoles, highestRole } from '../../../utils/userRoles';
 import { normalizeVietnamese } from '@crm/lib/text';
+import { DEFAULT_AGENT_CARE } from '@crm/workflows/types';
+import { createWorkflowCore } from './workflowWrite';
 import type { CatalogKind, CrmAction, CrmState, CustomerPatch, MutationMeta } from '@crm/store/crmReducer';
 import type {
   AccountRole,
@@ -717,6 +719,7 @@ const createCore = ({ getState, dispatch, getActor, now = () => new Date(), gene
       notes: '',
       lastCareLogAt: null,
       nextAppointmentAt: null,
+      agentCare: { ...DEFAULT_AGENT_CARE },
       searchText: buildSearchText({ fullName, phone, email: input.email, customerCode }),
       createdAt: mutationMeta.now,
       createdBy: actor.userId,
@@ -1363,7 +1366,20 @@ const createCore = ({ getState, dispatch, getActor, now = () => new Date(), gene
     return ok({ succeeded, failed });
   };
 
+  // Workflow chăm sóc (upload/công bố/lưu trữ + theo dõi trên khách): logic ở `workflowWrite.ts`, dùng chung bộ giúp đỡ của file này.
+  const workflowCore = createWorkflowCore({
+    getState,
+    dispatch,
+    getActor,
+    now,
+    generateId,
+    loadCustomer: (customerId) => loadForUpdate(customerId),
+    notify,
+    nameOf,
+  });
+
   return {
+    ...workflowCore,
     // Khách
     createCustomer,
     updateCustomer,

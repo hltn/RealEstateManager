@@ -18,6 +18,7 @@ import {
   maskNationalId,
 } from '@crm/lib/customerRules';
 import { getAppointmentAssigneeIds } from '@crm/lib/appointmentAssignees';
+import { isContactLog } from '@crm/lib/careLogs';
 import { toVnDateKey } from '@crm/lib/dateTime';
 import { toProjectLabel } from '@crm/lib/projectRules';
 import { getPhoneSearchVariants, maskPhoneDisplay, normalizePhone } from '@crm/lib/phone';
@@ -104,6 +105,7 @@ export const toListItem = (state: CrmDataState, customer: Customer): CustomerLis
     careTeamSize: customer.careTeam.length,
     nextAppointmentAt: customer.nextAppointmentAt,
     lastCareLogAt: customer.lastCareLogAt,
+    agentCare: customer.agentCare,
     lastUpdatedAt: customer.lastUpdatedAt,
     createdAt: customer.createdAt,
     personaCompleteness: customer.personaCompleteness,
@@ -168,6 +170,7 @@ export const matchesCustomerFilters = (customer: Customer, filters: Partial<Cust
     if (!occupation.includes(normalizeVietnamese(filters.occupation))) return false;
   }
   if (hasAny(filters.tagIds) && !filters.tagIds.every((tagId) => customer.tagIds.includes(tagId))) return false;
+  if (filters.agentCare !== undefined && customer.agentCare.enabled !== filters.agentCare) return false;
   return true;
 };
 
@@ -253,7 +256,7 @@ export const findAccessibleCustomer = (state: CrmDataState, actor: CrmActor, cus
 
 /** Gợi ý bước tiếp theo thật: bước tiếp theo đang chờ của nhật ký mới nhất + gợi ý của kết quả liên hệ. */
 const getNextActionSuggestions = (state: CrmDataState, customerId: string): string[] => {
-  const logs = state.careLogs.filter((log) => log.customerId === customerId).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  const logs = state.careLogs.filter((log) => log.customerId === customerId && isContactLog(log)).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
   const pending = logs.find((log) => log.nextAction && !log.nextAction.completedAt && log.nextAction.suggestion.trim());
   const latestResult = logs[0]?.contactResultId ? state.catalogs.contactResults.find((item) => item.id === logs[0].contactResultId) : undefined;
   return [...new Set([pending?.nextAction?.suggestion.trim(), latestResult?.suggestionText.trim()].filter((text): text is string => Boolean(text)))];
@@ -360,6 +363,7 @@ const toCareLogView = (state: CrmDataState, actor: CrmActor, log: CareLog, prima
     contactResult: result ? { id: result.id, label: result.label } : null,
     nextAction: log.nextAction,
     source: log.source,
+    workflowRef: log.workflowRef ?? null,
     images: log.images ?? [],
     attachmentIds: [],
     editedAt: log.editedAt ?? null,
