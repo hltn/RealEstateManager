@@ -64,14 +64,50 @@ export interface WorkflowEdge {
   condition?: WorkflowCondition;
 }
 
+/**
+ * Dạng NHẬP của file JSON (spec 3.2): các trường danh sách/`order`/`condition.code` được bỏ trống, backend chuẩn hóa
+ * (mảng rỗng, `order` = vị trí cạnh, mã điều kiện sinh `<from>.C<n>`) trước khi lưu thành `WorkflowNode`/`WorkflowEdge`.
+ */
+export interface WorkflowTemplateInput {
+  code: string;
+  text: string;
+  placeholders?: string[];
+}
+export interface WorkflowConditionInput {
+  code?: string;
+  text: string;
+  afterMinutes?: number;
+  afterDays?: number;
+}
+export interface WorkflowNodeInput {
+  code: string;
+  title: string;
+  kind: NodeKind;
+  stage?: string;
+  goal?: string;
+  steps?: string[];
+  templates?: WorkflowTemplateInput[];
+  notes?: string;
+  situations?: string[];
+  dayOffset?: number;
+  channel?: string;
+}
+export interface WorkflowEdgeInput {
+  from: string;
+  to: string;
+  label: string;
+  order?: number;
+  condition?: WorkflowConditionInput;
+}
+
 /** File JSON người dùng tải lên (spec 3.2). `schemaVersion` bắt buộc = 1. */
 export interface CareWorkflowFile {
   schemaVersion: typeof WORKFLOW_SCHEMA_VERSION;
   name: string;
   description?: string;
   startNode: string;
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
+  nodes: WorkflowNodeInput[];
+  edges: WorkflowEdgeInput[];
 }
 
 // ---------------------------------------------------------------------------
