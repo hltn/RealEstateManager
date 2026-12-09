@@ -111,7 +111,7 @@ export const TOOLS = [
   {
     name: 'list_customers',
     description:
-      'Danh sách khách hàng (tìm/lọc/sắp xếp, phân trang). Chỉ trả SĐT đã che (phoneMasked). Phạm vi theo quyền của tài khoản dịch vụ.',
+      'Danh sách khách hàng (tìm/lọc/sắp xếp, phân trang). Chỉ trả SĐT đã che (phoneMasked). Phạm vi theo quyền của chủ token.',
     scope: 'READ',
     method: 'GET',
     path: '/crm/customers',
@@ -401,7 +401,7 @@ export const TOOLS = [
       'Trong `content` PHẢI nói rõ đây là bước nào của quy trình chăm sóc và liên quan nhân viên nào (ví dụ "Bước 2, gọi lại sau tư vấn, anh Nam đã hẹn xem nhà"), ' +
       'chỉ ghi điều đã xảy ra hoặc đã được xác nhận, không bịa. KHÔNG đưa mật khẩu, token, CCCD hay số điện thoại đầy đủ vào nội dung. ' +
       'Không có cách sửa hay xóa nhật ký bằng tool này: ghi nhầm thì báo người phụ trách xử lý trên Admin App. ' +
-      'Chỉ ghi được cho khách mà tài khoản dịch vụ có quyền chăm sóc, ngược lại backend trả 404/403. ' +
+      'Chỉ ghi được cho khách mà chủ token có quyền chăm sóc, ngược lại backend trả 404/403. ' +
       'Gọi lại cùng `idempotencyKey` thì KHÔNG tạo bản ghi thứ hai.',
     scope: 'WRITE_CARE_LOG',
     method: 'POST',
@@ -440,7 +440,7 @@ export const TOOLS = [
     description:
       'TẠO một nhắc việc gửi cho MỘT nhân viên về một khách vào giờ `remindAt` (Giai đoạn 1: AI chỉ NHẮC nhân viên). ' +
       'Tool này CHỈ thông báo cho nhân viên: KHÔNG tạo nhật ký chăm sóc, KHÔNG sửa khách, KHÔNG nhắn tin cho khách. ' +
-      'Người nhận `assigneeUserId` phải đang thuộc nhóm chăm sóc của khách (hoặc là quản lý nhóm chủ), đang hoạt động và không phải tài khoản dịch vụ; ' +
+      'Người nhận `assigneeUserId` phải đang thuộc nhóm chăm sóc của khách (hoặc là quản lý nhóm chủ), đang hoạt động; ' +
       'lấy id từ get_care_team hoặc list_customer_assignees, không đoán. Không nhắc được chính tài khoản AI hay Admin ngoài nhóm. ' +
       `\`message\` là một dòng văn bản thuần tối đa ${REMINDER_MESSAGE_MAX_LENGTH} ký tự, nói rõ việc cần làm; KHÔNG đưa mật khẩu, token, CCCD hay số điện thoại đầy đủ. ` +
       `\`remindAt\` là ISO 8601 UTC ở tương lai, không quá ${REMINDER_MAX_HORIZON_DAYS} ngày tới. ` +

@@ -11,7 +11,7 @@ description: Hướng dẫn AI agent dùng MCP server "real-estate" (CRM bất �
 - AI **không tự đổi** tình trạng, tiêu chí hay lịch hẹn của khách. Muốn thay đổi những thứ đó thì nhắc nhân viên (`create_reminder`) để họ tự làm trên Admin App.
 - Chỉ có hai thứ AI ghi trực tiếp: nhật ký chăm sóc (`create_care_log`) và nhắc việc cho nhân viên (`create_reminder`). Cả hai **không sửa, không xóa được** sau khi tạo. Ghi sai thì báo người phụ trách xử lý trên Admin App.
 - Không có tool tạo khách, xóa gì, xem số điện thoại đầy đủ, CCCD, đổi tình trạng/tiêu chí khách, đặt lịch hẹn. Đừng tìm cách vòng qua (gọi REST trực tiếp, đoán số). Việc nào ngoài khả năng thì nói thẳng với người dùng.
-- Quyền dữ liệu của AI đúng bằng quyền của tài khoản dịch vụ gắn với token. Khách ngoài phạm vi trả 404 hoặc không xuất hiện trong danh sách.
+- Quyền dữ liệu của AI đúng bằng quyền của chủ token (tài khoản đã tạo token). Khách ngoài phạm vi trả 404 hoặc không xuất hiện trong danh sách.
 
 ## Chọn tool theo ý định
 
@@ -40,9 +40,9 @@ description: Hướng dẫn AI agent dùng MCP server "real-estate" (CRM bất �
 |---|---|---|
 | `AGENT_SCOPE_DENIED` (403) | Credential không có scope cho thao tác này | Dừng, báo người dùng, không thử lại |
 | 404 trên một khách | Khách không tồn tại hoặc ngoài phạm vi của AI | Báo, không đoán id khác |
-| `list_customers` trả rỗng khi chắc chắn có khách | Tài khoản dịch vụ chưa được thêm vào nhóm | Báo Admin kiểm tra nhóm của tài khoản AI |
+| `list_customers` trả rỗng khi chắc chắn có khách | Chủ token không phải Quản lý nhóm và chưa ở care team của khách nào | Báo người dùng kiểm tra vai trò/nhóm của chủ token |
 | `AI_REMINDER_LIMIT_EXCEEDED` (409) | Đã có 3 nhắc AI đang chờ cho cùng khách và người nhận | Không tạo thêm, báo người dùng |
-| 429 | Hết hạn mức theo giờ của credential | Dừng việc ghi, báo người dùng, thử lại sau |
+| 429 | Hết hạn mức theo giờ của token | Dừng việc ghi, báo người dùng, thử lại sau |
 | `IDEMPOTENCY_IN_PROGRESS` (409) | Yêu cầu cùng khóa còn đang xử lý | Chờ ít giây rồi gọi lại với cùng khóa |
 | Lỗi 4xx khác | Dữ liệu sai | Sửa đầu vào theo thông điệp, không lặp lại y nguyên |
 | Lỗi mạng/5xx | Sự cố tạm | Tool đã tự thử lại; báo người dùng nếu vẫn lỗi |

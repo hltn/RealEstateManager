@@ -3,27 +3,6 @@
  "openapi": "3.0.0",
  "title": "Real Estate API",
  "paths": {
-  "/api/v1/agent-credentials": {
-   "get": {
-    "query": [
-     "limit",
-     "page"
-    ]
-   },
-   "post": {
-    "query": []
-   }
-  },
-  "/api/v1/agent-credentials/{id}/revoke": {
-   "post": {
-    "query": []
-   }
-  },
-  "/api/v1/agent-credentials/{id}/rotate": {
-   "post": {
-    "query": []
-   }
-  },
   "/api/v1/auth/agent-tokens/exchange": {
    "post": {
     "query": []
@@ -736,6 +715,40 @@
     "query": []
    }
   },
+  "/api/v1/me/agent-tokens": {
+   "get": {
+    "query": [
+     "limit",
+     "page"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/me/agent-tokens/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/me/agent-tokens/{id}/disable": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/me/agent-tokens/{id}/enable": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/me/agent-tokens/{id}/rotate": {
+   "post": {
+    "query": []
+   }
+  },
   "/api/v1/news-manager/analyze": {
    "post": {
     "query": []
@@ -1079,6 +1092,40 @@
   },
   "/api/v1/users/{id}/teams": {
    "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{userId}/agent-tokens": {
+   "get": {
+    "query": [
+     "limit",
+     "page"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{userId}/agent-tokens/{id}": {
+   "patch": {
+    "query": []
+   },
+   "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{userId}/agent-tokens/{id}/disable": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{userId}/agent-tokens/{id}/enable": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/users/{userId}/agent-tokens/{id}/rotate": {
+   "post": {
     "query": []
    }
   }

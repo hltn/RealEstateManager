@@ -6,7 +6,7 @@ thông qua REST API của `RealEstateBackendApp`. Hiện có 19 tool đọc và 
 Không có DELETE, PUT, PATCH, và AI không tự đổi tình trạng, tiêu chí hay lịch hẹn của khách.
 
 Gói này là anh em với `RealEstateBackendApp`, không đụng vào backend hay `RealEstateApp`. Nó chỉ là một client của
-backend: mọi quyền hạn vẫn do backend quyết định theo user dịch vụ của Agent credential.
+backend: mọi quyền hạn vẫn do backend quyết định theo tài khoản **chủ token** (token AI thuộc về một tài khoản).
 
 ## Cách hoạt động
 
@@ -17,11 +17,12 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
                          '--> lọc đầu ra (sanitize) trước khi trả cho AI
 ```
 
-- Mỗi người dùng/harness có **một Agent credential riêng** (`POST /api/v1/agent-credentials`, chỉ Admin). Token dạng
-  `rem_...` hiện đúng một lần lúc tạo. Không có token dùng chung toàn cục.
+- Token AI **thuộc về một tài khoản**: chủ tự tạo ở `POST /api/v1/me/agent-tokens` (mỗi tài khoản tối đa 10 token, tên
+  không trùng), hoặc Admin tạo hộ ở `POST /api/v1/users/:userId/agent-tokens`. Token dạng `rem_...` hiện đúng một lần lúc
+  tạo. AI chạy bằng **danh tính và vai trò của chủ token**, giới hạn thêm bởi scope của token. Không có token dùng chung toàn cục.
 - Tool khai báo trong một bảng duy nhất `src/tools.ts` (tên, mô tả, scope, GET, đường dẫn, tham số zod). Một hàm thực thi
   chung `src/execute.ts` chạy mọi tool. Tool viết tay, không sinh tự động từ OpenAPI.
-- Tool đọc cần scope `READ`, `create_care_log` cần `WRITE_CARE_LOG`, `create_reminder` cần `PROPOSE`; credential thiếu scope thì tool trả lỗi
+- Tool đọc cần scope `READ`, `create_care_log` cần `WRITE_CARE_LOG`, `create_reminder` cần `PROPOSE`; token thiếu scope thì tool trả lỗi
   `MCP_SCOPE_DENIED` mà không gọi backend.
 
 ## Danh sách tool (21: 19 đọc + 2 ghi)
@@ -46,28 +47,29 @@ mô hình: ghi rõ trong `content` đây là **bước nào của quy trình ch�
 mật khẩu, token hay bí mật**, và nhật ký **không sửa, không xóa được** nên phải viết đúng ngay lần đầu. Nội dung chứa
 chuỗi giống token `rem_...` hoặc JWT bị chặn trước khi gọi backend.
 
-**Ai là tác giả.** Nhật ký ghi tác giả là **user dịch vụ của credential** (hiện tên `serviceUserDisplayName`), và dòng
-audit `CARE_LOG_CREATED` có nguồn `AI`, actor là user dịch vụ đó. Tác giả do backend lấy từ JWT, AI không tự khai
-được. Nguồn `AI` chỉ gán cho JWT của Agent credential: đăng nhập web thường mà gửi `X-Client-Type: ai` vẫn bị ghi là `WEB`.
+**Ai là tác giả.** Nhật ký ghi tác giả là **chủ token** (hiện tên hiển thị của chủ), và dòng audit `CARE_LOG_CREATED` có
+nguồn `AI`, actor là chủ token, kèm `agentCredentialId` + `agentCredentialName` để biết token nào đã làm thay chủ. Tác giả do
+backend lấy từ JWT, AI không tự khai được. Nguồn `AI` chỉ gán cho JWT của token AI: đăng nhập web thường mà gửi
+`X-Client-Type: ai` vẫn bị ghi là `WEB`.
 
 **Chống ghi trùng (idempotency).** Mọi lần gọi đều gửi header `X-Idempotency-Key`:
 - Không truyền `idempotencyKey`: MCP tự sinh một UUID cho mỗi lần gọi tool; mọi lần retry bên trong lần gọi đó dùng lại
   đúng khóa này, nên rớt mạng giữa chừng không tạo hai bản ghi.
 - Truyền `idempotencyKey` (8-100 ký tự `A-Za-z0-9._:-`): giữ nguyên. Harness nên truyền khóa riêng cho mỗi ý định ghi
-  và dùng lại đúng khóa đó khi tự thử lại. Cùng khóa, cùng khách, cùng user dịch vụ thì backend trả lại kết quả đã ghi
+  và dùng lại đúng khóa đó khi tự thử lại. Cùng khóa, cùng khách, cùng chủ token thì backend trả lại kết quả đã ghi
   (coi là thành công), không tạo bản mới.
 - Backend nhớ kết quả **5 phút** và chỉ nhớ lần thành công. Sau 5 phút cùng khóa sẽ ghi bản mới. Nếu một lời gọi cùng
   khóa đang chạy dở, backend trả 409 `IDEMPOTENCY_IN_PROGRESS`: hãy gọi lại sau với đúng khóa đó.
 - Tool trả kết quả lỗi thì khóa tự sinh không được trả về; muốn thử lại an toàn sau lỗi mạng hoặc 5xx, harness hãy tự
   truyền `idempotencyKey` ngay từ đầu.
 
-**Cần Admin thiết lập gì để AI ghi được** (đã kiểm chứng trên stack e2e):
-1. Tạo credential với `scopes: ["READ", "WRITE_CARE_LOG"]` (`READ` cần để đọc lại nhật ký bằng `list_care_logs`).
-   Credential chỉ có `WRITE_CARE_LOG` ghi được nhưng không đọc được gì.
-2. User dịch vụ phải **nằm trong phạm vi của khách** theo luật CRM: là Quản lý của nhóm của khách (có trong `managerIds`
-   của nhóm), **hoặc** nằm trong care team của khách (`POST /api/v1/crm/customers/:id/care-team/members`), **hoặc** là
-   người tạo khách. Chỉ khai `teamIds` (làm thành viên nhóm) là **chưa đủ**: backend trả 404 `CUSTOMER_NOT_FOUND`.
-   STAFF hay MANAGER ngoài phạm vi đều nhận 404 này và MCP chuyển nguyên lỗi.
+**Cần thiết lập gì để AI ghi được** (đã kiểm chứng trên stack e2e):
+1. Tạo token với `scopes: ["READ", "WRITE_CARE_LOG"]` (`READ` cần để đọc lại nhật ký bằng `list_care_logs`).
+   Token chỉ có `WRITE_CARE_LOG` ghi được nhưng không đọc được gì.
+2. **Chủ token** phải **nằm trong phạm vi của khách** theo luật CRM: là Quản lý của nhóm của khách, **hoặc** nằm trong
+   care team của khách (`POST /api/v1/crm/customers/:id/care-team/members`), **hoặc** là người tạo khách (Admin thấy tất cả).
+   Không còn bước cấu hình riêng cho AI: muốn AI thấy khách của nhóm thì chủ token phải là Quản lý của nhóm đó. Chủ token
+   ngoài phạm vi nhận 404 `CUSTOMER_NOT_FOUND` và MCP chuyển nguyên lỗi.
 3. Backend tự ép scope (claim `agentScopes` trong JWT, bảng `agent-scope-policy.ts`): gọi thẳng REST bằng JWT thiếu scope cũng bị 403 `AGENT_SCOPE_DENIED`.
 
 ## Tool ghi `create_reminder`
@@ -79,19 +81,19 @@ một khách vào giờ `remindAt`; **không** tạo nhật ký chăm sóc, **kh
 
 - Cần scope `PROPOSE`; **không cần** `READ`. Backend tự chặn theo scope: JWT không có `PROPOSE` gọi `POST /crm/reminders`
   nhận 403 `AGENT_SCOPE_DENIED`, và JWT chỉ có `PROPOSE` không gọi được route nào khác.
-- Người nhận phải thuộc care team của khách (hoặc là Quản lý nhóm chủ), đang hoạt động, không phải tài khoản dịch vụ;
-  nếu không backend trả 400 `USER_NOT_ASSIGNABLE`. User dịch vụ phải thấy được khách (như `create_care_log`), nếu không là 404.
+- Người nhận phải thuộc care team của khách (hoặc là Quản lý nhóm chủ), đang hoạt động;
+  nếu không backend trả 400 `USER_NOT_ASSIGNABLE`. Chủ token phải thấy được khách (như `create_care_log`), nếu không là 404.
 - Nhắc đi qua đường nhắc việc sẵn có: khi đến giờ, bộ gửi nhắc ghi thông báo cho người nhận qua `NotificationDispatcher`;
-  nội dung thông báo ghi rõ nguồn AI (tên user dịch vụ). Bản ghi nhắc có `source: AI`, `createdById`, `createdByName`, và audit
-  `REMINDER_CREATED` có nguồn `AI`.
+  nội dung thông báo ghi rõ nguồn AI. Bản ghi nhắc có `source: AI`, `createdById`/`createdByName` là chủ token, và audit
+  `REMINDER_CREATED` có nguồn `AI` kèm id + tên token.
 - Giới hạn: tối đa 3 nhắc AI đang chờ cho cùng (khách, người nhận) (409 `AI_REMINDER_LIMIT_EXCEEDED`); tối đa 20 yêu cầu mỗi
-  giờ cho mỗi credential (429 `RATE_LIMITED`).
+  giờ cho mỗi token (429 `RATE_LIMITED`).
 
 ## Biến môi trường
 
 | Biến | Chế độ | Ý nghĩa | Mặc định |
 |---|---|---|---|
-| `AGENT_TOKEN` | stdio | Token `rem_...` của credential (bắt buộc) | không có |
+| `AGENT_TOKEN` | stdio | Token AI `rem_...` (bắt buộc) | không có |
 | `BACKEND_URL` | cả hai | URL gốc API của backend | `http://localhost:3100/api/v1` |
 | `BACKEND_TIMEOUT_MS` | cả hai | Timeout mỗi lời gọi backend | `10000` |
 | `MCP_HTTP_HOST` | http | Địa chỉ lắng nghe | `127.0.0.1` |
@@ -115,16 +117,18 @@ BACKEND_URL=http://localhost:3100/api/v1 npm run start:http
 Lệnh khác: `npm test` (vitest, chạy offline), `npm run lint` (eslint + tsc), `npm run sync:openapi`,
 `npm run verify:e2e` (xem phần Kiểm chứng).
 
-## Cấp credential cho AI
+## Cấp token cho AI
 
-1. Admin đăng nhập, gọi `POST /api/v1/agent-credentials` với `name`, `serviceUserDisplayName`, `role` (`STAFF` hoặc
-   `MANAGER`), `teamIds`, `scopes` (`["READ"]` cho AI chỉ đọc, thêm `"WRITE_CARE_LOG"` để cho phép ghi nhật ký, `"PROPOSE"` để cho phép nhắc việc). Lưu `token` trả về ngay, sẽ không xem lại được.
-2. Quyền dữ liệu của AI đúng bằng quyền của user dịch vụ đó. Lưu ý đã gặp khi chạy thật: `role: MANAGER` cùng `teamIds`
-   chỉ làm user dịch vụ thành **thành viên** nhóm. Muốn AI thấy khách của cả nhóm, Admin phải thêm user dịch vụ
-   (`serviceUserId` trong response) vào `managerIds` của nhóm (`PATCH /api/v1/teams/:id`, gửi đủ danh sách Quản lý). Nếu
-   không, `list_customers` trả danh sách rỗng.
-3. Thu hồi: `POST /api/v1/agent-credentials/:id/revoke`. Lần đổi token kế tiếp bị 401. JWT đã cấp trước đó còn sống tối
-   đa `AGENT_ACCESS_EXPIRES_IN` của backend (mặc định 10 phút).
+1. Người dùng (STAFF, MANAGER hoặc ADMIN) đăng nhập, gọi `POST /api/v1/me/agent-tokens` với `name` (không trùng trong tài
+   khoản), `scopes` (`["READ"]` cho AI chỉ đọc, thêm `"WRITE_CARE_LOG"` để cho phép ghi nhật ký, `"PROPOSE"` để cho phép nhắc
+   việc), tùy chọn `description`, `expiresAt`, `rateLimit`. Lưu `token` trả về ngay, sẽ không xem lại được. Admin có thể tạo
+   hộ cho tài khoản khác ở `POST /api/v1/users/:userId/agent-tokens`.
+2. Quyền dữ liệu của AI đúng bằng quyền của chủ token (cộng thêm scope của token và danh sách route AI được phép gọi).
+   Muốn AI thấy khách của cả nhóm thì chủ token phải là Quản lý của nhóm; STAFF chỉ thấy khách trong phạm vi của STAFF.
+3. Quản lý: `GET /api/v1/me/agent-tokens` (danh sách của tôi), `PATCH /:id` (đổi tên/mô tả/scope/hạn), `POST /:id/rotate`
+   (đổi chuỗi token), `POST /:id/disable` rồi `/enable`, `DELETE /:id` (xóa mềm). Token tắt hoặc đã xóa: lần đổi token kế
+   tiếp bị 401. JWT đã cấp trước đó còn sống tối đa `AGENT_ACCESS_EXPIRES_IN` của backend (mặc định 10 phút).
+   Người khác (kể cả cùng vai trò) gọi vào token không phải của mình nhận 404.
 
 ## Nối vào harness
 Skill hướng dẫn AI dùng bộ tool này (chọn tool, quy tắc, xử lý lỗi, quy trình mẫu): `skills/realestate-crm-care/SKILL.md`.
@@ -198,9 +202,9 @@ AI không gọi cổng 3200 trực tiếp: `/mcp` nằm cùng domain với web a
 - `openapi.snapshot.json` sinh từ backend e2e thật bằng `npm run sync:openapi` (cần backend chạy với
   `CRM_SWAGGER_ENABLED=true`, JSON ở `/api/v1/docs-json`). Khi backend đổi route/query, chạy lại và xem diff.
 - `npm run verify:e2e`: dựng stack e2e cô lập của Admin App (Mongo tạm, Redis db 15, bucket e2e-*, backend :3100 có bật
-  Swagger), cập nhật snapshot, tạo credential thật, chạy MCP qua stdio và HTTP, kiểm credential bị thu hồi, thiếu scope,
-  không lộ phone đầy đủ, rồi dọn stack. Phần ghi chứng minh: (1) credential `READ`+`WRITE_CARE_LOG` tạo nhật ký hiện
-  trong `list_care_logs` với tác giả là user dịch vụ; (2) cùng khóa hai lần chỉ ra một bản ghi trong Mongo; (3) thiếu
-  `WRITE_CARE_LOG` bị chặn, không bản ghi nào; (4) audit `CARE_LOG_CREATED` nguồn `AI`, actor là user dịch vụ; (5) Admin
-  hay STAFF đăng nhập web gửi `X-Client-Type: ai` bị ghi `WEB`; (6) user dịch vụ ngoài phạm vi khách nhận 404 chuyển nguyên. Cần Docker + Redis + MinIO dev đã chạy
+  Swagger), cập nhật snapshot, tạo token AI thật (của mgr1/staff1/staff2), chạy MCP qua stdio và HTTP, kiểm token bị tắt/xóa, thiếu scope,
+  không lộ phone đầy đủ, rồi dọn stack. Phần ghi chứng minh: (1) token `READ`+`WRITE_CARE_LOG` tạo nhật ký hiện
+  trong `list_care_logs` với tác giả là chủ token; (2) cùng khóa hai lần chỉ ra một bản ghi trong Mongo; (3) thiếu
+  `WRITE_CARE_LOG` bị chặn, không bản ghi nào; (4) audit `CARE_LOG_CREATED` nguồn `AI`, actor là chủ token kèm id + tên token; (5) Admin
+  hay STAFF đăng nhập web gửi `X-Client-Type: ai` bị ghi `WEB`; (6) chủ token ngoài phạm vi khách nhận 404 chuyển nguyên. Cần Docker + Redis + MinIO dev đã chạy
   (`bash .claude/skills/verify-realestate-admin/scripts/infra-up.sh`) và đã `npm run build`.
