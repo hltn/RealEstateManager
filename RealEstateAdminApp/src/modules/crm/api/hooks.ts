@@ -711,3 +711,24 @@ export const useWorkflowNames = (): ReadonlyMap<string, string> => {
   const { data } = useWorkflows();
   return useMemo(() => (data.length === 0 ? EMPTY_WORKFLOW_NAMES : new Map(data.map((workflow) => [workflow.id, workflow.name]))), [data]);
 };
+
+/**
+ * Thao tác ghi workflow ở màn "Cài đặt workflow". Nhẹ như `useNotificationActions`: KHÔNG kéo danh mục (`useCrmApi` nạp dự án/trường chân dung
+ * mà màn này không dùng). Ghi xong luôn làm mới dữ liệu CRM, kể cả khi lỗi, để màn khớp với trạng thái thật ở máy chủ.
+ */
+export const useWorkflowActions = () => {
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const write = async <T,>(run: () => Promise<T>) => {
+      const result = await toResult(run);
+      await invalidateCrm(queryClient);
+      return result;
+    };
+    return {
+      uploadWorkflow: (file: File) => write(() => workflowApi.postWorkflow(file)),
+      uploadWorkflowVersion: (workflowId: string, file: File) => write(() => workflowApi.postWorkflowVersion(workflowId, file)),
+      publishWorkflow: (workflowId: string) => write(() => workflowApi.postWorkflowPublish(workflowId)),
+      archiveWorkflow: (workflowId: string) => write(() => workflowApi.postWorkflowArchive(workflowId)),
+    };
+  }, [queryClient]);
+};

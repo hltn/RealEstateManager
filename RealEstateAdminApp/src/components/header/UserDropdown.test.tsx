@@ -79,3 +79,24 @@ describe('UserDropdown: liên kết "Token AI"', () => {
     expect(screen.getByTestId('user-menu-ai-tokens')).toBeInTheDocument();
   });
 });
+
+describe('UserDropdown: liên kết "Cài đặt workflow"', () => {
+  it.each(['ADMIN', 'MANAGER', 'STAFF'])('%s có liên kết tới /account/workflows', (role) => {
+    setUser(role);
+    renderDropdown();
+    expect(screen.getByTestId('user-menu-workflows')).toHaveAttribute('href', '/account/workflows');
+  });
+
+  it('EDITOR thuần không có liên kết (không có vai trò CRM)', () => {
+    setUser('EDITOR');
+    renderDropdown();
+    expect(screen.queryByTestId('user-menu-workflows')).not.toBeInTheDocument();
+  });
+
+  it('cờ CRM tắt thì không có route nên cũng không có liên kết', () => {
+    crmFlag.isPrototypeEnabled = false;
+    setUser('STAFF');
+    renderDropdown();
+    expect(screen.queryByTestId('user-menu-workflows')).not.toBeInTheDocument();
+  });
+});

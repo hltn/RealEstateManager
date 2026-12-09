@@ -24,6 +24,7 @@ import HomeIndex from './components/auth/HomeIndex';
 // [Prototype] Module Quản lý khách hàng (CRM) — xem src/modules/crm
 import { CRM_FEATURE_FLAGS } from '@crm/config/featureFlags';
 import { buildCrmRoute, buildNotificationSettingsRoute, buildNotificationsRoute } from '@crm/crmRoute';
+import { buildAccountWorkflowsRoute } from '@crm/accountRoutes';
 
 /** Chặn route tin tức theo vai trò (EDITOR/ADMIN); vai trò CRM chuyển về /crm/today. */
 const NewsGuard = ({ children }: { children: ReactNode }) => (
@@ -57,6 +58,7 @@ function App() {
             {buildCrmRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
             {buildNotificationsRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
             {buildNotificationSettingsRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
+            {buildAccountWorkflowsRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
             {/* Token AI của chính tôi: mọi vai trò CRM (Admin/Manager/Staff); EDITOR thuần bị chặn */}
             <Route
               path="account/ai-tokens"

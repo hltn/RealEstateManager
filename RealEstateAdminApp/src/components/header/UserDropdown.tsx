@@ -4,7 +4,7 @@ import { CRM_FEATURE_FLAGS } from "@crm/config/featureFlags";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { useAuth } from "../../hooks/useAuth";
 import { hasCrmRole, rolesOf } from "../../utils/userRoles";
-import { ACCOUNT_AI_TOKENS_PATH } from "@crm/workflows/links";
+import { ACCOUNT_AI_TOKENS_PATH, ACCOUNT_WORKFLOWS_PATH } from "@crm/workflows/links";
 import { logout } from "../../api/auth.api";
 import toast from "react-hot-toast";
 
@@ -99,6 +99,19 @@ export default function UserDropdown() {
                 className="flex items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
               >
                 Cài đặt thông báo
+              </Link>
+            </li>
+          )}
+          {/* Route /account/workflows nằm sau cờ CRM như /notification-settings nên link cũng theo cờ đó. */}
+          {hasNotificationSettings && (
+            <li>
+              <Link
+                to={ACCOUNT_WORKFLOWS_PATH}
+                onClick={closeDropdown}
+                data-testid="user-menu-workflows"
+                className="flex items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+              >
+                Cài đặt workflow
               </Link>
             </li>
           )}

@@ -29,17 +29,15 @@ describe.each<LayoutDirection>(['TB', 'LR'])('layoutWorkflow (%s)', (direction) 
       expect(Number.isFinite(edge.labelX) && Number.isFinite(edge.labelY)).toBe(true);
     });
     expect(overlaps(layout)).toBe(0);
-    console.info(`[layout ${direction}] Simona ${graph.nodes.length} nút/${graph.edges.length} cạnh: ${layout.elapsedMs.toFixed(1)} ms, ${Math.round(layout.width)}x${Math.round(layout.height)} px`);
   });
 
-  it('đồ thị 200 nút có vòng: xếp xong, không đè, ghi thời gian', () => {
+  it('đồ thị 200 nút có vòng: xếp xong, không đè, đủ nhanh', () => {
     const graph = generateSampleGraph(200);
     expect(graph.nodes).toHaveLength(200);
     expect(graph.edges.length).toBeLessThanOrEqual(500);
     const layout = layoutWorkflow(graph, direction);
     expect(layout.nodes).toHaveLength(200);
     expect(overlaps(layout)).toBe(0);
-    console.info(`[layout ${direction}] 200 nút/${graph.edges.length} cạnh: ${layout.elapsedMs.toFixed(1)} ms, ${Math.round(layout.width)}x${Math.round(layout.height)} px`);
     // Phải đủ nhanh để xếp lại khi đổi hướng mà không giật.
     expect(layout.elapsedMs).toBeLessThan(3000);
   });
