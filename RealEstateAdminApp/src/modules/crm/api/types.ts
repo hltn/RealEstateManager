@@ -3,7 +3,7 @@
  * UI chỉ làm việc với các kiểu này; mapper ở `api/http/*` đổi response thô của backend sang các kiểu này.
  */
 import type { CustomerFilters } from '@crm/types/app';
-import type { CareLogSource, CareLogWorkflowRef, CustomerAgentCare } from '@crm/workflows/types';
+import type { AppointmentAiSource, CareLogSource, CareLogWorkflowRef, CustomerAgentCare } from '@crm/workflows/types';
 import type {
   AppointmentStatus,
   AppointmentType,
@@ -334,6 +334,8 @@ export interface AppointmentView {
   completedAt: string | null;
   outcome: string | null;
   createdBy: UserRef;
+  /** Có khi lịch do AI tạo ở bước hẹn gặp của workflow (nhãn "Tạo bởi AI"). Backend chưa trả trường này nên hiện chưa bao giờ có; thiếu/null = nhân viên tự tạo. */
+  aiSource?: AppointmentAiSource | null;
   /** Khóa lạc quan, gửi kèm khi sửa/đổi trạng thái. */
   version: number;
   /** Người gọi được sửa/đổi trạng thái lịch này: người tạo lịch hoặc Quản trị (FR-32; cờ do backend trả, không suy từ vai trò). */

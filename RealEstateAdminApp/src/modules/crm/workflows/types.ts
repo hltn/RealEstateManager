@@ -371,3 +371,14 @@ export interface WorkflowNoticeInfo {
   /** Nội dung cần nhắn khách (nút "Sao chép" chép đúng chuỗi này). */
   text: string;
 }
+
+/**
+ * Nguồn AI của một lịch hẹn (nút MEETING của workflow). Backend hiện chưa trả trường này trong response lịch hẹn,
+ * nên ở Admin nó là trường TÙY CHỌN: có thì hiện nhãn "Tạo bởi AI", không có thì ẩn.
+ */
+export interface AppointmentAiSource {
+  tokenName: string;
+  workflowId: string;
+  version: number;
+  nodeCode: string;
+}
