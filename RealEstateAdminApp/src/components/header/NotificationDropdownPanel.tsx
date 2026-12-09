@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { useInfiniteNotifications, useNotificationActions, type NotificationItem } from '@crm/api';
+import { WorkflowNoticeBody, WorkflowNoticeCopyButton, WorkflowNoticeIcon, hasWorkflowNotice } from '@crm/components/WorkflowNoticeParts';
 import { useLoadMoreOnVisible } from '@crm/hooks/useLoadMoreOnVisible';
 import { formatVnDateTime, formatVnRelative } from '@crm/lib/dateTime';
 import { getNotificationTypeLabel, resolveNotificationPath } from '@crm/lib/notifications';
@@ -91,6 +92,17 @@ export const NotificationDropdownPanel = ({ onClose }: NotificationDropdownPanel
           <ul className="flex flex-col">
             {items.map((item) => (
               <li key={item.id}>
+                {hasWorkflowNotice(item) ? (
+                  // Nút sao chép đứng NGOÀI nút mở thông báo (không lồng nút trong nút).
+                  <div data-testid="workflow-notice-item" className="flex items-start gap-1 rounded-xl px-3 py-2.5 transition-colors hover:bg-gray-100 dark:hover:bg-white/5">
+                    <button type="button" onClick={() => void openItem(item)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                      <WorkflowNoticeIcon size={32} />
+                      <WorkflowNoticeBody item={item} isCompact />
+                      {!item.isRead && <span data-testid="notification-unread-dot" aria-label="Chưa đọc" role="img" className="mt-2 h-3 w-3 shrink-0 rounded-full bg-brand-500" />}
+                    </button>
+                    <WorkflowNoticeCopyButton text={item.workflowNotice.text} />
+                  </div>
+                ) : (
                 <button
                   type="button"
                   onClick={() => void openItem(item)}
@@ -109,6 +121,7 @@ export const NotificationDropdownPanel = ({ onClose }: NotificationDropdownPanel
                   </span>
                   {!item.isRead && <span data-testid="notification-unread-dot" aria-label="Chưa đọc" role="img" className="mt-2 h-3 w-3 shrink-0 rounded-full bg-brand-500" />}
                 </button>
+                )}
               </li>
             ))}
           </ul>
