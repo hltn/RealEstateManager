@@ -319,43 +319,43 @@ describe('AuthService (contract mục 16.1)', () => {
     });
   });
 
-  describe('exchangeAgentToken (MCP bước 1)', () => {
+  describe('exchangeAgentToken (token AI theo tài khoản)', () => {
     const TOKEN = 'rem_TestTokenValueTestTokenValueTestTokenValue00';
     const CRED_ID = '65e1f0a1b2c3d4e5f6a7b8d0';
     const futureDate = () => new Date(Date.now() + 3_600_000);
     const credential = (overrides: Record<string, unknown> = {}) => ({
       _id: CRED_ID,
-      serviceUserId: USER_ID,
+      ownerId: USER_ID,
+      name: 'Dify chăm sóc',
       status: AgentCredentialStatus.ACTIVE,
       expiresAt: null,
       scopes: [AgentScope.READ],
       ...overrides,
     });
-    const serviceUser = (overrides: Record<string, unknown> = {}) =>
-      buildUserDoc({
-        role: UserRole.STAFF,
-        isServiceAccount: true,
-        ...overrides,
-      });
+    const owner = (overrides: Record<string, unknown> = {}) =>
+      buildUserDoc({ role: UserRole.STAFF, ...overrides });
     const arrange = (cred: unknown, user: unknown) => {
       agentCredentialModel.findOne.mockReturnValue(chainable(cred));
       agentCredentialModel.updateOne.mockReturnValue(chainable({}));
       userModel.findOne.mockReturnValue(chainable(user));
     };
 
-    it('ACTIVE: tra bằng SHA-256 của token, ký JWT kèm agentCredentialId, TTL mặc định 10m, trả scopes', async () => {
-      arrange(credential(), serviceUser());
+    it('ACTIVE: tra bằng SHA-256 của token, ký JWT của CHỦ kèm agentCredentialId/tên/scopes, TTL mặc định 10m', async () => {
+      arrange(credential(), owner());
 
       const result = await service.exchangeAgentToken(TOKEN, '10.0.0.7');
 
       expect(agentCredentialModel.findOne).toHaveBeenCalledWith({
         tokenHash: hashAgentToken(TOKEN),
+        status: AgentCredentialStatus.ACTIVE,
+        deletedAt: null,
       });
       expect(jwtSignMock).toHaveBeenCalledWith(
         expect.objectContaining({
           sub: USER_ID,
           role: UserRole.STAFF,
           agentCredentialId: CRED_ID,
+          agentCredentialName: 'Dify chăm sóc',
           // Scope vào JWT để backend tự chặn route ngoài scope.
           agentScopes: [AgentScope.READ],
         }),
@@ -372,19 +372,51 @@ describe('AuthService (contract mục 16.1)', () => {
       );
     });
 
+    it('JWT mang role HIỆN TẠI của chủ (đọc lại từ DB), gồm cả Admin và tài khoản nhiều role', async () => {
+      arrange(
+        credential(),
+        owner({
+          role: UserRole.ADMIN,
+          roles: [UserRole.ADMIN, UserRole.STAFF],
+        }),
+      );
+      await service.exchangeAgentToken(TOKEN, null);
+      expect(jwtSignMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          role: UserRole.ADMIN,
+          roles: [UserRole.ADMIN, UserRole.STAFF],
+        }),
+        expect.anything(),
+      );
+    });
+
     it.each([
-      ['không tìm thấy credential', null, serviceUser()],
       [
-        'credential đã thu hồi',
-        credential({ status: AgentCredentialStatus.REVOKED }),
-        serviceUser(),
+        'không tìm thấy credential (tắt/xóa/sai token đều bị loại ở truy vấn)',
+        null,
+        owner(),
       ],
       [
         'credential hết hạn',
         credential({ expiresAt: new Date(Date.now() - 1000) }),
-        serviceUser(),
+        owner(),
       ],
-      ['user dịch vụ bị khóa/xóa/không còn', credential(), null],
+      [
+        'credential của mô hình cũ không có chủ',
+        credential({ ownerId: null }),
+        owner(),
+      ],
+      ['chủ bị khóa/xóa/không còn', credential(), null],
+      [
+        'chủ mất vai trò CRM (chỉ còn EDITOR)',
+        credential(),
+        owner({ role: UserRole.EDITOR, roles: [UserRole.EDITOR] }),
+      ],
+      [
+        'chủ là tài khoản dịch vụ cũ',
+        credential(),
+        owner({ isServiceAccount: true }),
+      ],
     ])(
       '%s → cùng một UnauthorizedException, không ký JWT',
       async (_l, cred, user) => {
@@ -404,18 +436,17 @@ describe('AuthService (contract mục 16.1)', () => {
     );
 
     it('credential còn hạn (expiresAt tương lai) vẫn đổi được', async () => {
-      arrange(credential({ expiresAt: futureDate() }), serviceUser());
+      arrange(credential({ expiresAt: futureDate() }), owner());
       await expect(
         service.exchangeAgentToken(TOKEN, null),
       ).resolves.toMatchObject({ accessToken: 'access.jwt.token' });
     });
 
-    it('user chỉ được tìm khi là tài khoản dịch vụ, ACTIVE và chưa xóa (BLOCKED bị loại ngay ở truy vấn)', async () => {
+    it('chủ chỉ được tìm khi ACTIVE và chưa xóa (BLOCKED bị loại ngay ở truy vấn)', async () => {
       arrange(credential(), null);
       await service.exchangeAgentToken(TOKEN, null).catch(() => undefined);
       expect(userModel.findOne).toHaveBeenCalledWith({
         _id: USER_ID,
-        isServiceAccount: true,
         status: UserStatus.ACTIVE,
         deletedAt: null,
       });
@@ -425,7 +456,7 @@ describe('AuthService (contract mục 16.1)', () => {
       configService.get.mockImplementation((key: string) =>
         key === 'AGENT_ACCESS_EXPIRES_IN' ? '2m' : undefined,
       );
-      arrange(credential(), serviceUser());
+      arrange(credential(), owner());
       const result = await service.exchangeAgentToken(TOKEN, null);
       expect(result.expiresIn).toBe(120);
       expect(jwtSignMock).toHaveBeenCalledWith(expect.anything(), {
