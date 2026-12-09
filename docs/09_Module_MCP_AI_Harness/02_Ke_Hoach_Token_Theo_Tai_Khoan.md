@@ -138,3 +138,10 @@ Vì production chưa có credential cũ, bước D3 (bỏ `serviceUserId`, nhán
 - Token của Admin mạnh hơn nhiều so với user dịch vụ cũ: giảm bằng mục 3.3 (danh sách route cho phép) và test khóa.
 - Đổi role/khóa chủ token có hiệu lực chậm tối đa 10 phút (JWT đã cấp): giữ hành vi hiện tại, ghi rõ trong tài liệu.
 - Mất ngữ cảnh "AI nào làm": giảm bằng `agentCredentialId` + tên token trong audit.
+
+## 8. Kết quả kiểm chứng cuối (2026-12-09)
+
+- [x] D1 `verify-realestate-admin`: cả bộ e2e 113/113 trên stack cô lập, gồm `f1-auth` 12, `agent-credentials` 4, `workflow-care` 7 (ca WF-07 mới: token có `WRITE_APPOINTMENT` -> lịch hẹn có nhãn "Tạo bởi AI" + thông báo), commit `f004899`.
+- [x] D2 bảo mật: token agent không với tới route quản trị/token/`/crm/workflows`: unit `agent-scope-policy.spec.ts`, integration "JWT agent không tự quản lý token" (403 `AGENT_SCOPE_DENIED`) và e2e WF-07 (401/403/404 trên 4 route, chạy thật). Chủ token bị hạ khỏi vai trò CRM thì lần đổi kế tiếp bị 401 cùng thông điệp chung: test mới `1ee5e9a`. JWT đã cấp trước khi đổi vai trò vẫn sống tối đa 10 phút (đúng mục 7, không đổi).
+- [x] C1, C2 MCP: `npm test` 125/125, lint sạch, `verify:e2e` đạt toàn bộ; README (24 tool, scope gồm `WRITE_APPOINTMENT`, token thuộc tài khoản) và skill `realestate-crm-care` đã đúng, không cần sửa; `openapi.snapshot.json` chỉ giữ method + path + tên query nên không đổi khi thêm `aiSource`/`workflowName`.
+- [ ] D1 phần production: chưa làm, chờ Oniichan (không có token AI nào ngoài dev, xem mục 6.1).

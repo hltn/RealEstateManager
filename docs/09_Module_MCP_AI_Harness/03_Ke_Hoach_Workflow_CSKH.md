@@ -246,3 +246,20 @@ Quyết định phát sinh khi làm, chờ Oniichan xác nhận:
 - Bản đồ thu nhỏ (minimap) của cây workflow ẩn ở màn hẹp (dưới breakpoint `sm`) vì che gần hết vùng vẽ.
 - Dữ liệu mẫu v1 chỉ có `delivery: NOTIFIED` (agent nhắc nhân viên nhắn), khớp chế độ NOTIFY duy nhất của v1.
 - Màn Thông báo chưa có bộ lọc theo loại.
+
+## 10. Kết quả đợt cuối (backend + Admin App, 2026-12-09)
+
+Checklist theo đầu việc (mã commit ở nhánh `claude-code`):
+
+- [x] W0, W2 JSON Schema + bộ kiểm file: `34842d9`. [x] W1 dữ liệu nền: `b0e1017`. [x] W4 engine: `51b9393`. [x] W2, W3 API upload/xem trước/công bố/lưu trữ: `38004e8`.
+- [x] W5 watch + chế độ + lọc `agentCare`: `c072cc0`. [x] W6 hàng loạt: `0fed13a`. [x] W7 ghi bước + thông báo: `d595aaa`. [x] W7b agent tạo lịch hẹn (MEETING, scope `WRITE_APPOINTMENT`): `021c5d5`.
+- [x] W8 MCP (24 tool, 3 tool workflow mới): `25ecd35`. [x] W9, W10 Admin App: `b7fc6a8`, `bf49278`, `d4db2f0`, `12eb9cf`, `1d17c5b`, `13bc7e0`. [x] W11 đồng bộ prototype: `4fb08ec`.
+- [x] Lấp khoảng trống cuối: lịch hẹn trả `aiSource` (lưu trên lịch, chỉ route workflow ghi) và `agentCare` của khách trả `workflowName` bằng đúng một truy vấn theo lô: backend `7793275`, Admin `5ac5763`. Quy tắc quyền: chỉ trả TÊN workflow cho người xem được khách (cùng mức `GET /crm/customers/:id/workflow` đã lộ), không trả nút/bước.
+- [x] Prototype không còn hiện số nút và số khách đang chạy ở danh sách workflow vì backend không trả (`fd546a2`); Admin App vốn không hiện hai số này.
+- [x] W12 kiểm chứng thật: e2e `workflow-care` 7/7 trên stack cô lập, ca mới WF-07 (agent -> `POST .../workflow/appointments` ở nút MEETING -> thẻ lịch hẹn có "Tạo bởi AI: tên token" + liên kết nút N03, lịch tay không có nhãn, thông báo "Agent vừa tạo lịch hẹn", token agent bị 401/403/404 ở `/crm/workflows`, `/me/agent-tokens`, `/admin/agent-tokens`): `f004899`. Ảnh ở `D:/Jobs/workflow-ui-shots/admin-final-*.png`.
+- [x] Lỗi tsc của spec do W5/W6 thêm tham số `progressModel` cho `CareTeamService` (8 lỗi) đã sửa: `0b8d4fc`; `tsc -p tsconfig.json` về đúng 12 lỗi đã có từ trước `ef6286c` (3 `crm-m2.integration.spec.ts`, 1 `reminder-dispatch.custom.spec.ts`, 7 `reminder-dispatch.notifications.spec.ts`, 1 `reminders-writer.service.spec.ts`).
+- [ ] W13 (Zalo, chế độ tự gửi): hoãn, chờ kết nối Zalo; `AGENT_AUTO_CARE_AVAILABLE=false`.
+
+Quyết định còn mở cho Oniichan: nút "Sửa" trên nhật ký `AGENT_NOTICE`. Tài liệu này không nói nhật ký agent là không sửa được, nên giữ nguyên (backend trả `canEdit` cho chủ token, theo luật sửa nhật ký của mình). Muốn ẩn nút phải đổi cả Admin App lẫn prototype.
+
+Chưa kiểm được: push thật tới thiết bị (cờ push tắt ở stack e2e); production và staging (cấm, và việc deploy chờ Oniichan).
