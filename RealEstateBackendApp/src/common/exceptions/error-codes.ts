@@ -27,6 +27,8 @@ export enum ErrorCode {
   /** Thêm ở token AI theo tài khoản: không có token này của chủ (hoặc token của người khác: cố ý không phân biệt để không dò được). */
   AGENT_CREDENTIAL_NOT_FOUND = 'AGENT_CREDENTIAL_NOT_FOUND',
   RESOURCE_NOT_FOUND = 'RESOURCE_NOT_FOUND',
+  /** Thêm ở workflow CSKH: workflow không có hoặc của người khác (cố ý không phân biệt, kể cả với Quản trị). */
+  WORKFLOW_NOT_FOUND = 'WORKFLOW_NOT_FOUND',
   // 409
   /** Thêm ở v1.0.5 (FR-11): phụ trách chính bị khóa, không gỡ/đổi được (kể cả Quản trị/Quản lý). */
   PRIMARY_LOCKED = 'PRIMARY_LOCKED',
@@ -67,8 +69,16 @@ export enum ErrorCode {
   IMPORT_NOT_VALIDATED = 'IMPORT_NOT_VALIDATED',
   /** Thêm ở M5: chuyển trạng thái lịch hẹn không hợp lệ (vd sửa lịch đã hoàn thành/hủy, DONE -> CANCELED). */
   APPOINTMENT_STATUS_INVALID = 'APPOINTMENT_STATUS_INVALID',
-  // 413 / 415
+  /** Thêm ở workflow CSKH: công bố bản không còn là bản xem trước (đã công bố rồi), hoặc workflow đã lưu trữ. */
+  WORKFLOW_STATE_INVALID = 'WORKFLOW_STATE_INVALID',
+  /** Thêm ở workflow CSKH: chưa có bản nào chờ công bố để công bố. */
+  WORKFLOW_NOTHING_TO_PUBLISH = 'WORKFLOW_NOTHING_TO_PUBLISH',
+  // 413 / 415 / 422
   FILE_TOO_LARGE = 'FILE_TOO_LARGE',
+  /** Thêm ở workflow CSKH: file tải lên không phải JSON (HTML, Word, JSON hỏng); kèm gợi ý chuyển đổi. */
+  WORKFLOW_FORMAT_UNSUPPORTED = 'WORKFLOW_FORMAT_UNSUPPORTED',
+  /** Thêm ở workflow CSKH: là JSON nhưng sai định dạng; `details.errors` là danh sách lỗi theo JSON pointer. */
+  WORKFLOW_VALIDATION_FAILED = 'WORKFLOW_VALIDATION_FAILED',
   IMPORT_FILE_TYPE_INVALID = 'IMPORT_FILE_TYPE_INVALID',
   ATTACHMENT_TYPE_INVALID = 'ATTACHMENT_TYPE_INVALID',
   // 429

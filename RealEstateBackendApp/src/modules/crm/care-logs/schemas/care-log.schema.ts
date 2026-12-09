@@ -51,6 +51,20 @@ export class CareLogAttachment {
 }
 const CareLogAttachmentSchema = SchemaFactory.createForClass(CareLogAttachment);
 
+/** Nút workflow mà nhật ký này ghi nhận (chỉ có khi `source = AGENT_NOTICE`). */
+@Schema({ _id: false })
+export class CareLogWorkflowRef {
+  @Prop({ type: Types.ObjectId, required: true })
+  workflowId: Types.ObjectId;
+
+  @Prop({ type: Number, required: true })
+  version: number;
+
+  @Prop({ type: String, required: true })
+  nodeCode: string;
+}
+const CareLogWorkflowRefSchema = SchemaFactory.createForClass(CareLogWorkflowRef);
+
 /**
  * Nhật ký chăm sóc (`care_logs`, tài liệu 04 mục 3.5).
  * Giữ NGUYÊN tên collection và field `contactResultId`, `contactResultCode`, `deletedAt`: `CrmUsageService` (M1) đếm
@@ -100,6 +114,13 @@ export class CareLog {
     default: CareLogSource.MANUAL,
   })
   source: CareLogSource;
+
+  /**
+   * Tham chiếu nút workflow cho nhật ký `AGENT_NOTICE`. Thêm sau nên bản ghi cũ không có trường này
+   * (đọc ra `undefined`, mapper trả `null`); không đổi nghĩa trường nào có sẵn.
+   */
+  @Prop({ type: CareLogWorkflowRefSchema, default: null })
+  workflowRef?: CareLogWorkflowRef | null;
 
   @Prop({ type: Date, default: null })
   editedAt: Date | null;

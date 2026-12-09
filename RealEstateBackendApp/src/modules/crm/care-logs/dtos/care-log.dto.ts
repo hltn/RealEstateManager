@@ -281,6 +281,12 @@ export class CareLogNextActionResponseDto {
   @ApiProperty({ nullable: true, type: String }) appointmentId: string | null;
 }
 
+export class CareLogWorkflowRefResponseDto {
+  @ApiProperty() workflowId: string;
+  @ApiProperty() version: number;
+  @ApiProperty() nodeCode: string;
+}
+
 export class CareLogResponseDto {
   @ApiProperty() id: string;
   @ApiProperty() customerId: string;
@@ -295,6 +301,12 @@ export class CareLogResponseDto {
   @ApiProperty({ nullable: true, type: CareLogNextActionResponseDto })
   nextAction: CareLogNextActionResponseDto | null;
   @ApiProperty({ enum: CareLogSource }) source: CareLogSource;
+  @ApiProperty({
+    nullable: true,
+    type: CareLogWorkflowRefResponseDto,
+    description: 'Nút workflow mà nhật ký AGENT_NOTICE ghi nhận; còn lại null',
+  })
+  workflowRef: CareLogWorkflowRefResponseDto | null;
   @ApiProperty({ nullable: true, type: String }) editedAt: string | null;
   @ApiProperty({ description: 'Người gọi còn quyền sửa/xóa nhật ký này' })
   canEdit: boolean;

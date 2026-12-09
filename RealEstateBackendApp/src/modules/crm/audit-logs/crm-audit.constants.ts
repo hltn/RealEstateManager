@@ -25,6 +25,8 @@ export enum CrmAuditEntityType {
   AGENT_CREDENTIAL = 'AGENT_CREDENTIAL',
   /** Thêm ở MCP Giai đoạn 1: nhắc việc do AI tạo cho nhân viên. */
   REMINDER = 'REMINDER',
+  /** Thêm ở workflow CSKH (W1): workflow chăm sóc do nhân viên tải lên. */
+  WORKFLOW = 'WORKFLOW',
 }
 
 /** Hành động audit thuộc phạm vi M1 (danh mục, dự án, nhóm, cài đặt). */
@@ -108,6 +110,11 @@ export enum CrmAuditAction {
   AGENT_CREDENTIAL_DELETED = 'AGENT_CREDENTIAL_DELETED',
   // --- MCP Giai đoạn 1: nhắc việc do AI tạo (audit chỉ ghi id người nhận, giờ nhắc, nội dung nhắc; không có SĐT/CCCD) ---
   REMINDER_CREATED = 'REMINDER_CREATED',
+  // --- Workflow CSKH (audit ghi tên, số hiệu bản, hash file; không ghi nội dung đồ thị) ---
+  WORKFLOW_CREATED = 'WORKFLOW_CREATED',
+  WORKFLOW_VERSION_UPLOADED = 'WORKFLOW_VERSION_UPLOADED',
+  WORKFLOW_PUBLISHED = 'WORKFLOW_PUBLISHED',
+  WORKFLOW_ARCHIVED = 'WORKFLOW_ARCHIVED',
 }
 
 /** `AI`: thao tác của AI chạy bằng token của chủ (ghi kèm id + tên token), gán ở backend theo claim JWT, không tin header. */
