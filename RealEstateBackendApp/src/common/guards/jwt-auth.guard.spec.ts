@@ -276,6 +276,24 @@ describe('JwtAuthGuard (canActivate) — contract mục 8 + 5.1', () => {
       );
     });
 
+    it('token AI mang role Admin của chủ vẫn không vào được vùng Admin/token: me/agent-tokens, users, teams, audit', () => {
+      const payload = {
+        ...agentPayload(['READ', 'WRITE_CARE_LOG', 'PROPOSE']),
+        role: 'ADMIN',
+        roles: ['ADMIN'],
+      };
+      for (const [method, url] of [
+        ['GET', '/api/v1/me/agent-tokens'],
+        ['POST', '/api/v1/me/agent-tokens'],
+        ['POST', '/api/v1/users/65e1f0a1b2c3d4e5f6a7b8c9/agent-tokens'],
+        ['GET', '/api/v1/users'],
+        ['GET', '/api/v1/teams'],
+        ['GET', '/api/v1/crm/audit-logs'],
+      ]) {
+        expectDenied(call(payload, method, url));
+      }
+    });
+
     it('JWT agent cấp trước khi có claim agentScopes: không scope nào, từ chối cả GET', () => {
       expectDenied(call(agentPayload(), 'GET', '/api/v1/crm/customers'));
       expectDenied(call(agentPayload(), 'POST', CARE_LOGS));

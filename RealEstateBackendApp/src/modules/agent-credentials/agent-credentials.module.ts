@@ -5,10 +5,8 @@ import { CrmAuditLogModule } from '../crm/audit-logs/crm-audit-log.module';
 import { CrmCommonModule } from '../crm/common/crm-common.module';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { AgentCredentialsService } from './agent-credentials.service';
-import {
-  AdminAgentTokensController,
-  MeAgentTokensController,
-} from './agent-tokens.controllers';
+import { AdminAgentTokensController } from './admin-agent-tokens.controller';
+import { MeAgentTokensController } from './me-agent-tokens.controller';
 import {
   AgentCredential,
   AgentCredentialSchema,

@@ -208,9 +208,9 @@ export class AgentCredentialsService {
     actor: JwtPayload,
     ownerId: string,
     id: string,
-    enabled: boolean,
+    isEnabled: boolean,
   ): Promise<AgentCredentialResponseDto> {
-    const target = enabled
+    const target = isEnabled
       ? AgentCredentialStatus.ACTIVE
       : AgentCredentialStatus.DISABLED;
     const updated = await withTransaction(this.connection, async (session) => {
@@ -222,7 +222,7 @@ export class AgentCredentialsService {
       await this.recordAudit(
         actor,
         current,
-        enabled
+        isEnabled
           ? CrmAuditAction.AGENT_CREDENTIAL_ENABLED
           : CrmAuditAction.AGENT_CREDENTIAL_DISABLED,
         session,
@@ -374,7 +374,7 @@ export class AgentCredentialsService {
     session: ClientSession,
     changes: CrmAuditChange[] = [],
   ): Promise<void> {
-    const onBehalf = String(credential.ownerId) !== actor.sub;
+    const isOnBehalf = String(credential.ownerId) !== actor.sub;
     return this.audit.record(
       {
         entityType: CrmAuditEntityType.AGENT_CREDENTIAL,
@@ -382,7 +382,7 @@ export class AgentCredentialsService {
         action,
         actor,
         changes,
-        reason: onBehalf ? 'Admin thao tác thay chủ token' : null,
+        reason: isOnBehalf ? 'Admin thao tác thay chủ token' : null,
       },
       session,
     );

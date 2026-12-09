@@ -9,11 +9,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   GUARDS_METADATA,
+  METHOD_METADATA,
   MODULE_METADATA,
   PATH_METADATA,
 } from '@nestjs/common/constants';
+import { RequestMethod } from '@nestjs/common';
 import { AgentCredentialsModule } from '../../modules/agent-credentials/agent-credentials.module';
-import { AdminAgentTokensController } from '../../modules/agent-credentials/agent-tokens.controllers';
+import { AdminAgentTokensController } from '../../modules/agent-credentials/admin-agent-tokens.controller';
 import { ExternalLogController } from '../../modules/external-log/controllers/external-log.controller';
 import { ExternalLogModule } from '../../modules/external-log/external-log.module';
 import { KnowledgeArticlesController } from '../../modules/knowledge-articles/knowledge-articles.controller';
@@ -24,8 +26,10 @@ import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsModule } from '../../modules/settings/settings.module';
 import { ActiveAdminGuard } from '../../modules/crm/common/access/active-admin.guard';
 import { CrmCommonModule } from '../../modules/crm/common/crm-common.module';
+import { AgentScope } from '../../modules/agent-credentials/agent-credential.constants';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { UserRole } from '../enums/user-role.enum';
+import { isAgentRequestAllowed } from './agent-scope-policy';
 
 // jsdom là ESM, Jest không parse được; không dùng tới trong test này (chỉ cần metadata).
 jest.mock('jsdom', () => ({}));
@@ -150,7 +154,7 @@ describe('FR-21 — route ADMIN-only ngoài CRM đọc role từ DB (@AdminOnly)
       'external-log/controllers/external-log.controller.ts',
       'news-fire-crawl-manager/news-fire-crawl-manager.controller.ts',
       'settings/settings.controller.ts',
-      'agent-credentials/agent-tokens.controllers.ts',
+      'agent-credentials/admin-agent-tokens.controller.ts',
     ];
     for (const file of files) {
       const source = fs
@@ -166,5 +170,77 @@ describe('FR-21 — route ADMIN-only ngoài CRM đọc role từ DB (@AdminOnly)
         hit: false,
       });
     }
+  });
+});
+
+/**
+ * Token AI mang role của CHỦ (có thể là Admin) nên chính sách agent phải tự chặn mọi route chỉ Admin. Quét MỌI
+ * controller trong `modules/` (không chỉ danh sách cố định ở trên): route Admin-only nào mới thêm mà lọt vào bảng cho
+ * phép của agent sẽ làm spec này đỏ.
+ */
+describe('Agent JWT bị từ chối ở mọi route Admin-only', () => {
+  const ALL_SCOPES = Object.values(AgentScope);
+  const OBJECT_ID = '65e1f0a1b2c3d4e5f6a7b8c9';
+  const METHOD_NAMES = Object.fromEntries(
+    Object.entries(RequestMethod).filter(
+      ([, value]) => typeof value === 'number',
+    ),
+  ) as Record<string, number>;
+
+  const controllerFiles = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return controllerFiles(full);
+      return entry.name.endsWith('.controller.ts') ? [full] : [];
+    });
+
+  const adminRoutes = (): Array<{ method: string; url: string }> => {
+    const modulesRoot = path.resolve(__dirname, '..', '..', 'modules');
+    const routes: Array<{ method: string; url: string }> = [];
+    for (const file of controllerFiles(modulesRoot)) {
+      const exported = require(file) as Record<string, unknown>;
+      for (const value of Object.values(exported)) {
+        if (typeof value !== 'function') continue;
+        const controller = value as unknown as ControllerClass;
+        const base = Reflect.getMetadata(PATH_METADATA, value) as
+          | string
+          | undefined;
+        if (base === undefined) continue;
+        for (const handler of handlersOf(controller)) {
+          if (
+            JSON.stringify(rolesOf(controller, handler)) !==
+            JSON.stringify([UserRole.ADMIN])
+          ) {
+            continue;
+          }
+          const fn = controller.prototype[handler];
+          const sub = Reflect.getMetadata(PATH_METADATA, fn) as string;
+          const method = Object.keys(METHOD_NAMES).find(
+            (name) =>
+              METHOD_NAMES[name] === Reflect.getMetadata(METHOD_METADATA, fn),
+          );
+          const url = `/api/v1/${[base, sub].filter(Boolean).join('/')}`
+            .replace(/:[A-Za-z]+/g, OBJECT_ID)
+            .replace(/\/+/g, '/')
+            .replace(/(.)\/$/, '$1');
+          routes.push({ method: method ?? 'GET', url });
+        }
+      }
+    }
+    return routes;
+  };
+
+  it('có route Admin-only để kiểm (tránh test rỗng) và agent đủ scope vẫn bị từ chối tất cả', () => {
+    const routes = adminRoutes();
+    expect(routes.length).toBeGreaterThan(10);
+    const allowed = routes.filter((route) =>
+      isAgentRequestAllowed(ALL_SCOPES, route.method, route.url),
+    );
+    expect(allowed).toEqual([]);
+  });
+
+  it('gồm route quản lý token AI của người khác (AI không tự cấp token)', () => {
+    const urls = adminRoutes().map((route) => `${route.method} ${route.url}`);
+    expect(urls).toContain(`POST /api/v1/users/${OBJECT_ID}/agent-tokens`);
   });
 });

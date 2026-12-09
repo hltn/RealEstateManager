@@ -1,5 +1,5 @@
 import { AgentScope } from '../../modules/agent-credentials/agent-credential.constants';
-import { isAgentRequestAllowed } from './agent-scope-policy';
+import { AGENT_READ_ROUTES, isAgentRequestAllowed } from './agent-scope-policy';
 
 const ID = '65e1f0a1b2c3d4e5f6a7b8c9';
 const CARE_LOGS = `/api/v1/crm/customers/${ID}/care-logs`;
@@ -191,6 +191,65 @@ describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
       ['OPTIONS', 'OPTIONS', CARE_LOGS],
     ])('%s: %s -> từ chối', (_name, method, url) => {
       expect(isAgentRequestAllowed(BOTH, method, url)).toBe(false);
+    });
+  });
+
+  describe('GET chỉ qua danh sách cho phép (token mang role của chủ, có thể là Admin)', () => {
+    const ALL = Object.values(AgentScope);
+    const concrete = (route: string) => `/api/v1${route.replace(':id', ID)}`;
+
+    it.each(AGENT_READ_ROUTES.map((route) => [route]))(
+      'GET %s được phép khi có READ',
+      (route) => {
+        expect(isAgentRequestAllowed(READ, 'GET', concrete(route))).toBe(true);
+        expect(isAgentRequestAllowed(WRITE, 'GET', concrete(route))).toBe(
+          false,
+        );
+      },
+    );
+
+    it.each([
+      ['danh sách token của tôi', `/api/v1/me/agent-tokens`],
+      ['tạo/xoay vòng token của tôi', `/api/v1/me/agent-tokens/${ID}/rotate`],
+      ['token của người khác (Admin)', `/api/v1/users/${ID}/agent-tokens`],
+      ['danh sách người dùng', '/api/v1/users'],
+      ['hồ sơ người dùng', `/api/v1/users/${ID}`],
+      ['nhóm', '/api/v1/teams'],
+      ['audit toàn CRM', '/api/v1/crm/audit-logs'],
+      ['cấu hình CRM', '/api/v1/crm/settings'],
+      ['cấu hình hệ thống', '/api/v1/settings'],
+      ['xác thực', '/api/v1/auth/me'],
+      [
+        'số điện thoại khách (route đọc ngoài bảng)',
+        `/api/v1/crm/customers/${ID}/phone`,
+      ],
+      ['thông báo', '/api/v1/notifications'],
+      ['nhắc việc (chỉ POST)', '/api/v1/crm/reminders'],
+      ['không có tiền tố /api/v1', '/crm/customers'],
+      ['segment lạ sau route hợp lệ', `/api/v1/crm/customers/${ID}/persona/x`],
+      ['dấu / ở cuối', '/api/v1/crm/customers/'],
+      ['id không phải ObjectId', '/api/v1/crm/customers/abc'],
+    ])('GET %s bị từ chối dù có đủ scope', (_name, url) => {
+      expect(isAgentRequestAllowed(ALL, 'GET', url)).toBe(false);
+    });
+
+    it('vùng cấm chặn cả ghi, kể cả khi scope được thêm route trùng tiền tố sau này', () => {
+      for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
+        expect(
+          isAgentRequestAllowed(ALL, method, `/api/v1/me/agent-tokens/${ID}`),
+        ).toBe(false);
+        expect(
+          isAgentRequestAllowed(
+            ALL,
+            method,
+            `/api/v1/users/${ID}/agent-tokens`,
+          ),
+        ).toBe(false);
+      }
+    });
+
+    it('khớp tiền tố theo segment: /users-x không phải vùng /users (và cũng không nằm trong bảng cho phép)', () => {
+      expect(isAgentRequestAllowed(ALL, 'GET', '/api/v1/users-x')).toBe(false);
     });
   });
 });

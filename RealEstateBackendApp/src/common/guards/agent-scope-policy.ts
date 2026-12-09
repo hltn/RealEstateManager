@@ -1,13 +1,16 @@
 import { AgentScope } from '../../modules/agent-credentials/agent-credential.constants';
 
 /**
- * Chính sách scope của JWT đổi từ Agent credential (`rem_...`) — NƠI DUY NHẤT quyết định agent được gọi gì.
+ * Chính sách scope của JWT đổi từ Agent token (`rem_...`) — NƠI DUY NHẤT quyết định agent được gọi gì.
  * Backend tự chặn, không dựa vào MCP server: ai có token cũng tự đổi JWT và gọi thẳng REST được.
  *
- * Luật:
- * - GET: cần scope `READ`.
- * - Mọi method khác: chỉ route được liệt kê trong `AGENT_WRITE_ROUTES` cho một scope mà token có.
- * - Mặc định từ chối (kể cả `POST /auth/logout`, `phone-views`, PUT/PATCH/DELETE). Thêm quyền ghi = thêm một dòng bảng.
+ * Từ khi token thuộc về tài khoản (kế hoạch 02), JWT agent mang role của CHỦ (có thể là Admin) nên quyền thật của nó
+ * rộng hơn nhiều so với "chỉ đọc CRM". Vì vậy chính sách là danh sách cho phép, không còn "mọi GET":
+ * 1. Đường dẫn nằm trong `AGENT_DENIED_PREFIXES` thì từ chối bất kể method/scope (lưới an toàn: quản lý token, đăng nhập,
+ *    người dùng, nhóm, audit, cấu hình). Thêm route cho phép sau này cũng không vô tình mở lại các vùng này.
+ * 2. GET: cần scope `READ` VÀ route nằm trong `AGENT_READ_ROUTES` (đúng bề mặt tool của MCP).
+ * 3. Method khác: chỉ route trong `AGENT_WRITE_ROUTES` cho một scope mà token có.
+ * Mặc định từ chối. Thêm quyền = thêm một dòng bảng + một ca trong spec.
  */
 
 /** Tiền tố toàn cục do `setGlobalPrefix` — xử lý tường minh, không đoán. */
@@ -22,6 +25,52 @@ interface AgentRoute {
   /** Đường dẫn SAU tiền tố `/api/v1`, vd `/crm/customers/:id/care-logs`. */
   readonly path: string;
 }
+
+/**
+ * Vùng agent KHÔNG BAO GIỜ vào được (khớp theo segment, nên `/users` không khớp `/users-x`). Gồm: quản lý token
+ * của chính mình/người khác (AI không được tự cấp token), xác thực, người dùng, nhóm, audit toàn CRM và các cấu hình.
+ */
+export const AGENT_DENIED_PREFIXES: readonly string[] = [
+  '/me',
+  '/auth',
+  '/users',
+  '/teams',
+  '/agent-credentials',
+  '/settings',
+  '/crm/settings',
+  '/crm/audit-logs',
+  '/notifications',
+  '/push-subscriptions',
+  '/notification-preferences',
+  '/external-logs',
+  '/google-drive',
+  '/knowledge-articles',
+  '/news-manager',
+  '/news-sources',
+];
+
+/** GET mà agent được gọi (bề mặt đọc của MCP: RealEstateMcp/src/tools.ts). Cần thêm scope `READ`. */
+export const AGENT_READ_ROUTES: readonly string[] = [
+  '/crm/customers',
+  '/crm/customers/list-counts',
+  '/crm/customers/:id',
+  '/crm/customers/:id/persona',
+  '/crm/customers/:id/care-logs',
+  '/crm/customers/:id/histories',
+  '/crm/customers/:id/care-team',
+  '/crm/customer-assignees',
+  '/crm/appointments',
+  '/crm/appointments/:id',
+  '/crm/daily-tasks',
+  '/crm/daily-tasks/summary',
+  '/crm/projects',
+  '/crm/projects/:id',
+  '/crm/areas',
+  '/crm/lead-sources',
+  '/crm/customer-statuses',
+  '/crm/contact-results',
+  '/crm/tags',
+];
 
 /**
  * scope -> route ghi được phép. `Record<AgentScope, ...>` buộc mỗi scope mới phải khai báo (có thể rỗng) khi thêm vào enum.
@@ -61,6 +110,11 @@ const routePathOf = (rawUrl: string): string | null => {
     : null;
 };
 
+const isDeniedPath = (path: string): boolean =>
+  AGENT_DENIED_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+
 /**
  * Agent có scopes `scopes` được gọi `method rawUrl` không?
  * `scopes` rỗng/thiếu (JWT cấp trước khi có claim) = không scope nào = từ chối mọi thứ.
@@ -77,10 +131,15 @@ export const isAgentRequestAllowed = (
   );
   const verb = method.toUpperCase();
 
-  if (verb === 'GET') return granted.includes(AgentScope.READ);
-
   const path = routePathOf(rawUrl);
-  if (path === null) return false;
+  if (path === null || isDeniedPath(path)) return false;
+
+  if (verb === 'GET') {
+    return (
+      granted.includes(AgentScope.READ) &&
+      AGENT_READ_ROUTES.some((route) => matchesPattern(route, path))
+    );
+  }
   return granted.some((scope) =>
     AGENT_WRITE_ROUTES[scope].some(
       (route) => route.method === verb && matchesPattern(route.path, path),
