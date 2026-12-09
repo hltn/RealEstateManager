@@ -3,7 +3,7 @@
  * Chữ ký `{ data, isLoading }` giữ như bản mock để UI không phải đổi; thêm `error`/`isError`/`refetch` cho trạng thái lỗi.
  * Báo cáo, nhập/xuất (phase 2, M8) vẫn dùng mock có cờ ở `mockHooks.ts`.
  */
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useDebouncedValue } from '@crm/hooks/useDebouncedValue';
@@ -15,14 +15,14 @@ import type { CrmActor } from './access';
 import * as admin from './http/adminApi';
 import * as catalogApi from './http/catalogApi';
 import { toResult } from './http/crmHttp';
-import { isNotFoundError, toApiError } from './http/crmErrors';
+import { CrmApiException, isNotFoundError, toApiError } from './http/crmErrors';
 import { crmRoleOf } from '../../../utils/userRoles';
 import * as care from './http/careApi';
 import * as customerApi from './http/customerApi';
 import * as scheduling from './http/schedulingApi';
 import * as workflowApi from './http/workflowApi';
-import type { WorkflowGuideDto } from './http/workflowMappers';
-import type { CareWorkflow, CustomerWorkflowView, WorkflowDetail, WorkflowStatus } from '@crm/workflows/types';
+import { toBulkAgentCareReport, type WorkflowGuideDto } from './http/workflowMappers';
+import type { CareWorkflow, CustomerWorkflowView, SetAgentCareInput, WorkflowDetail, WorkflowStatus } from '@crm/workflows/types';
 import { createHttpCrmApi, type CrmApi } from './httpCrmApi';
 import type {
   ApiError,
@@ -729,6 +729,67 @@ export const useWorkflowActions = () => {
       uploadWorkflowVersion: (workflowId: string, file: File) => write(() => workflowApi.postWorkflowVersion(workflowId, file)),
       publishWorkflow: (workflowId: string) => write(() => workflowApi.postWorkflowPublish(workflowId)),
       archiveWorkflow: (workflowId: string) => write(() => workflowApi.postWorkflowArchive(workflowId)),
+    };
+  }, [queryClient]);
+};
+
+/** Khóa cache của `useCustomerWorkflow`: dùng chung để cập nhật lạc quan đúng bản ghi. */
+const customerWorkflowKey = (customerId: string) => [...crmKeys.data, 'customer-workflow', customerId] as const;
+
+/**
+ * Ghi theo dõi workflow trên MỘT khách (`PUT agent-care`): bật/tắt, chọn workflow, chuyển bản. Có Optimistic UI cho công tắc
+ * (chỉ đổi `enabled`) vì đây là thao tác lặp, nhẹ, dễ hoàn tác. Lỗi (vd 403 không phải phụ trách chính) -> khôi phục bản cũ.
+ * Đổi workflow/chuyển bản KHÔNG cập nhật lạc quan: tiến độ mới (nút đầu, bước kế) chỉ backend mới biết, nên chờ phản hồi thật.
+ * Xong luôn làm mới dữ liệu CRM (kể cả lỗi) để màn khớp với máy chủ.
+ */
+export const useAgentCareMutations = (customerId: string) => {
+  const queryClient = useQueryClient();
+  const key = customerWorkflowKey(customerId);
+  const unwrap = async <T,>(run: () => Promise<T>): Promise<T> => {
+    const result = await toResult(run);
+    if (!result.ok) throw new CrmApiException(result.error);
+    return result.data;
+  };
+  const setAgentCare = useMutation({
+    mutationFn: (input: SetAgentCareInput) => unwrap(() => workflowApi.putAgentCare(customerId, input)),
+    onMutate: async (input) => {
+      const previous = queryClient.getQueryData<CustomerWorkflowView>(key);
+      // Chỉ công tắc thuần (không đổi workflow) mới đáng cập nhật lạc quan.
+      if (previous && input.enabled !== undefined && input.workflowId === undefined) {
+        await queryClient.cancelQueries({ queryKey: key });
+        queryClient.setQueryData<CustomerWorkflowView>(key, {
+          ...previous,
+          agentCare: { ...previous.agentCare, enabled: input.enabled },
+          // Tắt: tiến độ đóng ngay. Bật: giữ nguyên, tiến độ mới do backend dựng rồi làm mới.
+          ...(input.enabled ? {} : { state: { kind: 'OFF' as const }, progress: null, nextNodes: [] }),
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSettled: () => invalidateCrm(queryClient),
+  });
+  const switchVersion = useMutation({
+    mutationFn: (version?: number) => unwrap(() => workflowApi.postSwitchWorkflowVersion(customerId, version)),
+    onSettled: () => invalidateCrm(queryClient),
+  });
+  return { setAgentCare, switchVersion };
+};
+
+/** Thao tác hàng loạt theo dõi workflow (danh sách khách): trả báo cáo theo từng khách, nhẹ như `useWorkflowActions`. */
+export const useBulkAgentCareActions = () => {
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const write = async <T,>(run: () => Promise<T>) => {
+      const result = await toResult(run);
+      await invalidateCrm(queryClient);
+      return result;
+    };
+    return {
+      assignWorkflow: (customerIds: string[], workflowId: string) => write(async () => toBulkAgentCareReport(await care.postBulkOperation({ type: 'ASSIGN_WORKFLOW', customerIds, workflowId }))),
+      setAgentCare: (customerIds: string[], enabled: boolean) => write(async () => toBulkAgentCareReport(await care.postBulkOperation({ type: 'SET_AGENT_CARE', customerIds, enabled }))),
     };
   }, [queryClient]);
 };
