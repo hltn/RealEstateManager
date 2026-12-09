@@ -28,6 +28,7 @@ import { CareTeamService } from '../care-teams/care-team.service';
 import { CareRole } from '../customers/customer.constants';
 import { CustomerAccessService } from '../customers/access/customer-access.service';
 import { CrmModule } from '../crm.module';
+import { ReminderDispatchService } from '../reminders/reminder-dispatch.service';
 import { CrmSeedService } from '../seed/crm-seed.service';
 
 jest.setTimeout(240_000);
@@ -851,6 +852,424 @@ describe('Workflow trên một khách: bật/tắt theo dõi, lọc, đổi ph�
         400,
         'VALIDATION_FAILED',
       ]);
+    });
+  });
+
+  describe('W7: agent ghi bước chăm theo workflow (POST workflow/steps)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    let lanAgent: string;
+    let minhAgent: string;
+    let readOnlyAgent: string;
+
+    const step = (
+      token: string,
+      customerId: string,
+      payload: Record<string, unknown>,
+      key: string | null = randomUUID(),
+    ) =>
+      send('POST', `/crm/customers/${customerId}/workflow/steps`, token, {
+        payload,
+        headers: key ? { 'x-idempotency-key': key } : {},
+      });
+    const notice = (nodeCode: string, extra: Record<string, unknown> = {}) => ({
+      nodeCode,
+      kind: 'CARE_MESSAGE',
+      delivery: 'NOTIFY_STAFF',
+      text: `Nhắn khách ở ${nodeCode}\nXin chào anh/chị`,
+      ...extra,
+    });
+    const watchedCustomer = async (name: string, phone: string) => {
+      const id = await createCustomer('lan', name, phone, ['minh', 'manager']);
+      const res = await putCare(tokens.lan, id, {
+        enabled: true,
+        workflowId: lanWorkflow,
+      });
+      expect(res.status).toBe(200);
+      return id;
+    };
+    const careLogs = (customerId: string) =>
+      connection
+        .collection('care_logs')
+        .find({ customerId: new Types.ObjectId(customerId) })
+        .toArray() as Promise<any[]>;
+    const noticeRows = (customerId: string) =>
+      connection
+        .collection('notifications')
+        .find({
+          type: 'WORKFLOW_NOTICE',
+          'data.customerId': new Types.ObjectId(customerId),
+        })
+        .toArray() as Promise<any[]>;
+    const reminderRows = (customerId: string) =>
+      connection
+        .collection('reminders')
+        .find({
+          type: 'WORKFLOW_NOTICE',
+          customerId: new Types.ObjectId(customerId),
+        })
+        .toArray() as Promise<any[]>;
+    const rawCustomer = (customerId: string) =>
+      connection
+        .collection('customers')
+        .findOne({ _id: new Types.ObjectId(customerId) }) as Promise<any>;
+
+    beforeAll(async () => {
+      lanAgent = await agentJwt('lan', ['READ', 'PROPOSE']);
+      minhAgent = await agentJwt('minh', ['READ', 'PROPOSE']);
+      readOnlyAgent = await agentJwt('lan', ['READ']);
+    });
+
+    it('NOTIFY_STAFF gửi ngay: ghi tiến độ + nhật ký AGENT_NOTICE nguyên văn + audit, thông báo cả nhóm chăm sóc, không đụng lastCareLogAt', async () => {
+      const customerId = await watchedCustomer('Khách W7 ngay', '0913300001');
+      const res = await step(lanAgent, customerId, notice('N02'));
+      expect(res.status).toBe(201);
+      expect(res.body.data).toMatchObject({
+        nodeCode: 'N02',
+        kind: 'CARE_MESSAGE',
+        delivery: 'NOTIFIED',
+        currentNode: 'N02',
+        notice: { mode: 'IMMEDIATE' },
+      });
+      expect(res.body.data.nextNodes.map((n: any) => n.nodeCode)).toEqual([
+        'N01',
+        'N03',
+      ]);
+
+      const [progress] = await progressRows(customerId);
+      expect(progress.currentNode).toBe('N02');
+      expect(progress.visited).toHaveLength(1);
+      expect(progress.visited[0]).toMatchObject({
+        nodeCode: 'N02',
+        kind: 'CARE_MESSAGE',
+        delivery: 'NOTIFIED',
+        text: 'Nhắn khách ở N02\nXin chào anh/chị',
+        tokenName: expect.stringContaining('AI lan'),
+      });
+
+      const logs = await careLogs(customerId);
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({
+        source: 'AGENT_NOTICE',
+        content: 'Nhắn khách ở N02\nXin chào anh/chị',
+        contactChannel: 'OTHER',
+        workflowRef: { nodeCode: 'N02', version: 1 },
+      });
+      expect(String(logs[0]._id)).toBe(res.body.data.careLogId);
+      expect(String(logs[0].authorId)).toBe(ids.lan);
+      // Tin của AI không phải lần chăm sóc của nhân viên.
+      expect((await rawCustomer(customerId)).lastCareLogAt ?? null).toBeNull();
+
+      const rows = await noticeRows(customerId);
+      expect(rows.map((r) => String(r.userId)).sort()).toEqual(
+        [ids.lan, ids.minh, ids.manager].sort(),
+      );
+      expect(rows[0]).toMatchObject({
+        type: 'WORKFLOW_NOTICE',
+        data: {
+          deepLink: `/crm/customers/${customerId}/workflow?node=N02&version=1`,
+          workflow: {
+            customerName: 'Khách W7 ngay',
+            nodeCode: 'N02',
+            version: 1,
+            scheduledAt: null,
+            text: 'Nhắn khách ở N02\nXin chào anh/chị',
+          },
+        },
+      });
+
+      const audits = await auditRows(customerId, 'WORKFLOW_STEP_RECORDED');
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({ source: 'AI' });
+      // Audit không chứa nội dung tin của AI.
+      expect(JSON.stringify(audits[0])).not.toContain('Xin chào');
+    });
+
+    it('gửi lặp: cùng X-Idempotency-Key trả lại kết quả cũ, khác khóa thì 409 WORKFLOW_STEP_DUPLICATED, không ghi đôi', async () => {
+      const customerId = await watchedCustomer('Khách W7 lặp', '0913300002');
+      const key = randomUUID();
+      const first = await step(lanAgent, customerId, notice('N02'), key);
+      const replay = await step(lanAgent, customerId, notice('N02'), key);
+      expect([first.status, replay.status]).toEqual([201, 201]);
+      expect(replay.body).toEqual(first.body);
+      const duplicate = await step(lanAgent, customerId, notice('N02'));
+      expect([duplicate.status, duplicate.body.errorCode]).toEqual([
+        409,
+        'WORKFLOW_STEP_DUPLICATED',
+      ]);
+      expect((await progressRows(customerId))[0].visited).toHaveLength(1);
+      expect(await careLogs(customerId)).toHaveLength(1);
+      expect(await noticeRows(customerId)).toHaveLength(3);
+    });
+
+    it('nút đích không đi tới được từ nút hiện tại (hoặc không tồn tại, hoặc sai mã điều kiện): 409 WORKFLOW_STEP_INVALID, không ghi gì', async () => {
+      const customerId = await watchedCustomer(
+        'Khách W7 sai nút',
+        '0913300003',
+      );
+      for (const payload of [
+        notice('N04'),
+        notice('N09'),
+        notice('N02', { conditionCode: 'N01#khongco' }),
+      ]) {
+        const res = await step(lanAgent, customerId, payload);
+        expect([res.status, res.body.errorCode]).toEqual([
+          409,
+          'WORKFLOW_STEP_INVALID',
+        ]);
+      }
+      expect((await progressRows(customerId))[0]).toMatchObject({
+        currentNode: 'N01',
+        visited: [],
+      });
+      expect(await careLogs(customerId)).toHaveLength(0);
+      expect(await noticeRows(customerId)).toHaveLength(0);
+    });
+
+    it('khách chưa theo dõi: 409 AGENT_CARE_NOT_ENABLED; token không thuộc chủ workflow: 403 AGENT_NOT_WORKFLOW_OWNER', async () => {
+      const plain = await createCustomer(
+        'lan',
+        'Khách W7 chưa watch',
+        '0913300004',
+        ['minh'],
+      );
+      const notEnabled = await step(lanAgent, plain, notice('N02'));
+      expect([notEnabled.status, notEnabled.body.errorCode]).toEqual([
+        409,
+        'AGENT_CARE_NOT_ENABLED',
+      ]);
+
+      const watched = await watchedCustomer('Khách W7 chủ khác', '0913300005');
+      const foreign = await step(minhAgent, watched, notice('N02'));
+      expect([foreign.status, foreign.body.errorCode]).toEqual([
+        403,
+        'AGENT_NOT_WORKFLOW_OWNER',
+      ]);
+      expect(await careLogs(watched)).toHaveLength(0);
+      expect((await progressRows(watched))[0].visited).toHaveLength(0);
+    });
+
+    it('chỉ token AI scope PROPOSE: người dùng thường 403, token chỉ READ bị chặn 403 AGENT_SCOPE_DENIED', async () => {
+      const customerId = await watchedCustomer('Khách W7 quyền', '0913300006');
+      const human = await step(tokens.lan, customerId, notice('N02'));
+      expect(human.status).toBe(403);
+      const readOnly = await step(readOnlyAgent, customerId, notice('N02'));
+      expect([readOnly.status, readOnly.body.errorCode]).toEqual([
+        403,
+        'AGENT_SCOPE_DENIED',
+      ]);
+      expect(await careLogs(customerId)).toHaveLength(0);
+    });
+
+    it('thân sai: kind/delivery lạ, text rỗng, scheduledAt không phải ISO hoặc quá 90 ngày: 400', async () => {
+      const customerId = await watchedCustomer(
+        'Khách W7 thân sai',
+        '0913300007',
+      );
+      const farFuture = new Date(Date.now() + 120 * DAY_MS).toISOString();
+      for (const payload of [
+        notice('N02', { kind: 'APPOINTMENT' }),
+        notice('N02', { delivery: 'NOTIFIED' }),
+        notice('N02', { text: '   ' }),
+        notice('N02', { nodeCode: 'x1' }),
+        notice('N02', { scheduledAt: 'mai nhe' }),
+        notice('N02', { scheduledAt: farFuture }),
+        notice('N02', { extra: 1 }),
+      ]) {
+        const res = await step(lanAgent, customerId, payload);
+        expect([res.status, res.body.errorCode]).toEqual([
+          400,
+          'VALIDATION_FAILED',
+        ]);
+      }
+      expect(await careLogs(customerId)).toHaveLength(0);
+    });
+
+    describe('chế độ gửi', () => {
+      afterEach(() => {
+        delete process.env.AGENT_AUTO_CARE_AVAILABLE;
+      });
+
+      it('SENT_BY_AGENT khi tính năng chưa khả dụng: 409 AGENT_AUTO_UNAVAILABLE', async () => {
+        const customerId = await watchedCustomer(
+          'Khách W7 auto tắt',
+          '0913300008',
+        );
+        const res = await step(
+          lanAgent,
+          customerId,
+          notice('N02', { delivery: 'SENT_BY_AGENT' }),
+        );
+        expect([res.status, res.body.errorCode]).toEqual([
+          409,
+          'AGENT_AUTO_UNAVAILABLE',
+        ]);
+      });
+
+      it('chế độ NOTIFY: SENT_BY_AGENT lệch chế độ 409 AGENT_MODE_MISMATCH; REMINDER + SENT_BY_AGENT cũng lệch', async () => {
+        process.env.AGENT_AUTO_CARE_AVAILABLE = 'true';
+        const customerId = await watchedCustomer('Khách W7 lệch', '0913300009');
+        for (const payload of [
+          notice('N02', { delivery: 'SENT_BY_AGENT' }),
+          notice('N02', { kind: 'REMINDER', delivery: 'SENT_BY_AGENT' }),
+        ]) {
+          const res = await step(lanAgent, customerId, payload);
+          expect([res.status, res.body.errorCode]).toEqual([
+            409,
+            'AGENT_MODE_MISMATCH',
+          ]);
+        }
+        expect(await noticeRows(customerId)).toHaveLength(0);
+      });
+
+      it('chế độ AUTO: SENT_BY_AGENT ghi nhật ký + tiến độ nhưng KHÔNG phát thông báo; NOTIFY_STAFF lệch chế độ', async () => {
+        process.env.AGENT_AUTO_CARE_AVAILABLE = 'true';
+        const customerId = await watchedCustomer('Khách W7 auto', '0913300010');
+        const auto = await putCare(tokens.lan, customerId, { autoSend: true });
+        expect(auto.status).toBe(200);
+
+        const mismatch = await step(lanAgent, customerId, notice('N02'));
+        expect([mismatch.status, mismatch.body.errorCode]).toEqual([
+          409,
+          'AGENT_MODE_MISMATCH',
+        ]);
+
+        const res = await step(
+          lanAgent,
+          customerId,
+          notice('N02', { delivery: 'SENT_BY_AGENT' }),
+        );
+        expect(res.status).toBe(201);
+        expect(res.body.data).toMatchObject({
+          delivery: 'SENT_BY_AGENT',
+          notice: { mode: 'NONE' },
+        });
+        expect((await progressRows(customerId))[0].visited[0]).toMatchObject({
+          delivery: 'SENT_BY_AGENT',
+        });
+        expect(await careLogs(customerId)).toHaveLength(1);
+        expect(await noticeRows(customerId)).toHaveLength(0);
+        expect(await reminderRows(customerId)).toHaveLength(0);
+      });
+    });
+
+    describe('hẹn giờ nhắn khách', () => {
+      it('giờ tương lai: tạo nhắc WORKFLOW_NOTICE, chưa thông báo; đến giờ job gửi cho cả nhóm đúng một lần', async () => {
+        const customerId = await watchedCustomer(
+          'Khách W7 hẹn giờ',
+          '0913300011',
+        );
+        const at = new Date(Date.now() + DAY_MS);
+        const res = await step(
+          lanAgent,
+          customerId,
+          notice('N02', { scheduledAt: at.toISOString() }),
+        );
+        expect(res.status).toBe(201);
+        expect(res.body.data.notice).toMatchObject({
+          mode: 'SCHEDULED',
+          fireAt: at.toISOString(),
+        });
+        expect(await noticeRows(customerId)).toHaveLength(0);
+        const reminders = await reminderRows(customerId);
+        expect(reminders).toHaveLength(1);
+        expect(reminders[0]).toMatchObject({
+          status: 'PENDING',
+          source: 'AI',
+          workflow: { nodeCode: 'N02', version: 1 },
+        });
+        expect(String(reminders[0]._id)).toBe(res.body.data.notice.reminderId);
+
+        const dispatch = app.get(ReminderDispatchService);
+        await dispatch.dispatchDue(new Date(at.getTime() + 60_000));
+        await dispatch.dispatchDue(new Date(at.getTime() + 120_000));
+        const rows = await noticeRows(customerId);
+        expect(rows.map((r) => String(r.userId)).sort()).toEqual(
+          [ids.lan, ids.minh, ids.manager].sort(),
+        );
+        expect(rows[0].data.workflow).toMatchObject({
+          nodeCode: 'N02',
+          text: 'Nhắn khách ở N02\nXin chào anh/chị',
+        });
+      });
+
+      it('đóng tiến độ (tắt theo dõi) trước giờ hẹn thì nhắc bị hủy, không có thông báo', async () => {
+        const customerId = await watchedCustomer('Khách W7 hủy', '0913300012');
+        const at = new Date(Date.now() + DAY_MS);
+        const res = await step(
+          lanAgent,
+          customerId,
+          notice('N02', { scheduledAt: at.toISOString() }),
+        );
+        expect(res.status).toBe(201);
+        const off = await putCare(tokens.lan, customerId, { enabled: false });
+        expect(off.status).toBe(200);
+        await app
+          .get(ReminderDispatchService)
+          .dispatchDue(new Date(at.getTime() + 60_000));
+        expect(await noticeRows(customerId)).toHaveLength(0);
+        expect((await reminderRows(customerId))[0].status).toBe('CANCELED');
+      });
+
+      it('tối đa 3 thông báo hẹn giờ đang chờ trên một khách: bước thứ 4 bị 409 AI_REMINDER_LIMIT_EXCEEDED và không ghi gì', async () => {
+        const customerId = await watchedCustomer(
+          'Khách W7 giới hạn',
+          '0913300013',
+        );
+        const at = new Date(Date.now() + DAY_MS).toISOString();
+        for (const node of ['N02', 'N01', 'N02']) {
+          const ok = await step(
+            lanAgent,
+            customerId,
+            notice(node, { scheduledAt: at }),
+          );
+          expect([node, ok.status]).toEqual([node, 201]);
+        }
+        const over = await step(
+          lanAgent,
+          customerId,
+          notice('N01', { scheduledAt: at }),
+        );
+        expect([over.status, over.body.errorCode]).toEqual([
+          409,
+          'AI_REMINDER_LIMIT_EXCEEDED',
+        ]);
+        expect((await progressRows(customerId))[0].visited).toHaveLength(3);
+        expect(await careLogs(customerId)).toHaveLength(3);
+        expect(await reminderRows(customerId)).toHaveLength(3);
+      });
+    });
+
+    it('AGENT_NOTICE không tính là "lần chăm cuối": xóa nhật ký của nhân viên thì lastCareLogAt về null dù nhật ký AI còn', async () => {
+      const customerId = await watchedCustomer(
+        'Khách W7 lần chăm',
+        '0913300014',
+      );
+      const human = await send(
+        'POST',
+        `/crm/customers/${customerId}/care-logs`,
+        tokens.lan,
+        {
+          payload: { content: 'Gọi khách lần đầu', contactChannel: 'CALL' },
+          headers: { 'x-idempotency-key': randomUUID() },
+        },
+      );
+      expect(human.status).toBe(201);
+      const before = (await rawCustomer(customerId)).lastCareLogAt as Date;
+      expect(before).toBeInstanceOf(Date);
+
+      expect((await step(lanAgent, customerId, notice('N02'))).status).toBe(
+        201,
+      );
+      expect((await rawCustomer(customerId)).lastCareLogAt).toEqual(before);
+
+      const removed = await app.inject({
+        method: 'DELETE',
+        url: `/api/v1/crm/customers/${customerId}/care-logs/${human.body.data.id}`,
+        headers: { authorization: `Bearer ${tokens.lan}` },
+      });
+      expect(removed.statusCode).toBe(204);
+      expect((await rawCustomer(customerId)).lastCareLogAt ?? null).toBeNull();
+      expect(await careLogs(customerId)).toHaveLength(2);
     });
   });
 });

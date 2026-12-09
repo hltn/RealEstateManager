@@ -23,6 +23,21 @@ export class ReminderPayload {
 }
 const ReminderPayloadSchema = SchemaFactory.createForClass(ReminderPayload);
 
+/** Nút workflow mà thông báo hẹn giờ (`WORKFLOW_NOTICE`) nói tới; `refId` của nhắc là id tiến độ đang mở của khách. */
+@Schema({ _id: false })
+export class ReminderWorkflowRef {
+  @Prop({ type: Types.ObjectId, required: true })
+  workflowId: Types.ObjectId;
+
+  @Prop({ type: Number, required: true })
+  version: number;
+
+  @Prop({ type: String, required: true })
+  nodeCode: string;
+}
+const ReminderWorkflowRefSchema =
+  SchemaFactory.createForClass(ReminderWorkflowRef);
+
 /**
  * Nhắc việc (`reminders`, tài liệu 04 mục 3.5) — dữ liệu KỸ THUẬT, là nguồn sự thật để nhắc đúng hạn và không trùng:
  * - `dedupeKey` duy nhất: tạo lại (sửa lịch, scheduler quét lại, nhiều instance) không sinh bản thứ hai;
@@ -90,7 +105,7 @@ export class Reminder {
   })
   source: ReminderSource;
 
-  /** Nội dung nhắc (chỉ loại CUSTOM của AI; văn bản thuần đã cắt độ dài). */
+  /** Nội dung nhắc (loại CUSTOM của AI: văn bản thuần đã cắt độ dài; loại WORKFLOW_NOTICE: nội dung cần nhắn khách). */
   @Prop({ type: String, default: null })
   message: string | null;
 
@@ -104,6 +119,10 @@ export class Reminder {
 
   @Prop({ type: String, default: null })
   createdByName: string | null;
+
+  /** Chỉ nhắc `WORKFLOW_NOTICE`; thêm trường mặc định `null` nên mọi nhắc cũ vẫn đúng nghĩa. */
+  @Prop({ type: ReminderWorkflowRefSchema, default: null })
+  workflow: ReminderWorkflowRef | null;
 
   createdAt: Date;
   updatedAt: Date;

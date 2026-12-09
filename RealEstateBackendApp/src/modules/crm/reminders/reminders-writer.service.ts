@@ -40,6 +40,20 @@ export interface AiReminderInput {
   createdByName: string;
 }
 
+/** Dữ liệu tạo thông báo workflow hẹn giờ (đã được `WorkflowStepsService` kiểm quyền, điều kiện bước và giới hạn). */
+export interface WorkflowNoticeReminderInput {
+  customerId: Types.ObjectId;
+  /** Id tiến độ đang mở của khách: nhắc chỉ hợp lệ khi tiến độ này còn mở lúc gửi. */
+  progressId: Types.ObjectId;
+  workflowId: Types.ObjectId;
+  version: number;
+  nodeCode: string;
+  text: string;
+  fireAt: Date;
+  createdById: Types.ObjectId;
+  createdByName: string;
+}
+
 const ACTIVE_STATUSES = [ReminderStatus.PENDING, ReminderStatus.PROCESSING];
 
 /**
@@ -255,6 +269,59 @@ export class RemindersWriterService {
       { session },
     );
     return created;
+  }
+
+  /**
+   * Tạo thông báo workflow hẹn giờ: gửi cho cả nhóm chăm sóc HIỆN TẠI lúc đến hạn (người nhận tính lại lúc gửi nên
+   * `recipientIds` để trống). `dedupeKey` theo `_id` vừa sinh; chống gửi lặp do retry là việc của `Idempotency-Key`.
+   */
+  async createWorkflowNotice(
+    input: WorkflowNoticeReminderInput,
+    session: ClientSession,
+  ): Promise<ReminderDocument> {
+    const _id = new Types.ObjectId();
+    const [created] = await this.reminderModel.create(
+      [
+        {
+          _id,
+          type: ReminderType.WORKFLOW_NOTICE,
+          customerId: input.customerId,
+          refId: input.progressId,
+          recipientIds: [],
+          priorityRecipientId: null,
+          fireAt: input.fireAt,
+          dueAt: input.fireAt,
+          status: ReminderStatus.PENDING,
+          dedupeKey: `WORKFLOW_NOTICE:${String(_id)}`,
+          source: ReminderSource.AI,
+          message: input.text,
+          createdById: input.createdById,
+          createdByName: input.createdByName,
+          workflow: {
+            workflowId: input.workflowId,
+            version: input.version,
+            nodeCode: input.nodeCode,
+          },
+        },
+      ],
+      { session },
+    );
+    return created;
+  }
+
+  /** Số thông báo workflow hẹn giờ còn chờ gửi của một khách; để chặn AI xếp hàng loạt tin nhắn hẹn giờ. */
+  countPendingWorkflowNotices(
+    customerId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<number> {
+    return this.reminderModel
+      .countDocuments({
+        customerId,
+        type: ReminderType.WORKFLOW_NOTICE,
+        status: { $in: ACTIVE_STATUSES },
+      })
+      .session(session)
+      .exec();
   }
 
   /** Số nhắc AI còn chờ gửi (PENDING/PROCESSING) của một người nhận về một khách; để chặn AI nhắc dồn dập. */

@@ -40,6 +40,7 @@ const build = (appointment: unknown = null) => {
     { dispatch: jest.fn() } as never,
     {} as never,
     { buildOwnerRefs: jest.fn() } as never,
+    {} as never,
   );
   return service;
 };

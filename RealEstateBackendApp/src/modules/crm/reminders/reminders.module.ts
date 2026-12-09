@@ -15,6 +15,10 @@ import {
   PersonaField,
   PersonaFieldSchema,
 } from '../persona/schemas/persona-field.schema';
+import {
+  CustomerWorkflowProgress,
+  CustomerWorkflowProgressSchema,
+} from '../workflows/schemas/customer-workflow-progress.schema';
 import { AiRemindersService } from './ai-reminders.service';
 import { CrmSchedulerService } from './crm-scheduler.service';
 import { ReminderDispatchService } from './reminder-dispatch.service';
@@ -31,6 +35,11 @@ import { RemindersCoreModule } from './reminders-core.module';
     MongooseModule.forFeature([
       { name: PersonaField.name, schema: PersonaFieldSchema },
       { name: User.name, schema: UserSchema },
+      // Thông báo workflow hẹn giờ chỉ gửi khi tiến độ ghi nhận bước đó còn mở.
+      {
+        name: CustomerWorkflowProgress.name,
+        schema: CustomerWorkflowProgressSchema,
+      },
     ]),
     RemindersCoreModule,
     CustomersModule,

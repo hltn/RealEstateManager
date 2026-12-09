@@ -131,6 +131,7 @@ const build = (opts: {
     { dispatch: jest.fn() } as never,
     userModel as never,
     new CustomerOwnerTeamService(userModel as never, teamModel as never),
+    {} as never,
   );
   return { service, customer };
 };

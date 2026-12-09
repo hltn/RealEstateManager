@@ -8,7 +8,6 @@ import { ErrorCode } from '../../../common/exceptions/error-codes';
 import { hasCrmRole } from '../../../common/utils/user-roles.util';
 import { withTransaction } from '../../../shared/database/with-transaction.util';
 import { User, UserDocument } from '../../users/schemas/user.schema';
-import { invalidField } from '../appointments/appointment.rules';
 import {
   CrmAuditAction,
   CrmAuditEntityType,
@@ -27,13 +26,11 @@ import {
   ReminderResponseDto,
 } from './dtos/create-reminder.dto';
 import {
-  AI_REMINDER_MAX_HORIZON_DAYS,
   AI_REMINDER_MAX_PENDING_PER_ASSIGNEE,
   AiReminderAssigneeRejectReason as Reject,
 } from './reminder.constants';
+import { parseRemindAtWithinHorizon } from './remind-at.util';
 import { RemindersWriterService } from './reminders-writer.service';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const REJECT_MESSAGES: Record<Reject, string> = {
   [Reject.NOT_FOUND]: 'Không tìm thấy người nhận nhắc',
@@ -76,7 +73,7 @@ export class AiRemindersService {
     await this.rateLimit.consume(jwt.agentCredentialId, 'AI_REMINDER_CREATE');
 
     const now = new Date();
-    const remindAt = this.parseRemindAt(dto.remindAt, now);
+    const remindAt = parseRemindAtWithinHorizon(dto.remindAt, now);
     const customerId = new Types.ObjectId(dto.customerId);
     const assigneeId = new Types.ObjectId(dto.assigneeUserId);
 
@@ -146,25 +143,6 @@ export class AiRemindersService {
       message: dto.message,
       createdAt: created.createdAt.toISOString(),
     };
-  }
-
-  /** Giờ nhắc phải ở tương lai và trong tầm `AI_REMINDER_MAX_HORIZON_DAYS` ngày (chặn nhắc xa vô hạn). */
-  private parseRemindAt(value: string, now: Date): Date {
-    const remindAt = new Date(value);
-    if (Number.isNaN(remindAt.getTime())) {
-      throw invalidField('remindAt không hợp lệ', 'remindAt');
-    }
-    if (remindAt.getTime() <= now.getTime()) {
-      throw invalidField('remindAt phải ở tương lai', 'remindAt');
-    }
-    const horizon = now.getTime() + AI_REMINDER_MAX_HORIZON_DAYS * DAY_MS;
-    if (remindAt.getTime() > horizon) {
-      throw invalidField(
-        `remindAt không được quá ${AI_REMINDER_MAX_HORIZON_DAYS} ngày kể từ bây giờ`,
-        'remindAt',
-      );
-    }
-    return remindAt;
   }
 
   /**

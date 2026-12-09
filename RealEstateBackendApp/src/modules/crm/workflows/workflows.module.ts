@@ -3,7 +3,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { IdempotencyService } from '../../../common/services/idempotency.service';
 import { CrmAuditLogModule } from '../audit-logs/crm-audit-log.module';
 import { CrmCommonModule } from '../common/crm-common.module';
+import { CrmSecurityModule } from '../common/security/crm-security.module';
 import { CustomersModule } from '../customers/customers.module';
+import { RemindersCoreModule } from '../reminders/reminders-core.module';
+import { NotificationsModule } from '../../notifications/notifications.module';
 import { User, UserSchema } from '../../users/schemas/user.schema';
 import {
   CareWorkflow,
@@ -19,6 +22,8 @@ import {
 } from './schemas/customer-workflow-progress.schema';
 import { CustomerWorkflowController } from './customer-workflow.controller';
 import { CustomerWorkflowService } from './customer-workflow.service';
+import { WorkflowStepsController } from './workflow-steps.controller';
+import { WorkflowStepsService } from './workflow-steps.service';
 import { WorkflowsController } from './workflows.controller';
 import { WorkflowsService } from './workflows.service';
 
@@ -40,9 +45,26 @@ import { WorkflowsService } from './workflows.service';
     CustomersModule,
     CrmCommonModule,
     CrmAuditLogModule,
+    CrmSecurityModule,
+    RemindersCoreModule,
+    NotificationsModule,
   ],
-  controllers: [WorkflowsController, CustomerWorkflowController],
-  providers: [IdempotencyService, WorkflowsService, CustomerWorkflowService],
-  exports: [MongooseModule, WorkflowsService, CustomerWorkflowService],
+  controllers: [
+    WorkflowsController,
+    CustomerWorkflowController,
+    WorkflowStepsController,
+  ],
+  providers: [
+    IdempotencyService,
+    WorkflowsService,
+    CustomerWorkflowService,
+    WorkflowStepsService,
+  ],
+  exports: [
+    MongooseModule,
+    WorkflowsService,
+    CustomerWorkflowService,
+    WorkflowStepsService,
+  ],
 })
 export class WorkflowsModule {}

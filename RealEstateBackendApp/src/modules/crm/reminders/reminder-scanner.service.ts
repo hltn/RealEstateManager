@@ -40,6 +40,7 @@ type NewReminder = Omit<
   | 'assigneeId'
   | 'createdById'
   | 'createdByName'
+  | 'workflow'
 >;
 
 interface ScannedCustomer {

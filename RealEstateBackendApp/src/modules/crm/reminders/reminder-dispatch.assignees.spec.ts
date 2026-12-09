@@ -151,6 +151,7 @@ const build = (world: World) => {
     { dispatch: jest.fn() } as never,
     userModel as never,
     ownerTeam,
+    {} as never,
   );
   return {
     service,

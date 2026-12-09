@@ -6,6 +6,8 @@ export enum ReminderType {
   STALE_CUSTOMER = 'STALE_CUSTOMER',
   /** Nhắc việc tự do do trợ lý AI tạo cho một nhân viên (Giai đoạn 1: AI chỉ nhắc nhân viên). */
   CUSTOM = 'CUSTOM',
+  /** Thông báo workflow CSKH hẹn giờ (W7): AI nhắc cả nhóm chăm sóc nhắn khách đúng `scheduledAt`. */
+  WORKFLOW_NOTICE = 'WORKFLOW_NOTICE',
 }
 
 /** Nguồn tạo nhắc việc: hệ thống tự lập (mặc định, mọi nhắc cũ) hoặc trợ lý AI qua Agent credential. */

@@ -9,6 +9,32 @@ import {
   NotificationType,
 } from '../notification.constants';
 
+/**
+ * Nội dung có cấu trúc của thông báo `WORKFLOW_NOTICE` (W7). `text` là văn bản tự do của AI (nội dung cần nhắn khách) nên
+ * chỉ nằm ở hộp thông báo trong app, KHÔNG đi vào push; bị xóa cùng cả thông báo khi khách bị ẩn danh hóa (theo `data.customerId`).
+ */
+@Schema({ _id: false })
+export class NotificationWorkflowData {
+  @Prop({ type: String, required: true })
+  customerName: string;
+
+  @Prop({ type: String, required: true })
+  nodeCode: string;
+
+  @Prop({ type: Number, required: true })
+  version: number;
+
+  /** Giờ nhắn khách (khác lịch hẹn gặp); `null` khi nhắn ngay. */
+  @Prop({ type: Date, default: null })
+  scheduledAt: Date | null;
+
+  @Prop({ type: String, required: true })
+  text: string;
+}
+const NotificationWorkflowDataSchema = SchemaFactory.createForClass(
+  NotificationWorkflowData,
+);
+
 /** Dữ liệu điều hướng của thông báo: KHÔNG chứa SĐT/CCCD (tài liệu 04 mục 3.6). */
 @Schema({ _id: false })
 export class NotificationData {
@@ -20,6 +46,10 @@ export class NotificationData {
 
   @Prop({ type: Types.ObjectId, default: null })
   requestId: Types.ObjectId | null;
+
+  /** Chỉ có ở `WORKFLOW_NOTICE`; thêm trường mặc định `null` nên thông báo cũ vẫn đúng nghĩa. */
+  @Prop({ type: NotificationWorkflowDataSchema, default: null })
+  workflow: NotificationWorkflowData | null;
 
   @Prop({ type: String, required: true })
   deepLink: string;

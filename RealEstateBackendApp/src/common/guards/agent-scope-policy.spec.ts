@@ -105,6 +105,23 @@ describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
       ).toBe(true);
     });
 
+    it('POST workflow/steps chỉ cho PROPOSE (W7)', () => {
+      const steps = `/api/v1/crm/customers/${ID}/workflow/steps`;
+      expect(isAgentRequestAllowed(PROPOSE, 'POST', steps)).toBe(true);
+      for (const scopes of [READ, WRITE, BOTH, [], undefined]) {
+        expect(isAgentRequestAllowed(scopes, 'POST', steps)).toBe(false);
+      }
+      // Các route workflow khác (bật/tắt theo dõi, đổi bản) vẫn đóng với agent.
+      for (const [method, url] of [
+        ['PUT', `/api/v1/crm/customers/${ID}/agent-care`],
+        ['POST', `/api/v1/crm/customers/${ID}/agent-care/switch-version`],
+        ['POST', `/api/v1/crm/customers/${ID}/workflow/steps/`],
+        ['PUT', steps],
+      ]) {
+        expect(isAgentRequestAllowed(PROPOSE, method, url)).toBe(false);
+      }
+    });
+
     it('PROPOSE không mở thêm route ghi nào khác', () => {
       for (const [method, url] of [
         ['POST', '/api/v1/crm/customers'],

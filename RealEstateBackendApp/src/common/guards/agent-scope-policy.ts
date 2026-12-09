@@ -88,7 +88,11 @@ export const AGENT_WRITE_ROUTES: Readonly<
   ],
   // Giai đoạn 1 chăm sóc khách bằng AI: AI chỉ NHẮC nhân viên, nên `PROPOSE` chỉ tạo được nhắc việc (không ghi nhật ký,
   // không sửa khách). Scope này KHÔNG kèm quyền GET: muốn đọc phải có thêm `READ`.
-  [AgentScope.PROPOSE]: [{ method: 'POST', path: '/crm/reminders' }],
+  // W7: thêm ghi bước chăm theo workflow (nhắc nhân viên nhắn khách); route tự kiểm khách đang theo dõi + token là chủ workflow.
+  [AgentScope.PROPOSE]: [
+    { method: 'POST', path: '/crm/reminders' },
+    { method: 'POST', path: '/crm/customers/:id/workflow/steps' },
+  ],
 };
 
 /** Khớp từng segment; số segment phải bằng nhau nên `//`, `/` cuối, `..` hay thêm segment đều không khớp. */

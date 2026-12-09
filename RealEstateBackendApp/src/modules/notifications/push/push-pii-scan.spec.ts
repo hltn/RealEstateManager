@@ -35,6 +35,7 @@ const CLEAN: Record<PushVarName, string> = {
   appointmentTypeLabel: 'Xem nhà',
   appointmentTimeLabel: '09:30 07/11',
   newStatusLabel: 'Đã đặt cọc',
+  noticeTimeLabel: 'lúc 09:30 ngày 07/11',
 };
 
 interface Trap {
@@ -93,7 +94,7 @@ const TRAPS: Trap[] = [
   },
 ];
 
-describe('T-38 quét PII 4 mẫu push (FR-06)', () => {
+describe('T-38 quét PII 5 mẫu push (FR-06)', () => {
   const logger = { error: jest.fn() };
 
   beforeEach(() => logger.error.mockClear());
@@ -147,8 +148,8 @@ describe('T-38 quét PII 4 mẫu push (FR-06)', () => {
       ),
     );
 
-    it('ma trận đủ 4 loại và có nhiều hơn 100 tổ hợp (không bị thu hẹp ngầm)', () => {
-      expect(new Set(cases.map((c) => c.type)).size).toBe(4);
+    it('ma trận đủ 5 loại và có nhiều hơn 100 tổ hợp (không bị thu hẹp ngầm)', () => {
+      expect(new Set(cases.map((c) => c.type)).size).toBe(5);
       expect(cases.length).toBeGreaterThan(100);
     });
 
@@ -234,7 +235,7 @@ describe('T-38 quét PII 4 mẫu push (FR-06)', () => {
   });
 
   describe('lớp thứ nhất: danh sách biến đóng, không có nguồn PII nghiệp vụ', () => {
-    it('danh sách biến cho phép là đúng 5 biến của Plan, không biến nào mang SĐT/CCCD/email/nội dung', () => {
+    it('danh sách biến cho phép là đúng 6 biến (5 của Plan + noticeTimeLabel), không biến nào mang SĐT/CCCD/email/nội dung', () => {
       expect([...PUSH_ALLOWED_VARS].sort()).toEqual(
         [
           'actorName',
@@ -242,6 +243,7 @@ describe('T-38 quét PII 4 mẫu push (FR-06)', () => {
           'appointmentTypeLabel',
           'customerName',
           'newStatusLabel',
+          'noticeTimeLabel',
         ].sort(),
       );
       for (const name of PUSH_ALLOWED_VARS) {
@@ -251,7 +253,7 @@ describe('T-38 quét PII 4 mẫu push (FR-06)', () => {
       }
     });
 
-    it('chỉ customerName mang dữ liệu khách; mẫu của 4 loại chỉ dùng biến đã khai báo trong allowedVars', () => {
+    it('chỉ customerName mang dữ liệu khách; mẫu của 5 loại chỉ dùng biến đã khai báo trong allowedVars', () => {
       for (const entry of PUSH_CATALOG) {
         for (const template of [entry.titleTemplate, entry.bodyTemplate]) {
           const used = [...template.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]);
