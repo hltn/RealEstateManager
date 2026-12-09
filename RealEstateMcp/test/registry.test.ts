@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 import {
   TOOLS,
   inputShape,
@@ -24,11 +25,15 @@ const toOpenApiPath = (path: string) =>
 const ALLOWED_WRITES: Record<string, string> = {
   create_care_log: 'POST /crm/customers/:id/care-logs',
   create_reminder: 'POST /crm/reminders',
+  send_care_notice: 'POST /crm/customers/:id/workflow/steps',
+  create_care_appointment: 'POST /crm/customers/:id/workflow/appointments',
 };
 /** Scope của từng tool ghi: tool ghi mới phải khai ở đây, không có scope mặc định. */
 const WRITE_SCOPES: Record<string, string> = {
   create_care_log: 'WRITE_CARE_LOG',
   create_reminder: 'PROPOSE',
+  send_care_notice: 'PROPOSE',
+  create_care_appointment: 'WRITE_APPOINTMENT',
 };
 const READ_TOOLS = TOOLS.filter(
   (t): t is Extract<typeof t, ReadToolDef> => t.method === 'GET',
@@ -88,15 +93,15 @@ describe('khóa 1: không DELETE/PUT/PATCH; chỉ tool ghi trong danh sách cho 
     ]).toHaveLength(8);
   });
 
-  it('không có tool nào chạm vùng cấm của plan mục 4; chỉ tool ghi được phép mang tiền tố create_', () => {
+  it('không có tool nào chạm vùng cấm của plan mục 4; chỉ tool ghi được phép mang tiền tố create_/send_', () => {
     const forbidden =
-      /phone-views|national-id|data-consent|workflow|news-manager|\/config|publish|\/users|\/teams|\/auth|bulk|restor|lifecycle|anonymi/i;
+      /phone-views|national-id|data-consent|\/crm\/workflows|news-manager|\/config|publish|\/users|\/teams|\/auth|bulk|restor|lifecycle|anonymi/i;
     for (const tool of TOOLS) {
       expect(tool.path, tool.name).not.toMatch(forbidden);
       expect(tool.name, tool.name).not.toMatch(
         /^(update|delete|publish|reveal|restore|confirm|reject|approve|propose)_/,
       );
-      if (tool.name.startsWith('create_')) {
+      if (/^(create|send)_/.test(tool.name)) {
         expect(Object.keys(ALLOWED_WRITES), tool.name).toContain(tool.name);
       }
     }
@@ -150,6 +155,29 @@ describe('tính nhất quán của bảng', () => {
       expect(Object.keys(inputShape(tool)).length).toBeGreaterThanOrEqual(
         tool.pathParams.length,
       );
+    }
+  });
+
+  it('workflow: chỉ route theo khách (agent được phép), tuyệt đối không có route quản trị /crm/workflows hay agent-care', () => {
+    const workflowTools = TOOLS.filter((t) => /\/workflow/.test(t.path));
+    expect(workflowTools.map((t) => `${t.method} ${t.path}`).sort()).toEqual([
+      'GET /crm/customers/:id/workflow',
+      'POST /crm/customers/:id/workflow/appointments',
+      'POST /crm/customers/:id/workflow/steps',
+    ]);
+    expect(TOOLS.some((t) => /agent-care|switch-version/.test(t.path))).toBe(
+      false,
+    );
+  });
+
+  it('agentCare có ở list_customers và count_customers (cùng bộ lọc), kiểu boolean', () => {
+    for (const name of ['list_customers', 'count_customers']) {
+      const tool = READ_TOOLS.find((t) => t.name === name);
+      // Mỗi tool đọc có shape riêng nên `.agentCare` không nằm trong kiểu chung; ép về dạng tra theo tên.
+      const shape = tool?.query.shape as Record<string, z.ZodType> | undefined;
+      const schema = shape?.agentCare;
+      expect(schema?.safeParse(true).success, name).toBe(true);
+      expect(schema?.safeParse('true').success, name).toBe(false);
     }
   });
 

@@ -1,9 +1,10 @@
 # RealEstateMcp
 
 MCP server (Model Context Protocol) cho phép AI harness (Dify, Claude Code) **đọc** dữ liệu CRM của Real Estate Manager
-thông qua REST API của `RealEstateBackendApp`. Hiện có 19 tool đọc và **hai tool ghi**: `create_care_log`
-(ghi một dòng nhật ký chăm sóc cho khách) và `create_reminder` (nhắc một nhân viên về một khách, không ghi gì lên khách).
-Không có DELETE, PUT, PATCH, và AI không tự đổi tình trạng, tiêu chí hay lịch hẹn của khách.
+thông qua REST API của `RealEstateBackendApp`. Hiện có 20 tool đọc và **bốn tool ghi**: `create_care_log`
+(ghi một dòng nhật ký chăm sóc cho khách), `create_reminder` (nhắc một nhân viên về một khách, không ghi gì lên khách),
+`send_care_notice` (ghi bước chăm sóc theo workflow, nhắc nhân viên nhắn khách) và `create_care_appointment` (đặt lịch hẹn
+gặp khách ở nút hẹn gặp của workflow). Không có DELETE, PUT, PATCH, và AI không tự đổi tình trạng hay tiêu chí của khách.
 
 Gói này là anh em với `RealEstateBackendApp`, không đụng vào backend hay `RealEstateApp`. Nó chỉ là một client của
 backend: mọi quyền hạn vẫn do backend quyết định theo tài khoản **chủ token** (token AI thuộc về một tài khoản).
@@ -22,22 +23,25 @@ AI harness --MCP--> RealEstateMcp --HTTP + JWT ngắn hạn--> Backend (/api/v1)
   tạo. AI chạy bằng **danh tính và vai trò của chủ token**, giới hạn thêm bởi scope của token. Không có token dùng chung toàn cục.
 - Tool khai báo trong một bảng duy nhất `src/tools.ts` (tên, mô tả, scope, GET, đường dẫn, tham số zod). Một hàm thực thi
   chung `src/execute.ts` chạy mọi tool. Tool viết tay, không sinh tự động từ OpenAPI.
-- Tool đọc cần scope `READ`, `create_care_log` cần `WRITE_CARE_LOG`, `create_reminder` cần `PROPOSE`; token thiếu scope thì tool trả lỗi
-  `MCP_SCOPE_DENIED` mà không gọi backend.
+- Tool đọc cần scope `READ`, `create_care_log` cần `WRITE_CARE_LOG`, `create_reminder` và `send_care_notice` cần `PROPOSE`,
+  `create_care_appointment` cần `WRITE_APPOINTMENT`; token thiếu scope thì tool trả lỗi `MCP_SCOPE_DENIED` mà không gọi backend.
 
-## Danh sách tool (21: 19 đọc + 2 ghi)
+## Danh sách tool (24: 20 đọc + 4 ghi)
 
 | Nhóm | Tool | Route backend |
 |---|---|---|
-| Khách hàng | `list_customers`, `count_customers`, `get_customer` | `/crm/customers`, `/crm/customers/list-counts`, `/crm/customers/:id` |
+| Khách hàng | `list_customers`, `count_customers`, `get_customer` | `/crm/customers`, `/crm/customers/list-counts`, `/crm/customers/:id` (hai tool đầu có thêm bộ lọc `agentCare`) |
 | | `get_customer_persona`, `get_customer_history`, `get_care_team` | `/crm/customers/:id/persona`, `/histories`, `/care-team` |
 | | `list_customer_assignees` | `/crm/customer-assignees` |
 | Nhật ký chăm sóc | `list_care_logs` | `/crm/customers/:id/care-logs` |
+| Workflow chăm sóc | `get_customer_workflow` | `/crm/customers/:id/workflow` |
 | Lịch hẹn, việc | `list_appointments`, `get_appointment`, `get_daily_tasks`, `get_daily_tasks_summary` | `/crm/appointments`, `/crm/appointments/:id`, `/crm/daily-tasks`, `/crm/daily-tasks/summary` |
 | Dự án | `list_projects`, `get_project` | `/crm/projects`, `/crm/projects/:id` |
 | Danh mục | `list_areas`, `list_lead_sources`, `list_customer_statuses`, `list_contact_results`, `list_tags` | `/crm/areas`, `/crm/lead-sources`, `/crm/customer-statuses`, `/crm/contact-results`, `/crm/tags` |
 | **Ghi** | `create_care_log` (scope `WRITE_CARE_LOG`) | `POST /crm/customers/:id/care-logs` |
 | **Ghi** | `create_reminder` (scope `PROPOSE`) | `POST /crm/reminders` |
+| **Ghi** | `send_care_notice` (scope `PROPOSE`) | `POST /crm/customers/:id/workflow/steps` |
+| **Ghi** | `create_care_appointment` (scope `WRITE_APPOINTMENT`) | `POST /crm/customers/:id/workflow/appointments` |
 
 ## Tool ghi `create_care_log`
 
@@ -89,6 +93,30 @@ một khách vào giờ `remindAt`; **không** tạo nhật ký chăm sóc, **kh
 - Giới hạn: tối đa 3 nhắc AI đang chờ cho cùng (khách, người nhận) (409 `AI_REMINDER_LIMIT_EXCEEDED`); tối đa 20 yêu cầu mỗi
   giờ cho mỗi token (429 `RATE_LIMITED`).
 
+## Workflow chăm sóc: `get_customer_workflow`, `send_care_notice`, `create_care_appointment`
+
+Khách được bật theo dõi bằng workflow (do **phụ trách chính** của khách bật trên Admin App; workflow thuộc về một tài khoản,
+chủ của nó là **chủ workflow**). Token AI của chủ workflow được ghi các bước chăm sóc của khách đó; AI **không** tạo,
+công bố hay sửa workflow, không bật/tắt theo dõi (route `/crm/workflows`, `agent-care` bị chặn với token AI).
+
+- `get_customer_workflow` (`READ`): trả bản workflow đang chạy, tiến độ, **`nextNodes`** (mỗi phần tử `{ edge, node }`), `effectiveMode`
+  (`NOTIFY` hoặc `AUTO`; v1 luôn `NOTIFY`) và `canAct` (token này có phải chủ workflow). Gọi tool này trước khi ghi bước.
+- `send_care_notice` (`PROPOSE`, idempotent): `id`, `nodeCode` (phải nằm trong `nextNodes`), `kind` (`CARE_MESSAGE` | `REMINDER`),
+  `delivery` (`NOTIFY_STAFF`; `SENT_BY_AGENT` chỉ ở chế độ `AUTO`, chưa khả dụng), `text` (1-2000 ký tự, nguyên văn nội dung cần nhắn khách,
+  chứa token bị chặn), `scheduledAt` (giờ nhắn khách, tùy chọn: tương lai tối đa 90 ngày thì thông báo đến đúng giờ, bỏ trống thì báo ngay),
+  `conditionCode` (tùy chọn). Backend ghi tiến độ, một nhật ký nguồn `AGENT_NOTICE` (không tính là lần chăm sóc cuối) và thông báo
+  `WORKFLOW_NOTICE` cho cả nhóm chăm sóc. **AI không nhắn khách**: nhân viên tự nhắn.
+- `create_care_appointment` (`WRITE_APPOINTMENT`, idempotent): `id`, `nodeCode` (nút `MEETING` trong `nextNodes`), `type`, `startAt`
+  (tương lai), tùy chọn `endAt`, `title`, `location`, `note`, `assigneeIds` (mặc định người phụ trách chính), `remindBeforeMinutes`,
+  `projectCode`, `conditionCode`. Tạo lịch hẹn thật (luật lịch hẹn hiện có, kể cả việc không chặn lịch trùng giờ), ghi bước, nhật ký
+  `AGENT_NOTICE` và báo cả nhóm chăm sóc (`AGENT_APPOINTMENT_CREATED`). Scope riêng vì đây là ghi dữ liệu CRM thật, không chỉ nhắc.
+- Lỗi thường gặp: 409 `WORKFLOW_STEP_INVALID` (nút ngoài `nextNodes`, kèm `details.nextNodes`; với `create_care_appointment` nút không phải
+  `MEETING` có `details.reason = NOT_MEETING_NODE`), 403 `AGENT_NOT_WORKFLOW_OWNER` (token không phải chủ workflow), 409 khi khách chưa bật
+  theo dõi, 429 khi vượt hạn mức theo giờ (`send_care_notice` 60/giờ, `create_care_appointment` 20/giờ cho mỗi token).
+- `list_customers` và `count_customers` có thêm `agentCare` (`true`: chỉ khách đang theo dõi bằng workflow; `false`: chỉ khách chưa theo dõi).
+- Cần thiết lập: token có `PROPOSE` (và `WRITE_APPOINTMENT` nếu cho đặt lịch), `READ` để đọc workflow; chủ token là chủ workflow.
+  Không có `report_care_sent` ở v1 (agent chưa tự nhắn khách).
+
 ## Biến môi trường
 
 | Biến | Chế độ | Ý nghĩa | Mặc định |
@@ -121,7 +149,7 @@ Lệnh khác: `npm test` (vitest, chạy offline), `npm run lint` (eslint + tsc)
 
 1. Người dùng (STAFF, MANAGER hoặc ADMIN) đăng nhập, gọi `POST /api/v1/me/agent-tokens` với `name` (không trùng trong tài
    khoản), `scopes` (`["READ"]` cho AI chỉ đọc, thêm `"WRITE_CARE_LOG"` để cho phép ghi nhật ký, `"PROPOSE"` để cho phép nhắc
-   việc), tùy chọn `description`, `expiresAt`, `rateLimit`. Lưu `token` trả về ngay, sẽ không xem lại được. Admin có thể tạo
+   việc và ghi bước workflow, `"WRITE_APPOINTMENT"` để cho phép đặt lịch hẹn), tùy chọn `description`, `expiresAt`, `rateLimit`. Lưu `token` trả về ngay, sẽ không xem lại được. Admin có thể tạo
    hộ cho tài khoản khác ở `POST /api/v1/users/:userId/agent-tokens`.
 2. Quyền dữ liệu của AI đúng bằng quyền của chủ token (cộng thêm scope của token và danh sách route AI được phép gọi).
    Muốn AI thấy khách của cả nhóm thì chủ token phải là Quản lý của nhóm; STAFF chỉ thấy khách trong phạm vi của STAFF.
@@ -174,12 +202,12 @@ AI không gọi cổng 3200 trực tiếp: `/mcp` nằm cùng domain với web a
 
 ## Quy tắc an toàn
 
-- Kiểu `ToolDef` chỉ cho hai dạng: tool đọc (`GET` + `READ`) và tool ghi (`POST` + `WRITE_CARE_LOG` hoặc `PROPOSE` + `idempotent: true`).
+- Kiểu `ToolDef` chỉ cho hai dạng: tool đọc (`GET` + `READ`) và tool ghi (`POST` + `WRITE_CARE_LOG`, `PROPOSE` hoặc `WRITE_APPOINTMENT` + `idempotent: true`).
   DELETE/PUT/PATCH không biểu diễn được (test `@ts-expect-error` khóa), và tool ghi mới phải được thêm vào danh sách cho
   phép trong `test/registry.test.ts` thì test mới qua.
-- Annotation MCP: tool đọc `readOnlyHint: true`; `create_care_log` và `create_reminder` `readOnlyHint: false,
+- Annotation MCP: tool đọc `readOnlyHint: true`; mọi tool ghi (`create_care_log`, `create_reminder`, `send_care_notice`, `create_care_appointment`) `readOnlyHint: false,
   destructiveHint: false, idempotentHint: true`.
-- Không có tool nào cho: DELETE, sửa/xóa nhật ký, xem số điện thoại đầy đủ (`phone-views`), CCCD, đồng ý dữ liệu, tạo khách, workflow,
+- Không có tool nào cho: DELETE, sửa/xóa nhật ký, xem số điện thoại đầy đủ (`phone-views`), CCCD, đồng ý dữ liệu, tạo khách, quản trị workflow (tạo, công bố, bật/tắt theo dõi),
   tin tức, cấu hình, xuất bản, user, nhóm, auth.
 - Bộ lọc đầu ra (`src/sanitize.ts`, danh sách cấm `DENIED_KEY_PATTERNS`): bỏ các khóa password, secret, token,
   tokenHash, tokenPrefix, accessToken, refreshToken, authorization, cookie, nationalId/CCCD, trường mã hóa; bỏ mọi

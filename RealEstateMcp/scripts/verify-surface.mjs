@@ -83,13 +83,20 @@ check(cred.ownerId === state.users.mgr1.id && !('serviceUserId' in cred), 'token
 
 let client = await connect(cred.token);
 const tools = await client.listTools();
-const WRITE_NAMES = ['create_care_log', 'create_reminder'];
+const WRITE_NAMES = ['create_care_log', 'create_reminder', 'send_care_notice', 'create_care_appointment'];
 const readTools = tools.tools.filter((t) => !WRITE_NAMES.includes(t.name));
 const writeTool = tools.tools.find((t) => t.name === 'create_care_log');
 const reminderTool = tools.tools.find((t) => t.name === 'create_reminder');
 console.log(`tools/list: ${tools.tools.length} tool, ${readTools.length} tool đọc readOnly=${readTools.every((t) => t.annotations?.readOnlyHint === true)}`);
-check(tools.tools.length === 21 && readTools.length === 19, 'liệt kê đủ 21 tool (19 đọc + create_care_log + create_reminder)');
-check(readTools.every((t) => t.annotations?.readOnlyHint === true), '19 tool đọc đều readOnlyHint=true');
+check(tools.tools.length === 24 && readTools.length === 20, 'liệt kê đủ 24 tool (20 đọc + create_care_log, create_reminder, send_care_notice, create_care_appointment)');
+check(readTools.every((t) => t.annotations?.readOnlyHint === true), '20 tool đọc đều readOnlyHint=true');
+check(
+  ['send_care_notice', 'create_care_appointment'].every((n) => {
+    const a = tools.tools.find((t) => t.name === n)?.annotations;
+    return a?.readOnlyHint === false && a?.destructiveHint === false && a?.idempotentHint === true;
+  }),
+  'send_care_notice, create_care_appointment: readOnlyHint=false, destructiveHint=false, idempotentHint=true',
+);
 check(
   writeTool?.annotations?.readOnlyHint === false && writeTool?.annotations?.destructiveHint === false && writeTool?.annotations?.idempotentHint === true,
   'create_care_log: readOnlyHint=false, destructiveHint=false, idempotentHint=true',
@@ -345,6 +352,151 @@ console.log(`POST thẳng /crm/reminders bằng JWT token READ+WRITE_CARE_LOG ->
 check(directRem.status === 403 && directRemJson.errorCode === 'AGENT_SCOPE_DENIED', '(R5) backend tự chặn: JWT không có PROPOSE gọi thẳng REST tạo nhắc bị 403 AGENT_SCOPE_DENIED');
 check((await mdb.collection('reminders').countDocuments({ message: { $regex: `${remMarker}-D` } })) === 0, '(R5) không có nhắc nào được tạo');
 
+// ===== Bước 6: workflow chăm sóc (W8): get_customer_workflow, send_care_notice, create_care_appointment, agentCare =====
+console.log('\n=== workflow chăm sóc (agent ghi bước + tạo lịch hẹn) ===');
+const wfMarker = `verify-wf-${Date.now()}`;
+const staff1Id2 = state.users.staff1.id;
+const staff1Jwt = state.users.staff1.accessToken;
+/** 4 nút: N01 gọi -> N02 quyết định -> N03 hẹn gặp -> N04 kết thúc (cùng hình dạng với test tích hợp của backend). */
+const wfFile = {
+  schemaVersion: 1,
+  name: `Workflow ${wfMarker}`,
+  startNode: 'N01',
+  nodes: [
+    { code: 'N01', title: 'Gọi lần đầu', kind: 'CALL' },
+    { code: 'N02', title: 'Chờ phản hồi', kind: 'DECISION' },
+    { code: 'N03', title: 'Hẹn gặp', kind: 'MEETING' },
+    { code: 'N04', title: 'Xong', kind: 'END' },
+  ],
+  edges: [
+    { from: 'N01', to: 'N02', label: 'đã gọi' },
+    { from: 'N02', to: 'N03', label: 'đồng ý gặp' },
+    { from: 'N03', to: 'N04', label: 'đã gặp' },
+  ],
+};
+const upload = new FormData();
+upload.append('file', new Blob([JSON.stringify(wfFile)], { type: 'application/json' }), 'workflow.json');
+const uploadRes = await fetch(`${api}/crm/workflows`, {
+  method: 'POST',
+  headers: { authorization: `Bearer ${staff1Jwt}`, 'x-idempotency-key': `${wfMarker}-up` },
+  body: upload,
+});
+const uploadJson = await uploadRes.json();
+if (uploadRes.status !== 201) throw new Error(`tạo workflow -> ${uploadRes.status}: ${JSON.stringify(uploadJson).slice(0, 300)}`);
+const wfId = (uploadJson.data ?? uploadJson).id;
+await call('POST', `/crm/workflows/${wfId}/publish`, undefined, staff1Jwt);
+// Khách do staff1 tạo thì staff1 là phụ trách chính (chỉ người này bật được theo dõi) và là chủ workflow.
+const wfPhone = `0912${String(Date.now()).slice(-6)}`;
+const wfCustomer = await call('POST', '/crm/customers', { fullName: `Khách ${wfMarker}`, phone: wfPhone }, staff1Jwt);
+const wfCustomerId = wfCustomer.id ?? wfCustomer._id;
+await call('PUT', `/crm/customers/${wfCustomerId}/agent-care`, { enabled: true, workflowId: wfId }, staff1Jwt);
+
+const wfRows = (collection, filter) => mdb.collection(collection).find(filter).toArray();
+const wfTok = await createToken('staff1', 'MCP e2e workflow', ['READ', 'PROPOSE', 'WRITE_APPOINTMENT']);
+const wfClient = await connect(wfTok.token);
+const wfRun = async (name, args, expectError = false) => {
+  const result = await wfClient.callTool({ name, arguments: args });
+  const out = text(result);
+  show(`${name} ${JSON.stringify(args).slice(0, 160)}${result.isError ? ' [isError]' : ''}`, out);
+  check(Boolean(result.isError) === expectError, `${name}: ${expectError ? 'lỗi như mong đợi' : 'thành công'}`);
+  return out;
+};
+
+// (W1) Đọc workflow: đang bật, ở nút bắt đầu, bước tiếp theo là N02, chế độ NOTIFY, token là chủ workflow.
+const view = JSON.parse(await wfRun('get_customer_workflow', { id: wfCustomerId })).data;
+check(
+  view?.agentCare?.enabled === true && view?.state?.kind === 'RUNNING' && view?.effectiveMode === 'NOTIFY' && view?.canAct === true && view?.nextNodes?.map((n) => n.node?.code).join() === 'N02',
+  `(W1) get_customer_workflow: enabled=${view?.agentCare?.enabled} state=${view?.state?.kind} mode=${view?.effectiveMode} canAct=${view?.canAct} nextNodes=${view?.nextNodes?.map((n) => n.node?.code)}`,
+);
+
+// (W2) Bộ lọc agentCare ở list_customers và count_customers.
+const watchedList = JSON.parse(await wfRun('list_customers', { agentCare: true, limit: 50 })).data;
+const unwatchedList = JSON.parse(await wfRun('list_customers', { agentCare: false, limit: 50 })).data;
+check(
+  watchedList.length > 0 && watchedList.every((c) => c.agentCare?.enabled === true) && watchedList.some((c) => c.id === wfCustomerId),
+  `(W2) list_customers agentCare=true: ${watchedList.length} khách, đều đang theo dõi, có khách vừa bật`,
+);
+check(unwatchedList.every((c) => c.id !== wfCustomerId), '(W2) list_customers agentCare=false: không có khách đang theo dõi');
+const countsAll = JSON.parse(await wfRun('count_customers', {})).data;
+const countsWatched = JSON.parse(await wfRun('count_customers', { agentCare: true })).data;
+console.log(`count_customers: tất cả ${JSON.stringify(countsAll)} | agentCare=true ${JSON.stringify(countsWatched)}`);
+check(JSON.stringify(countsAll) !== JSON.stringify(countsWatched), '(W2) count_customers agentCare=true cho số khác với không lọc');
+
+// (W3) send_care_notice ở N02: nhắc nhân viên, KHÔNG tự nhắn khách. Tiến độ + nhật ký AGENT_NOTICE + thông báo + audit.
+const noticeText = `Chào anh, em gửi bảng giá như đã hẹn ạ (${wfMarker})`;
+const noticeArgs = { id: wfCustomerId, nodeCode: 'N02', kind: 'CARE_MESSAGE', delivery: 'NOTIFY_STAFF', text: noticeText, idempotencyKey: `${wfMarker}-notice` };
+const notice1 = JSON.parse(await wfRun('send_care_notice', noticeArgs)).data;
+check(notice1?.currentNode === 'N02' && notice1?.notice?.mode === 'IMMEDIATE' && notice1?.nextNodes?.map((n) => n.nodeCode).join() === 'N03', `(W3) bước ghi: currentNode=${notice1?.currentNode} notice=${notice1?.notice?.mode}`);
+const noticeLogs = await wfRows('care_logs', { customerId: oid(wfCustomerId), content: noticeText });
+check(noticeLogs.length === 1 && noticeLogs[0].source === 'AGENT_NOTICE', `(W3) Mongo: ${noticeLogs.length} nhật ký, source=${noticeLogs[0]?.source}`);
+const wfCustomerRow = await mdb.collection('customers').findOne({ _id: oid(wfCustomerId) });
+check((wfCustomerRow?.lastCareLogAt ?? null) === null, '(W3) lastCareLogAt vẫn rỗng: tin của AI không phải lần chăm sóc của nhân viên');
+check((await wfRows('notifications', { type: 'WORKFLOW_NOTICE', 'data.customerId': oid(wfCustomerId), userId: oid(staff1Id2) })).length === 1, '(W3) staff1 nhận đúng một thông báo WORKFLOW_NOTICE');
+const noticeAudit = await mdb.collection('crm_audit_logs').findOne({ customerId: oid(wfCustomerId), action: 'WORKFLOW_STEP_RECORDED' });
+check(noticeAudit?.source === 'AI' && String(noticeAudit?.agentCredentialId) === wfTok._id, `(W3) audit WORKFLOW_STEP_RECORDED nguồn=${noticeAudit?.source}, ghi token đã làm thay chủ`);
+
+// (W4) Cùng idempotencyKey: không ghi thêm. Nút không nằm trong nextNodes bị từ chối, không ghi gì.
+const notice2 = JSON.parse(await wfRun('send_care_notice', noticeArgs)).data;
+check(notice2?.careLogId === notice1?.careLogId && (await wfRows('care_logs', { customerId: oid(wfCustomerId), content: noticeText })).length === 1, '(W4) cùng idempotencyKey hai lần: cùng careLogId, một nhật ký');
+const wrongNode = await wfRun('send_care_notice', { ...noticeArgs, nodeCode: 'N04', idempotencyKey: `${wfMarker}-wrong` }, true);
+check(/WORKFLOW_STEP_INVALID/.test(wrongNode) && /nextNodes/.test(wrongNode), '(W4) nút ngoài nextNodes: 409 WORKFLOW_STEP_INVALID kèm nextNodes');
+await wfRun('send_care_notice', { ...noticeArgs, nodeCode: 'N03', text: `lộ token rem_${'a'.repeat(30)}`, idempotencyKey: `${wfMarker}-secret` }, true);
+
+// (W5) create_care_appointment: nút không phải MEETING bị từ chối; nút MEETING tạo lịch hẹn thật + tiến độ + nhật ký + thông báo.
+const wrongKind = await wfRun('create_care_appointment', { id: wfCustomerId, nodeCode: 'N04', type: 'SITE_VISIT', startAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), idempotencyKey: `${wfMarker}-kind` }, true);
+check(/NOT_MEETING_NODE/.test(wrongKind), '(W5) nút không phải MEETING: 409 WORKFLOW_STEP_INVALID, reason NOT_MEETING_NODE');
+const apptArgs = { id: wfCustomerId, nodeCode: 'N03', type: 'SITE_VISIT', startAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), location: `Văn phòng bán hàng (${wfMarker})`, idempotencyKey: `${wfMarker}-appt` };
+const appt1 = JSON.parse(await wfRun('create_care_appointment', apptArgs)).data;
+const apptRow = await mdb.collection('appointments').findOne({ _id: oid(appt1.appointmentId) });
+check(Boolean(apptRow) && String(apptRow.customerId) === wfCustomerId && apptRow.type === 'SITE_VISIT', `(W5) Mongo: lịch hẹn ${appt1?.appointmentId} loại ${apptRow?.type}`);
+check(appt1?.assigneeIds?.join() === staff1Id2, '(W5) người thực hiện mặc định là người phụ trách chính (staff1)');
+check(appt1?.currentNode === 'N03' && appt1?.notice?.mode === 'IMMEDIATE', `(W5) currentNode=${appt1?.currentNode}, báo nhóm chăm sóc=${appt1?.notice?.mode}`);
+check((await wfRows('notifications', { type: 'AGENT_APPOINTMENT_CREATED', 'data.appointmentId': oid(appt1.appointmentId) })).length === 1, '(W5) nhóm chăm sóc nhận thông báo AGENT_APPOINTMENT_CREATED');
+const apptLog = await mdb.collection('care_logs').findOne({ _id: oid(appt1.careLogId) });
+check(apptLog?.source === 'AGENT_NOTICE' && apptLog?.content.startsWith('[N03]'), `(W5) nhật ký AGENT_NOTICE ghi kèm: "${String(apptLog?.content).slice(0, 60)}"`);
+const appt2 = JSON.parse(await wfRun('create_care_appointment', apptArgs)).data;
+check(appt2?.appointmentId === appt1?.appointmentId && (await wfRows('appointments', { customerId: oid(wfCustomerId) })).length === 1, '(W5) cùng idempotencyKey hai lần: cùng lịch hẹn, một bản ghi');
+await wfRun('create_care_appointment', { ...apptArgs, nodeCode: 'N04', idempotencyKey: `${wfMarker}-after` }, true);
+// Nút N03 đã ghi nên bước trùng bị chặn trước khi xét giờ; việc từ chối giờ quá khứ do customer-workflow.integration.spec.ts khóa.
+const dupStep = await wfRun('create_care_appointment', { ...apptArgs, startAt: new Date(Date.now() - 86_400_000).toISOString(), idempotencyKey: `${wfMarker}-past` }, true);
+check(/WORKFLOW_STEP_DUPLICATED/.test(dupStep), '(W5) ghi lại nút N03 vừa đi qua: 409 WORKFLOW_STEP_DUPLICATED');
+await wfClient.close();
+
+// (W6) Scope: token READ + PROPOSE không tạo được lịch hẹn (scope riêng WRITE_APPOINTMENT); token READ + WRITE_APPOINTMENT không ghi được bước.
+const apptBefore = (await wfRows('appointments', { customerId: oid(wfCustomerId) })).length;
+const proposeOnly = await createToken('staff1', 'MCP e2e workflow propose', ['READ', 'PROPOSE']);
+const apptOnly = await createToken('staff1', 'MCP e2e workflow appt', ['READ', 'WRITE_APPOINTMENT']);
+for (const [label, tok, tool, args] of [
+  ['READ + PROPOSE', proposeOnly, 'create_care_appointment', { ...apptArgs, idempotencyKey: `${wfMarker}-s1` }],
+  ['READ + WRITE_APPOINTMENT', apptOnly, 'send_care_notice', { ...noticeArgs, idempotencyKey: `${wfMarker}-s2` }],
+]) {
+  const cl = await connect(tok.token);
+  const res = await cl.callTool({ name: tool, arguments: args });
+  check(Boolean(res.isError) && text(res).includes('MCP_SCOPE_DENIED'), `(W6) token ${label} gọi ${tool}: MCP_SCOPE_DENIED`);
+  await cl.close();
+}
+// Backend tự chặn theo scope: JWT của token READ + PROPOSE gọi thẳng REST tạo lịch hẹn bị 403 AGENT_SCOPE_DENIED.
+const exPropose = await (await fetch(`${api}/auth/agent-tokens/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: proposeOnly.token }) })).json();
+const directAppt = await fetch(`${api}/crm/customers/${wfCustomerId}/workflow/appointments`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', authorization: `Bearer ${(exPropose.data ?? exPropose).accessToken}`, 'x-idempotency-key': `${wfMarker}-direct` },
+  body: JSON.stringify({ nodeCode: 'N03', type: 'SITE_VISIT', startAt: new Date(Date.now() + 3 * 86_400_000).toISOString() }),
+});
+const directApptJson = await directAppt.json();
+console.log(`POST thẳng workflow/appointments bằng JWT token READ+PROPOSE -> HTTP ${directAppt.status} ${directApptJson.errorCode ?? ''}`);
+check(directAppt.status === 403 && directApptJson.errorCode === 'AGENT_SCOPE_DENIED', '(W6) backend tự chặn: JWT không có WRITE_APPOINTMENT bị 403 AGENT_SCOPE_DENIED');
+check((await wfRows('appointments', { customerId: oid(wfCustomerId) })).length === apptBefore, '(W6) không có lịch hẹn nào được tạo thêm');
+
+// (W7) Người không phải chủ workflow (mgr1 có đủ scope, thấy được khách qua nhóm) bị từ chối 403, không ghi gì.
+const foreignTok = await createToken('mgr1', 'MCP e2e workflow khac chu', ['READ', 'PROPOSE', 'WRITE_APPOINTMENT']);
+const foreignClient = await connect(foreignTok.token);
+const logsBeforeForeign = (await wfRows('care_logs', { customerId: oid(wfCustomerId) })).length;
+const foreignOut = text(await foreignClient.callTool({ name: 'send_care_notice', arguments: { ...noticeArgs, nodeCode: 'N04', idempotencyKey: `${wfMarker}-foreign` } }));
+show('(W7) send_care_notice bằng token của người không phải chủ workflow', foreignOut);
+check(/"statusCode":403/.test(foreignOut) && /AGENT_NOT_WORKFLOW_OWNER/.test(foreignOut), '(W7) không phải chủ workflow: 403 AGENT_NOT_WORKFLOW_OWNER');
+check((await wfRows('care_logs', { customerId: oid(wfCustomerId) })).length === logsBeforeForeign, '(W7) không có nhật ký nào được ghi thêm');
+await foreignClient.close();
+
 await mongo.close();
 
 // Chế độ HTTP (cách Dify sẽ nối): token nằm ở header Authorization của từng request, không ở env của tiến trình.
@@ -378,6 +530,9 @@ try {
   httpServer.kill();
 }
 
+// Backend giới hạn 100 yêu cầu/phút/IP (ThrottlerGuard); bước workflow ở trên đã dùng nhiều lượt, nên chờ cửa sổ mới
+// để các kiểm tra token tắt/xóa dưới đây không nhận 429 thay cho 401.
+await new Promise((r) => setTimeout(r, 61_000));
 // Tắt rồi bật lại: token bị tắt phải nhận 401 ngay ở bước đổi token, bật lại thì dùng được (cùng chuỗi token).
 const mgrJwt = state.users.mgr1.accessToken;
 await call('POST', `/me/agent-tokens/${cred.id}/disable`, {}, mgrJwt);

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BackendError, McpToolError } from '../src/errors.js';
 import { executeTool, type ToolBackend } from '../src/execute.js';
 import { createMcpServer } from '../src/server.js';
-import { TOOLS } from '../src/tools.js';
+import { TOOLS, isWriteTool } from '../src/tools.js';
 
 const tool = (name: string) => {
   const found = TOOLS.find((t) => t.name === name);
@@ -168,7 +168,7 @@ describe('MCP server qua giao thức thật (InMemoryTransport + SDK client)', (
       TOOLS.map((t) => t.name).sort(),
     );
     for (const t of tools) {
-      if (t.name === 'create_care_log' || t.name === 'create_reminder') {
+      if (TOOLS.some((d) => d.name === t.name && isWriteTool(d))) {
         expect(t.annotations).toMatchObject({
           readOnlyHint: false,
           destructiveHint: false,

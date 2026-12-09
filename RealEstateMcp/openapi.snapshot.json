@@ -181,6 +181,7 @@
   "/api/v1/crm/customers": {
    "get": {
     "query": [
+     "agentCare",
      "areaCodes",
      "areaIds",
      "assigneeIds",
@@ -217,6 +218,7 @@
   "/api/v1/crm/customers/list-counts": {
    "get": {
     "query": [
+     "agentCare",
      "areaCodes",
      "areaIds",
      "assigneeIds",
@@ -254,6 +256,16 @@
     "query": [
      "reason"
     ]
+   }
+  },
+  "/api/v1/crm/customers/{id}/agent-care": {
+   "put": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/agent-care/switch-version": {
+   "post": {
+    "query": []
    }
   },
   "/api/v1/crm/customers/{id}/care-log-attachments": {
@@ -362,6 +374,21 @@
   },
   "/api/v1/crm/customers/{id}/status": {
    "patch": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/workflow": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/workflow/appointments": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/customers/{id}/workflow/steps": {
+   "post": {
     "query": []
    }
   },
@@ -513,6 +540,48 @@
     "query": []
    },
    "delete": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/workflows": {
+   "get": {
+    "query": [
+     "limit",
+     "page",
+     "status"
+    ]
+   },
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/workflows/guide": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/workflows/guide/files/{key}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/workflows/{id}": {
+   "get": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/workflows/{id}/archive": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/workflows/{id}/publish": {
+   "post": {
+    "query": []
+   }
+  },
+  "/api/v1/crm/workflows/{id}/versions": {
+   "post": {
     "query": []
    }
   },
