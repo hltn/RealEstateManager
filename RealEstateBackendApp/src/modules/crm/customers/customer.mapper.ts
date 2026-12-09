@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { CrmActor } from '../common/access/crm-actor';
-import { normalizeAgentCare } from '../workflows/agent-care';
+import { toAgentCareResponse } from '../workflows/agent-care';
 import { maskPhone } from '../common/utils/phone-normalizer.util';
 import { canSetInitialPrimary } from '../care-teams/care-team.rules';
 import { getDeleteDenial } from './access/customer-delete-policy';
@@ -50,6 +50,7 @@ export const collectRefIds = (docs: CustomerLean[]): RefIds => ({
   areaIds: docs.map((doc) => doc.areaId),
   projectIds: docs.flatMap((doc) => doc.interestedProjectIds ?? []),
   tagIds: docs.flatMap((doc) => doc.tagIds ?? []),
+  workflowIds: docs.map((doc) => doc.agentCare?.workflowId),
   userIds: docs.flatMap((doc) => [
     doc.primaryAssigneeId,
     doc.lastUpdatedBy,
@@ -144,7 +145,8 @@ export const toListItem = (
   lastCareLogAt: iso(doc.lastCareLogAt),
   lastUpdatedAt: iso(doc.lastUpdatedAt)!,
   personaCompleteness: doc.personaCompleteness ?? 0,
-  agentCare: normalizeAgentCare(doc.agentCare),
+  // Tên workflow đi cùng `agentCare` (quy tắc quyền ở `RefMaps.workflows`); thiếu tên (id đã mất, test dựng tay) = null.
+  agentCare: toAgentCareResponse(doc.agentCare, refs.workflows),
 });
 
 export const toDeletedListItem = (

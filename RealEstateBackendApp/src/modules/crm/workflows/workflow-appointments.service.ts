@@ -64,15 +64,13 @@ export class WorkflowAppointmentsService {
     dto: CreateWorkflowAppointmentDto,
   ): Promise<WorkflowAppointmentResponseDto> {
     // Chỉ token AI (người dùng thường tạo lịch hẹn bằng `POST /crm/appointments`).
-    if (!jwt.agentCredentialId) throw insufficientRole();
+    const credentialId = jwt.agentCredentialId;
+    if (!credentialId) throw insufficientRole();
     // Kiểm đầu vào thuần trước khi tốn hạn mức hay mở transaction.
     assertProjectInputConsistent(dto.projectId, dto.projectCode);
     const ctx = await this.access.resolve(jwt);
     // Hạn mức theo token, tính trong `runCrmIdempotent` nên gửi lặp cùng khóa không tốn thêm.
-    await this.rateLimit.consume(
-      jwt.agentCredentialId,
-      'AI_WORKFLOW_APPOINTMENT',
-    );
+    await this.rateLimit.consume(credentialId, 'AI_WORKFLOW_APPOINTMENT');
 
     const now = new Date();
     return withTransaction(this.connection, async (session) => {
@@ -110,6 +108,14 @@ export class WorkflowAppointmentsService {
           remindBeforeMinutes: dto.remindBeforeMinutes,
           projectId: dto.projectId ? oid(dto.projectId) : null,
           projectCode: dto.projectCode ?? null,
+          // Nguồn AI nằm ngay trên lịch (không suy từ audit mỗi lần đọc danh sách để khỏi truy vấn thêm).
+          aiSource: {
+            credentialId: oid(credentialId),
+            tokenName: jwt.agentCredentialName ?? '',
+            workflowId: watched.workflowId,
+            version: watched.version,
+            nodeCode: dto.nodeCode,
+          },
         },
         'AI',
         session,

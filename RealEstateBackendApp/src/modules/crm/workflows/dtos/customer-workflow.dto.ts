@@ -62,6 +62,13 @@ export class SwitchWorkflowVersionDto {
 export class CustomerAgentCareDto {
   @ApiProperty() enabled: boolean;
   @ApiProperty({ nullable: true, type: String }) workflowId: string | null;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      'Tên workflow đang gán (chỉ tên, không lộ nút/bước). Ai xem được khách đều thấy, vì đã đọc được workflow của khách qua GET .../workflow',
+  })
+  workflowName?: string | null;
   @ApiProperty({ nullable: true, type: Number }) version: number | null;
   @ApiProperty() autoSend: boolean;
 }

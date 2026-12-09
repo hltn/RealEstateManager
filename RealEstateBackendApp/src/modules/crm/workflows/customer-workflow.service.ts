@@ -173,7 +173,7 @@ export class CustomerWorkflowService {
     const latest = header?.currentVersion ?? null;
 
     return {
-      agentCare: care,
+      agentCare: { ...care, workflowName: header?.name ?? null },
       state: { kind: state },
       workflow: header ? this.workflows.toResponse(header) : null,
       version: versionRow ? this.workflows.toVersionDetail(versionRow) : null,

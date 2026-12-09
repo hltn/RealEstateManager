@@ -591,10 +591,12 @@ describe('Workflow trên một khách: bật/tắt theo dõi, lọc, đổi ph�
       expect(byId.get(watched).agentCare).toMatchObject({
         enabled: true,
         workflowId: lanWorkflow,
+        workflowName: 'Chăm sóc của Lan',
       });
       expect(byId.get(legacy).agentCare).toEqual({
         enabled: false,
         workflowId: null,
+        workflowName: null,
         version: null,
         autoSend: false,
       });
@@ -1450,6 +1452,59 @@ describe('Workflow trên một khách: bật/tắt theo dõi, lọc, đổi ph�
       expect(dueReminders.length).toBeGreaterThan(0);
       // Lịch hẹn của AI không phải lần chăm của nhân viên.
       expect((await rawCustomer(customerId)).lastCareLogAt ?? null).toBeNull();
+
+      // Nguồn AI được lưu trên lịch (chỉ route này ghi) và lộ ở chi tiết lẫn danh sách, cả cho người xem khác (Minh).
+      expect(appointment.aiSource).toMatchObject({
+        tokenName: expect.stringContaining('AI lan'),
+        version: 1,
+        nodeCode: 'N03',
+      });
+      expect(String(appointment.aiSource.workflowId)).toBe(lanWorkflow);
+      const detail = await send(
+        'GET',
+        `/crm/appointments/${res.body.data.appointmentId}`,
+        tokens.minh,
+      );
+      expect(detail.status).toBe(200);
+      expect(detail.body.data.aiSource).toEqual({
+        tokenName: expect.stringContaining('AI lan'),
+        workflowId: lanWorkflow,
+        version: 1,
+        nodeCode: 'N03',
+      });
+      expect(detail.body.data.aiSource).not.toHaveProperty('credentialId');
+      const listed = await send(
+        'GET',
+        `/crm/appointments?customerId=${customerId}&from=${startAtIn(0).slice(0, 10)}&to=${startAtIn(10).slice(0, 10)}`,
+        tokens.minh,
+      );
+      expect(listed.status).toBe(200);
+      expect(
+        listed.body.data.find((a: any) => a.id === res.body.data.appointmentId)
+          ?.aiSource?.nodeCode,
+      ).toBe('N03');
+      // Người phụ trách xem khách của workflow người khác vẫn thấy TÊN workflow (không thấy nút/bước ở danh sách).
+      const customerList = await send(
+        'GET',
+        '/crm/customers?limit=100',
+        tokens.minh,
+      );
+      const mine = customerList.body.data.find((c: any) => c.id === customerId);
+      expect(mine.agentCare.workflowName).toBe('Chăm sóc của Lan');
+      expect(JSON.stringify(mine.agentCare)).not.toMatch(/nodes|steps/);
+
+      // Lịch nhân viên tự tạo trên cùng khách không có nhãn AI.
+      const manual = await send('POST', '/crm/appointments', tokens.lan, {
+        payload: {
+          customerId,
+          type: 'SITE_VISIT',
+          startAt: startAtIn(5),
+          location: 'Văn phòng',
+        },
+        headers: { 'x-idempotency-key': randomUUID() },
+      });
+      expect(manual.status).toBe(201);
+      expect(manual.body.data.aiSource).toBeNull();
     });
 
     it('gửi lặp: cùng X-Idempotency-Key trả lại kết quả cũ, khác khóa thì 409 WORKFLOW_STEP_DUPLICATED, chỉ có MỘT lịch hẹn', async () => {

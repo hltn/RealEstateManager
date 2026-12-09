@@ -33,9 +33,12 @@ const legacy = {
   role: UserRole.ADMIN,
 };
 
+const workflowA = { _id: new Types.ObjectId(), name: 'Chăm sóc nhà đầu tư' };
+
 const build = () => {
   const userModel = { find: jest.fn(() => query([active, blocked, legacy])) };
   const empty = { find: jest.fn(() => query([])) };
+  const workflowModel = { find: jest.fn(() => query([workflowA])) };
   const service = new CustomerRefsService(
     {} as never,
     empty as never,
@@ -44,8 +47,9 @@ const build = () => {
     empty as never,
     userModel as never,
     empty as never,
+    workflowModel as never,
   );
-  return { service, userModel };
+  return { service, userModel, workflowModel };
 };
 
 describe('FR-18: CustomerRefsService.resolve trả trạng thái khóa và role của người dùng', () => {
@@ -118,5 +122,29 @@ describe('FR-18: toUserRef gắn isLocked tùy chọn', () => {
     expect(toUserRef(id, users, new Map())).not.toHaveProperty('isLocked');
     expect(toUserRef(null, users, new Map())).toBeNull();
     expect(toUserRef(undefined, users)).toBeNull();
+  });
+});
+
+describe('CustomerRefsService.resolve: tên workflow theo lô', () => {
+  it('nạp tên bằng MỘT truy vấn $in cho cả trang, chỉ chọn trường name (không lộ nút/bước)', async () => {
+    const { service, workflowModel } = build();
+    const q = query([workflowA]);
+    workflowModel.find.mockReturnValue(q);
+
+    const maps = await service.resolve({
+      workflowIds: [workflowA._id, workflowA._id, null, undefined],
+    });
+
+    expect(workflowModel.find).toHaveBeenCalledTimes(1);
+    expect(q.select).toHaveBeenCalledWith('name');
+    expect(maps.workflows?.get(String(workflowA._id))).toBe(
+      'Chăm sóc nhà đầu tư',
+    );
+  });
+
+  it('không có workflowIds thì không truy vấn', async () => {
+    const { service, workflowModel } = build();
+    await service.resolve({ userIds: [active._id] });
+    expect(workflowModel.find).not.toHaveBeenCalled();
   });
 });

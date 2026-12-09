@@ -58,7 +58,11 @@ import {
   ChangeAppointmentStatusDto,
   UpdateAppointmentDto,
 } from './dtos/appointment.dto';
-import { Appointment, AppointmentDocument } from './schemas/appointment.schema';
+import {
+  Appointment,
+  AppointmentAiSource,
+  AppointmentDocument,
+} from './schemas/appointment.schema';
 
 const oid = (id: string): Types.ObjectId => new Types.ObjectId(id);
 
@@ -81,6 +85,8 @@ export interface CreateAppointmentInput {
   /** Mã dự án (mới, FR-40, ưu tiên hơn `projectId`); gửi cả hai thì phải cùng một dự án, ngược lại 400. */
   projectCode?: string | null;
   sourceCareLogId?: Types.ObjectId | null;
+  /** Chỉ route workflow của agent truyền vào (nhãn "Tạo bởi AI"); các đường tạo khác để trống = null. */
+  aiSource?: AppointmentAiSource | null;
 }
 
 /** Field của khách mà việc ghi lịch hẹn cần. */
@@ -233,6 +239,7 @@ export class AppointmentsWriteService {
           projectId,
           projectCode: project?.code ?? null,
           sourceCareLogId: input.sourceCareLogId ?? null,
+          aiSource: input.aiSource ?? null,
           createdBy: ctx.actor.userId,
           deletedAt: null,
         },

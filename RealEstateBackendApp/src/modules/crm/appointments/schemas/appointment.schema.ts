@@ -20,10 +20,22 @@ import {
  * - `sourceCareLogId`: nhật ký đã sinh ra lịch hẹn này (nextAction.appointment).
  * - `projectId`: dự án của buổi hẹn (tùy chọn, mọi loại lịch). Chỉ gắn MỚI được dự án còn hoạt động; dự án ngừng/ẩn
  *   sau đó vẫn hiển thị tên. Bản ghi cũ không có field này = chưa gắn dự án (không cần migration).
+ * - `aiSource`: CHỈ route `POST /crm/customers/:id/workflow/appointments` (agent tạo lịch ở nút MEETING) ghi; null =
+ *   nhân viên tự tạo. Trường cộng thêm, mặc định null, bản ghi cũ không cần migration. Lưu `credentialId` + `tokenName`
+ *   (tên lúc tạo, token đổi tên sau đó không làm đổi lịch sử) và nút MEETING đã tạo ra lịch.
  * - `projectCode`: mã bất biến của dự án (`projects.codeNormalized`, chữ HOA), GHI KÉP cùng `projectId` (FR-40,
  *   Architecture 5.1.1). Lọc theo dự án dùng field này; bản ghi cũ chưa có cho tới khi migration `007` điền
  *   (mapper dịch từ `projectId` để hiển thị).
  */
+/** Nguồn AI của lịch hẹn (xem `Appointment.aiSource`). */
+export interface AppointmentAiSource {
+  credentialId: Types.ObjectId;
+  tokenName: string;
+  workflowId: Types.ObjectId;
+  version: number;
+  nodeCode: string;
+}
+
 @Schema({ timestamps: true, collection: 'appointments' })
 export class Appointment {
   @Prop({ type: Types.ObjectId, required: true })
@@ -97,6 +109,19 @@ export class Appointment {
 
   @Prop({ type: String, default: null })
   projectCode?: string | null;
+
+  @Prop({
+    type: {
+      _id: false,
+      credentialId: { type: Types.ObjectId, required: true },
+      tokenName: { type: String, required: true },
+      workflowId: { type: Types.ObjectId, required: true },
+      version: { type: Number, required: true },
+      nodeCode: { type: String, required: true },
+    },
+    default: null,
+  })
+  aiSource?: AppointmentAiSource | null;
 
   @Prop({ type: Types.ObjectId, required: true })
   createdBy: Types.ObjectId;
