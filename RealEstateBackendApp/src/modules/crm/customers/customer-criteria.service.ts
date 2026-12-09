@@ -72,26 +72,9 @@ export class CustomerCriteriaService {
   ): Promise<CriteriaUpdateResponseDto> {
     const ctx = await this.access.resolve(jwt);
     const { auditSource } = resolveClientSource(clientType);
-    return withTransaction(this.connection, (session) =>
-      this.updateCriteriaInSession(ctx, id, dto, auditSource, session),
-    );
-  }
-
-  /**
-   * Thân của `updateCriteria` chạy trong `session` của người gọi, để luồng "AI đề xuất rồi người xác nhận" gộp việc
-   * áp tiêu chí, đánh dấu đề xuất đã xác nhận và audit vào MỘT transaction. `extraAudit` nối thêm vào dòng audit
-   * `CRITERIA_UPDATED` (vd `proposalId`) để người đọc lịch sử thấy việc này xuất phát từ đề xuất nào.
-   */
-  async updateCriteriaInSession(
-    ctx: AccessContext,
-    id: string,
-    dto: UpdateCriteriaDto,
-    auditSource: CrmAuditSource,
-    session: ClientSession,
-    extraAudit: CrmAuditChange[] = [],
-  ): Promise<CriteriaUpdateResponseDto> {
     const { version, ...input } = dto;
-    {
+
+    return withTransaction(this.connection, async (session) => {
       const before = await this.repo.findOne(ctx.scope, id, {
         session,
         projection: {
@@ -187,7 +170,7 @@ export class CustomerCriteriaService {
           customerId: id,
           action: CrmAuditAction.CRITERIA_UPDATED,
           actor: { sub: String(ctx.actor.userId) },
-          changes: [...changes, ...extraAudit],
+          changes,
           source: auditSource,
         },
         session,
@@ -219,7 +202,7 @@ export class CustomerCriteriaService {
         lastUpdatedAt: autoChange?.lastUpdatedAt ?? now.toISOString(),
         ...(autoChange ? { autoStatusChange: autoChange.change } : {}),
       };
-    }
+    });
   }
 
   /**

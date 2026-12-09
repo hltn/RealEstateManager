@@ -36,7 +36,7 @@ Mô hình theo Application Passwords của WordPress, bổ sung phạm vi và h�
 | `name`, `description` | Ví dụ "Dify chăm sóc" |
 | `serviceUserId` | Mỗi AI một user dịch vụ riêng, tên hiển thị riêng (ví dụ "Trợ lý AI - Dify") |
 | `tokenHash`, `tokenPrefix` | Token dạng `rem_...`, hiện đúng một lần, chỉ lưu băm (`select: false`) |
-| `scopes` | Theo nhóm tool: đọc, ghi nhật ký, đề xuất |
+| `scopes` | Theo nhóm tool: đọc, ghi nhật ký, nhắc việc (`PROPOSE`) |
 | `status`, `expiresAt`, `revokedAt` | Bật/tắt, hạn dùng, thu hồi |
 | `lastUsedAt`, `lastUsedIp`, `createdBy` | Truy vết |
 | `rateLimit` | Giới hạn gọi riêng từng AI |
@@ -88,65 +88,15 @@ Danh sách khách chỉ trả `phoneMasked`. Tool đọc không được lộ s�
 |---|---|
 | `create_care_log` | `POST crm/customers/:id/care-logs` |
 
-### Đợt 3: AI đề xuất, nhân viên xác nhận (đã làm)
+### Đợt 3: nhắc nhân viên (không còn luồng "đề xuất rồi xác nhận")
 
-AI **không bao giờ tự đổi** khách hay lịch hẹn. Mỗi tool dưới đây chỉ ghi một bản **đề xuất** (`AgentProposal`, trạng thái `PENDING`) vào `POST crm/agent-proposals`; khi một nhân viên thật bấm xác nhận trong Admin App, backend mới áp thay đổi, bằng **quyền của chính nhân viên đó**. MCP **không có** tool xác nhận hay từ chối.
+AI **không bao giờ tự đổi** khách hay lịch hẹn, và cũng không có luồng "AI đề xuất, nhân viên xác nhận". Quyết định của Oniichan (2026-12-04): tính năng "Đề xuất của AI" (`crm/agent-proposals`, tool `propose_*`, `list_proposals`, màn Admin App) không thuộc thiết kế và đã được gỡ hẳn (2026-12-09). Muốn đổi tình trạng, tiêu chí hay đặt lịch, AI nhắc nhân viên và nhân viên tự làm.
 
-| Tool | Scope | Route backend |
-|---|---|---|
-| `create_reminder` (đã làm) | `PROPOSE` | `POST crm/reminders`: nhắc **một nhân viên** về một khách; không tạo nhật ký, không sửa khách |
-| `propose_customer_status_change` | `PROPOSE` | `POST crm/agent-proposals` với `kind=CUSTOMER_STATUS`; khi xác nhận chạy đường `PATCH crm/customers/:id/status` |
-| `propose_customer_criteria_change` | `PROPOSE` | `POST crm/agent-proposals` với `kind=CUSTOMER_CRITERIA`; khi xác nhận chạy đường `PATCH crm/customers/:id/criteria` |
-| `propose_appointment` | `PROPOSE` | `POST crm/agent-proposals` với `kind=APPOINTMENT`; khi xác nhận chạy đường `POST crm/appointments` |
-| `list_proposals` | `READ` | `GET crm/agent-proposals`: để AI biết đề xuất nào đang chờ, đã duyệt, bị từ chối, hết hạn hay lỗi |
+| Tool | Route backend |
+|---|---|
+| `create_reminder` (scope `PROPOSE`, đã làm) | `POST crm/reminders`: nhắc **một nhân viên** về một khách; không tạo nhật ký, không sửa khách |
 
-Quyết định chính:
-
-- Ba tool `propose_*` nhận đầu vào **phẳng** (LLM chỉ điền trường của việc mình đề xuất); MCP gói thành `{ kind, customerId, payload, reason }`. AI không tự đặt `kind`. Mô tả tool nói rõ "CHỈ TẠO ĐỀ XUẤT, KHÔNG tự đổi khách hay lịch hẹn, nhân viên xác nhận".
-- Lịch hẹn do **người xác nhận** làm người tạo. Đây là lý do chọn đề xuất thay vì tạo trực tiếp: lịch hẹn chỉ người tạo hoặc Admin được sửa, đổi trạng thái, xóa; lịch do AI tạo thì nhân viên không sửa được. Nay lịch thuộc về nhân viên.
-- `reveal_customer_phone` **không** làm (xem "Không đưa vào MCP"). Đổi tình trạng và tiêu chí không đi `PATCH` trực tiếp từ AI nữa (không có tool `update_customer_*`).
-- Giới hạn: tối đa 3 đề xuất đang chờ cho mỗi cặp (khách, loại) (409 `AGENT_PROPOSAL_LIMIT_EXCEEDED`), 20 yêu cầu tạo mỗi giờ cho mỗi credential (429 `RATE_LIMITED`), đề xuất hết hạn sau 7 ngày (tính lúc đọc, không cần job quét).
-
-#### Hợp đồng API cho Admin App (màn "Đề xuất của AI")
-
-Mọi route dưới tiền tố `/api/v1`; thành công trả `{ data }` (danh sách trả `{ data, meta: { total, page, limit, totalPages } }`); lỗi theo `BusinessException`: `{ errorCode, message, details? }`. Vai trò CRM (Admin, Manager, Staff); EDITOR nhận 403. Phạm vi: người gọi chỉ thấy đề xuất của khách họ được thấy (ngoài phạm vi hoặc không tồn tại đều trả 404 `RESOURCE_NOT_FOUND`, không lộ sự tồn tại).
-
-| Route | Ai gọi | Thân / query | Kết quả |
-|---|---|---|---|
-| `POST /crm/agent-proposals` | **Chỉ JWT Agent** có scope `PROPOSE` (người dùng thường: 403 `INSUFFICIENT_ROLE`; credential thiếu scope: 403 `AGENT_SCOPE_DENIED`). Hỗ trợ `X-Idempotency-Key` | `{ kind, customerId, payload, reason }` | 201 `{ data: Proposal }` trạng thái `PENDING`. Lỗi: 400 `VALIDATION_FAILED` (trường `payload.*`), 404 `CUSTOMER_NOT_FOUND`, 409 `VERSION_CONFLICT`, 409 `AGENT_PROPOSAL_LIMIT_EXCEEDED`, 429 `RATE_LIMITED` |
-| `GET /crm/agent-proposals` | Người dùng hoặc Agent có `READ` | query: `status`, `kind`, `customerId`, `page`, `limit` | `{ data: Proposal[], meta }`. `status=PENDING` chỉ gồm đề xuất còn hạn; `status=EXPIRED` gồm cả đề xuất quá hạn chưa ai chạm tới |
-| `GET /crm/agent-proposals/:id` | như trên | không | `{ data: Proposal }`; 404 nếu ngoài phạm vi |
-| `POST /crm/agent-proposals/:id/confirm` | **Chỉ JWT người dùng** (JWT Agent: 403 `AGENT_SCOPE_DENIED`). Nên gửi header `X-Client-Type: web` cho audit | không | 200 `{ data: Proposal }` trạng thái `CONFIRMED`, `resultRef` trỏ thực thể đã đổi. Xác nhận lại đề xuất đã `CONFIRMED` trả 200 kết quả cũ, **không** thực thi lần hai. Lỗi: 409 `AGENT_PROPOSAL_EXPIRED`, 409 `AGENT_PROPOSAL_NOT_PENDING` (đã `REJECTED`/`FAILED`), 404 (ngoài phạm vi). Nếu việc thực thi vi phạm luật lúc đó (vd 409 `VERSION_CONFLICT`, 400 lịch đã quá giờ) thì **trả đúng lỗi gốc** và đề xuất chuyển `FAILED` |
-| `POST /crm/agent-proposals/:id/reject` | **Chỉ JWT người dùng** | `{ reason? }` (tối đa 500 ký tự, văn bản thuần) | 200 `{ data: Proposal }` trạng thái `REJECTED`. Từ chối lại là no-op; 409 `AGENT_PROPOSAL_EXPIRED` / `AGENT_PROPOSAL_NOT_PENDING` |
-
-`payload` theo `kind` (trường lạ bị từ chối):
-
-| `kind` | `payload` | Ghi chú |
-|---|---|---|
-| `CUSTOMER_STATUS` | `{ statusCode, version }` | `version` là version khách lúc AI đọc; dùng nguyên cho kiểm tra xung đột lúc xác nhận |
-| `CUSTOMER_CRITERIA` | `{ version, demand?, motivation?, finance?, timing? }`, mỗi tiêu chí `{ isDone?, description? }` | Cần ít nhất một tiêu chí |
-| `APPOINTMENT` | `{ type, startAt, endAt?, title?, location?, note?, assigneeIds?, projectCode? }` | `type`: `SITE_VISIT`, `MEETING`, `DEPOSIT_CONTRACT`, `CALLBACK`, `OTHER`; người tạo lịch là người xác nhận |
-
-`Proposal` (phản hồi):
-
-| Trường | Kiểu | Ý nghĩa |
-|---|---|---|
-| `id`, `kind`, `customerId`, `customerName` | string | Tên khách, không kèm SĐT |
-| `payload` | object | Như bảng trên |
-| `summary` | string | Một dòng mô tả thay đổi, do backend sinh: màn hình không cần tự dịch `payload` |
-| `reason` | string | Lý do AI đưa ra, hiển thị nguyên văn cho nhân viên |
-| `status` | `PENDING` / `CONFIRMED` / `REJECTED` / `EXPIRED` / `FAILED` | Trạng thái **hiệu lực**: `PENDING` quá `expiresAt` được trả là `EXPIRED` |
-| `proposedBy` | `{ id, displayName }` | User dịch vụ của credential |
-| `createdAt`, `expiresAt` | ISO 8601 | Hạn xử lý = 7 ngày sau `createdAt` |
-| `decidedBy`, `decidedAt`, `decisionReason` | nullable | Người xác nhận/từ chối, lúc nào, lý do (từ chối) |
-| `failureCode`, `failureMessage` | nullable | Chỉ khi `FAILED`: mã lỗi nghiệp vụ gốc để hiện cho nhân viên |
-| `resultRef` | `{ entityType: CUSTOMER / APPOINTMENT, entityId }` hoặc null | Thực thể đã đổi/tạo khi `CONFIRMED` |
-
-Lưu ý khi gọi `confirm` (không có thân): đừng gửi `Content-Type: application/json` kèm thân rỗng, Fastify trả 400. Không đặt header đó, hoặc gửi thân `{}`.
-
-Gợi ý hành vi màn hình: nút Xác nhận/Từ chối chỉ hiện khi `status=PENDING`; gặp `FAILED` hiện `failureMessage` và hướng dẫn nhân viên tự làm trên màn khách (đề xuất không xác nhận lại được); `VERSION_CONFLICT` khi xác nhận nghĩa là khách đã bị sửa sau khi AI đề xuất. Người chăm sóc chính của khách nhận một thông báo (qua `NotificationDispatcher`) khi có đề xuất mới.
-
-Mọi thao tác ghi audit (`PROPOSAL_CREATED` nguồn `AI`; `PROPOSAL_CONFIRMED`, `PROPOSAL_REJECTED`, `PROPOSAL_FAILED` do người). Khi xác nhận, dòng audit của khách (`STATUS_CHANGED`, `CRITERIA_UPDATED`, lịch hẹn) do **người xác nhận** làm và kèm `proposalId`. Bản ghi đề xuất tự xóa sau 180 ngày; dấu vết lâu dài nằm ở audit.
+Scope `PROPOSE` giữ nguyên tên cho nhắc việc (đổi tên sau, để khỏi vỡ token và tài liệu).
 
 ### Workflow chăm sóc nằm ngoài phạm vi
 
@@ -157,8 +107,8 @@ Quyết định về nhắc nhân viên (giai đoạn 1: AI chỉ nhắc): thêm
 ### Không đưa vào MCP
 
 - Mọi `DELETE` và vòng đời khách (xóa, khôi phục, ẩn danh), `bulk-operations`.
-- `reveal_customer_phone` (`POST crm/customers/:id/phone-views`): không làm. Lộ số điện thoại đầy đủ cho LLM bên ngoài không thu hồi được, và AI không cần số đầy đủ để nhắc, đề xuất hay soạn nội dung (harness gửi tin qua backend, số nằm ở backend). Nếu sau này cần, phải là quyết định riêng của chủ dự án kèm audit `PHONE_VIEWED` và hạn mức.
-- Xác nhận/từ chối đề xuất (`/crm/agent-proposals/:id/confirm|reject`): người duyệt phải là nhân viên thật; backend chặn JWT Agent (403 `AGENT_SCOPE_DENIED`), MCP không có tool tương ứng.
+- Đổi tình trạng, đổi tiêu chí, tạo lịch hẹn: không có tool. AI chỉ nhắc nhân viên (`create_reminder`); luồng "đề xuất rồi xác nhận" đã bị gỡ.
+- `reveal_customer_phone` (`POST crm/customers/:id/phone-views`): không làm. Lộ số điện thoại đầy đủ cho LLM bên ngoài không thu hồi được, và AI không cần số đầy đủ.
 - `create_customer`: theo luật v1.0.5 người tạo thành người chăm sóc chính và không đổi được, nên AI không được là người tạo.
 - Dữ liệu nhạy cảm: CCCD (`national-id`), `data-consent`.
 - `config/*` của knowledge-articles (khóa WordPress và AI), `crm/settings` ghi, toàn bộ `news-manager` (tin tức, phân tích thị trường; chưa làm gì ở phần này), `knowledge-articles` (backend chỉ cho Admin đọc, chưa nằm trong luồng chăm sóc khách; mở lại khi cần).
@@ -180,11 +130,10 @@ Quyết định về nhắc nhân viên (giai đoạn 1: AI chỉ nhắc): thêm
 | 2 | Package `RealEstateMcp`: client HTTP (đổi token, làm mới, timeout, retry có backoff, map lỗi), tool đợt 1 | MCP Inspector, test khóa ba điều kiện dưới |
 | 3 | Admin App: màn quản lý credential, đồng bộ `stnd-crm-unified` | Skill `verify-realestate-admin` |
 | 4 | Đợt 2: `create_care_log` với `X-Idempotency-Key` | Gọi hai lần, chỉ một bản ghi |
-| 5 | Đợt 3: tạo nhắc (`POST crm/reminders`) và luồng đề xuất rồi xác nhận (`crm/agent-proposals`, tool `propose_*`, `list_proposals`) | Chạy thử trên stack e2e (`verify-e2e.mjs`) |
-| 5b | Admin App: màn "Đề xuất của AI" (danh sách, xác nhận, từ chối) theo hợp đồng ở mục 4, đồng bộ `stnd-crm-unified` | Skill `verify-realestate-admin` |
+| 5 | Đợt 3: endpoint tạo nhắc (`POST crm/reminders`, tool `create_reminder`); luồng đề xuất rồi xác nhận đã làm rồi gỡ (2026-12-09) | Chạy thử trên stack e2e |
 | 6 | Giai đoạn 2 chăm sóc: kênh Zalo ở backend qua `NotificationDispatcher` | Tài liệu riêng |
 
-Trạng thái (2026-12-03): bước 1 xong (`f8de017`), bước 2 xong (`RealEstateMcp/`), bước 3 xong (`9851fdd`), bước 4 xong (`create_care_log`), bước 5 xong: endpoint tạo nhắc (`POST crm/reminders`, tool `create_reminder`) và luồng đề xuất rồi xác nhận (backend `crm/agent-proposals`, 4 tool MCP: `propose_customer_status_change`, `propose_customer_criteria_change`, `propose_appointment`, `list_proposals`; tổng 25 tool). Bước 5b (màn Admin App) chưa làm; hợp đồng API nằm ở mục 4. Bước 6 mới có bản thiết kế.
+Trạng thái (2026-12-09): bước 1 xong (`f8de017`), bước 2 xong (`RealEstateMcp/`, 19 tool đọc), bước 3 xong (`9851fdd`), bước 4 xong (`create_care_log`), bước 5 xong: endpoint tạo nhắc (`POST crm/reminders`, scope `PROPOSE`, tool `create_reminder`); tổng 21 tool (19 đọc + 2 ghi). Luồng đề xuất rồi xác nhận đã bị gỡ theo quyết định ở trên. Bước 6 mới có bản thiết kế.
 
 **Ba điều test khóa ở bước 2:** không tool nào ánh xạ tới `DELETE`, mọi tool ánh xạ tới route có thật trong Swagger, kết quả không lộ trường `select: false` hay số điện thoại đầy đủ.
 

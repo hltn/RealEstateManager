@@ -56,7 +56,6 @@ import {
 } from './appointment.rules';
 import {
   ChangeAppointmentStatusDto,
-  CreateAppointmentDto,
   UpdateAppointmentDto,
 } from './dtos/appointment.dto';
 import { Appointment, AppointmentDocument } from './schemas/appointment.schema';
@@ -82,29 +81,7 @@ export interface CreateAppointmentInput {
   /** Mã dự án (mới, FR-40, ưu tiên hơn `projectId`); gửi cả hai thì phải cùng một dự án, ngược lại 400. */
   projectCode?: string | null;
   sourceCareLogId?: Types.ObjectId | null;
-  /** Nối vào audit `APPOINTMENT_CREATED` (vd `proposalId` khi lịch xuất phát từ đề xuất của AI). */
-  auditExtra?: CrmAuditChange[];
 }
-
-/** Một chỗ duy nhất đổi DTO tạo lịch (API người dùng và đề xuất của AI) thành tham số của `createInSession`. */
-export const toCreateAppointmentInput = (
-  dto: CreateAppointmentDto,
-  auditExtra?: CrmAuditChange[],
-): CreateAppointmentInput => ({
-  customerId: oid(dto.customerId),
-  type: dto.type,
-  startAt: new Date(dto.startAt),
-  endAt: dto.endAt ? new Date(dto.endAt) : null,
-  title: dto.title,
-  location: dto.location,
-  note: dto.note,
-  assigneeId: dto.assigneeId ? oid(dto.assigneeId) : undefined,
-  assigneeIds: dto.assigneeIds?.map(oid),
-  remindBeforeMinutes: dto.remindBeforeMinutes,
-  projectId: dto.projectId ? oid(dto.projectId) : null,
-  projectCode: dto.projectCode ?? null,
-  auditExtra,
-});
 
 /** Field của khách mà việc ghi lịch hẹn cần. */
 const CUSTOMER_PROJECTION = {
@@ -299,7 +276,7 @@ export class AppointmentsWriteService {
       ctx,
       appointment,
       CrmAuditAction.APPOINTMENT_CREATED,
-      [...changes, ...(input.auditExtra ?? [])],
+      changes,
       null,
       source,
       session,

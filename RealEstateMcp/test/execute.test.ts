@@ -12,14 +12,6 @@ const tool = (name: string) => {
   return found;
 };
 const ID = 'aaaaaaaaaaaaaaaaaaaaaaaa';
-/** Tool ghi (khác chỉ đọc): danh sách cứng để test annotation không phụ thuộc cách registry tự phân loại. */
-const WRITE_NAMES = [
-  'create_care_log',
-  'create_reminder',
-  'propose_customer_status_change',
-  'propose_customer_criteria_change',
-  'propose_appointment',
-];
 const textOf = (result: { content: unknown }) =>
   (result.content as { text: string }[])[0]?.text ?? '';
 
@@ -176,7 +168,7 @@ describe('MCP server qua giao thức thật (InMemoryTransport + SDK client)', (
       TOOLS.map((t) => t.name).sort(),
     );
     for (const t of tools) {
-      if (WRITE_NAMES.includes(t.name)) {
+      if (t.name === 'create_care_log' || t.name === 'create_reminder') {
         expect(t.annotations).toMatchObject({
           readOnlyHint: false,
           destructiveHint: false,

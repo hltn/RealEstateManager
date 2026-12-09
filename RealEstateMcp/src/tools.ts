@@ -32,29 +32,18 @@ export interface WriteToolDef extends ToolBase {
   readonly body: z.ZodObject;
   /** Luôn gửi `X-Idempotency-Key`: chỉ nhờ vậy POST mới được retry an toàn. */
   readonly idempotent: true;
-  /**
-   * Tùy chọn: đổi đầu vào PHẲNG (đã qua zod) thành thân backend khi hai bên khác dạng. Dùng cho tool đề xuất, nơi backend
-   * nhận `{ kind, customerId, payload, reason }` còn LLM chỉ cần điền các trường của việc mình đề xuất. Vắng mặt = gửi nguyên.
-   */
-  readonly toBody?: (input: Record<string, unknown>) => Record<string, unknown>;
 }
 
 export type ToolDef = ReadToolDef | WriteToolDef;
 export type ToolScope = ToolDef['scope'];
 
-// Generic + Extract để cả nhánh sai (không phải tool ghi) vẫn thu hẹp đúng trên các tool literal trong TOOLS: có trường tùy chọn
-// `toBody` thì tool literal không có nó không còn là "strict subtype" của WriteToolDef, và TS sẽ không loại nó khỏi nhánh sai.
-export const isWriteTool = <T extends ToolDef>(
-  tool: T,
-): tool is Extract<T, WriteToolDef> => tool.method === 'POST';
+export const isWriteTool = (tool: ToolDef): tool is WriteToolDef =>
+  tool.method === 'POST';
 
 /** Khớp `AI_REMINDER_MESSAGE_MAX_LENGTH` của backend (reminder.constants.ts). */
 export const REMINDER_MESSAGE_MAX_LENGTH = 300;
 /** Khớp `AI_REMINDER_MAX_HORIZON_DAYS` của backend: nhắc không được xa hơn số ngày này. */
 export const REMINDER_MAX_HORIZON_DAYS = 90;
-
-/** Khớp `AGENT_PROPOSAL_REASON_MAX_LENGTH` của backend (agent-proposal.constants.ts). */
-export const PROPOSAL_REASON_MAX_LENGTH = 500;
 
 /** Khớp `CARE_LOG_CONTENT_MAX_LENGTH` của backend (care-log.constants.ts). */
 export const CARE_LOG_CONTENT_MAX_LENGTH = 5000;
@@ -117,54 +106,6 @@ const customerFilters = {
 };
 
 const noQuery = z.object({});
-
-const proposalReason = z
-  .string()
-  .trim()
-  .min(1, 'Lý do không được để trống')
-  .max(PROPOSAL_REASON_MAX_LENGTH)
-  // Văn bản thuần: khớp luật backend (cho phép xuống dòng, cấm ký tự điều khiển khác).
-  // eslint-disable-next-line no-control-regex
-  .regex(/^[^\u0000-\u0009\u000B-\u001F\u007F]+$/, 'Chỉ gồm văn bản thuần')
-  // Lý do được lưu bền và hiện nguyên văn cho nhân viên: token lọt vào đây sẽ ở lại DB.
-  .refine((v) => sanitize(v) === v, 'Lý do chứa token/khóa bí mật')
-  .describe(
-    `Vì sao AI đề xuất (1-${PROPOSAL_REASON_MAX_LENGTH} ký tự, văn bản thuần): nhân viên đọc đúng dòng này để quyết định xác nhận hay từ chối`,
-  );
-
-const catalogCode = z
-  .string()
-  .regex(/^[A-Za-z][A-Za-z0-9_]{0,29}$/, 'Mã gồm chữ, số, _, tối đa 30 ký tự');
-
-const criterion = z
-  .object({
-    isDone: z.boolean().optional().describe('Đã làm rõ tiêu chí này chưa'),
-    description: z
-      .string()
-      .trim()
-      .max(500)
-      .optional()
-      .describe('Mô tả ngắn, không có SĐT/CCCD'),
-  })
-  .refine((v) => v.isDone !== undefined || v.description !== undefined, {
-    message: 'Cần ít nhất isDone hoặc description',
-  });
-
-/** Dựng thân backend `{ kind, customerId, payload, reason }` từ đầu vào phẳng: phần còn lại thành `payload`. */
-const proposalBody =
-  (kind: 'CUSTOMER_STATUS' | 'CUSTOMER_CRITERIA' | 'APPOINTMENT') =>
-  (input: Record<string, unknown>): Record<string, unknown> => {
-    const { customerId, reason, ...payload } = input;
-    return { kind, customerId, payload, reason };
-  };
-
-/** Cuối mô tả mọi tool đề xuất: nhắc rõ AI không tự đổi gì. */
-const PROPOSAL_NOTICE =
-  'Tool này CHỈ TẠO ĐỀ XUẤT chờ nhân viên xác nhận trên Admin App: KHÔNG tự đổi khách hay lịch hẹn, và AI không có cách xác nhận hay từ chối (kể cả đề xuất của chính mình). ' +
-  'Báo cho người dùng biết đề xuất đang CHỜ nhân viên duyệt, đừng nói là đã thực hiện. Đề xuất tự hết hạn sau 7 ngày. ' +
-  'Mỗi khách chỉ có tối đa 3 đề xuất chờ cho mỗi loại (409 AGENT_PROPOSAL_LIMIT_EXCEEDED) và mỗi credential có hạn mức theo giờ (429). ' +
-  'Chỉ đề xuất cho khách mà tài khoản dịch vụ thấy, ngược lại backend trả 404. KHÔNG đưa mật khẩu, token, CCCD hay số điện thoại đầy đủ vào lý do. ' +
-  'Gọi lại cùng `idempotencyKey` thì KHÔNG tạo đề xuất thứ hai.';
 
 export const TOOLS = [
   {
@@ -533,128 +474,6 @@ export const TOOLS = [
         .describe(
           'Thời điểm nhắc, ISO 8601 UTC dạng 2026-10-23T03:15:00.000Z; phải ở tương lai',
         ),
-    }),
-  },
-  {
-    name: 'propose_customer_status_change',
-    description:
-      'ĐỀ XUẤT đổi tình trạng của một khách sang `statusCode` (lấy mã từ list_customer_statuses, không đoán). ' +
-      '`version` là version hiện tại của khách lấy từ get_customer ngay trước khi đề xuất: khách bị sửa sau đó thì nhân viên xác nhận sẽ nhận lỗi VERSION_CONFLICT. ' +
-      PROPOSAL_NOTICE,
-    scope: 'PROPOSE',
-    method: 'POST',
-    path: '/crm/agent-proposals',
-    pathParams: [],
-    idempotent: true,
-    toBody: proposalBody('CUSTOMER_STATUS'),
-    body: z.object({
-      customerId: objectId.describe('Id khách cần đổi tình trạng'),
-      statusCode: catalogCode.describe('Mã tình trạng đích'),
-      version: z
-        .number()
-        .int()
-        .min(0)
-        .describe('Version hiện tại của khách (get_customer)'),
-      reason: proposalReason,
-    }),
-  },
-  {
-    name: 'propose_customer_criteria_change',
-    description:
-      'ĐỀ XUẤT cập nhật 1-4 tiêu chí của khách (demand = nhu cầu, motivation = động lực, finance = tài chính, timing = thời điểm); tiêu chí vắng mặt thì giữ nguyên. ' +
-      '`version` là version hiện tại của khách lấy từ get_customer ngay trước khi đề xuất. ' +
-      PROPOSAL_NOTICE,
-    scope: 'PROPOSE',
-    method: 'POST',
-    path: '/crm/agent-proposals',
-    pathParams: [],
-    idempotent: true,
-    toBody: proposalBody('CUSTOMER_CRITERIA'),
-    body: z.object({
-      customerId: objectId.describe('Id khách cần cập nhật tiêu chí'),
-      version: z
-        .number()
-        .int()
-        .min(0)
-        .describe('Version hiện tại của khách (get_customer)'),
-      demand: criterion.optional().describe('Nhu cầu'),
-      motivation: criterion.optional().describe('Động lực mua'),
-      finance: criterion.optional().describe('Tài chính'),
-      timing: criterion.optional().describe('Thời điểm mua'),
-      reason: proposalReason,
-    }),
-  },
-  {
-    name: 'propose_appointment',
-    description:
-      'ĐỀ XUẤT tạo một lịch hẹn với khách. Lịch chỉ được tạo khi nhân viên xác nhận, và khi đó NGƯỜI XÁC NHẬN là người tạo lịch. ' +
-      '`startAt` là ISO 8601 ở tương lai (UTC dạng 2026-10-23T03:15:00.000Z); `endAt` nếu có phải sau `startAt` và trong vòng 24 giờ. ' +
-      '`assigneeIds` (nếu có) phải thuộc nhóm chăm sóc của khách, lấy từ get_care_team, không đoán. ' +
-      PROPOSAL_NOTICE,
-    scope: 'PROPOSE',
-    method: 'POST',
-    path: '/crm/agent-proposals',
-    pathParams: [],
-    idempotent: true,
-    toBody: proposalBody('APPOINTMENT'),
-    body: z.object({
-      customerId: objectId.describe('Id khách hẹn'),
-      type: z
-        .enum([
-          'SITE_VISIT',
-          'MEETING',
-          'DEPOSIT_CONTRACT',
-          'CALLBACK',
-          'OTHER',
-        ])
-        .describe(
-          'Loại lịch hẹn: xem nhà mẫu, gặp tư vấn, ký cọc/HĐMB, gọi lại theo hẹn, khác',
-        ),
-      startAt: z.iso
-        .datetime()
-        .describe('Giờ bắt đầu, ISO 8601 UTC, ở tương lai'),
-      endAt: z.iso.datetime().optional().describe('Giờ kết thúc, sau startAt'),
-      title: z.string().trim().min(1).max(200).optional().describe('Tiêu đề'),
-      location: z
-        .string()
-        .trim()
-        .min(1)
-        .max(300)
-        .optional()
-        .describe('Địa điểm'),
-      note: z.string().trim().min(1).max(2000).optional().describe('Ghi chú'),
-      assigneeIds: csvIds(
-        'Nhân viên thực hiện (thuộc nhóm chăm sóc)',
-      ).optional(),
-      projectCode: z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{1,30}$/, 'Mã dự án gồm chữ, số, - _')
-        .optional()
-        .describe('Mã dự án của buổi hẹn (list_projects)'),
-      reason: proposalReason,
-    }),
-  },
-  {
-    name: 'list_proposals',
-    description:
-      'Danh sách đề xuất của AI theo phạm vi khách của tài khoản dịch vụ (phân trang), mới nhất trước; lọc theo trạng thái, loại, khách. ' +
-      'Dùng để biết đề xuất nào còn CHỜ (PENDING) trước khi đề xuất thêm, hoặc nhân viên đã xác nhận/từ chối/hết hạn/lỗi (FAILED) việc nào. ' +
-      'Trạng thái EXPIRED gồm cả đề xuất quá hạn chưa ai chạm tới. Chỉ đọc.',
-    scope: 'READ',
-    method: 'GET',
-    path: '/crm/agent-proposals',
-    pathParams: [],
-    query: z.object({
-      ...page,
-      status: z
-        .enum(['PENDING', 'CONFIRMED', 'REJECTED', 'EXPIRED', 'FAILED'])
-        .optional()
-        .describe('Trạng thái hiệu lực'),
-      kind: z
-        .enum(['CUSTOMER_STATUS', 'CUSTOMER_CRITERIA', 'APPOINTMENT'])
-        .optional()
-        .describe('Loại đề xuất'),
-      customerId: objectId.optional().describe('Chỉ đề xuất của khách này'),
     }),
   },
 ] as const satisfies readonly ToolDef[];

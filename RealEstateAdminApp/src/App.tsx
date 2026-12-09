@@ -15,7 +15,6 @@ import NewsDetailScreen from '@news/screens/NewsDetailScreen';
 import LoginScreen from './screens/LoginScreen';
 import UserManagementScreen from './screens/UserManagementScreen';
 import AgentCredentialsScreen from './screens/AgentCredentialsScreen';
-import AgentProposalsScreen from './screens/AgentProposalsScreen';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import RoleGuard from './components/auth/RoleGuard';
 import AuthInitializer from './components/auth/AuthInitializer';
@@ -200,22 +199,6 @@ function App() {
                   }
                 >
                   <AgentCredentialsScreen />
-                </RoleGuard>
-              }
-            />
-            {/* Nhân viên CRM (ADMIN/MANAGER/STAFF) — xác nhận/từ chối đề xuất của AI; backend lọc theo phạm vi khách */}
-            <Route
-              path="agent-proposals"
-              element={
-                <RoleGuard
-                  allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF]}
-                  fallback={
-                    <div className="flex min-h-[60vh] items-center justify-center text-gray-500">
-                      Bạn không có quyền truy cập trang này.
-                    </div>
-                  }
-                >
-                  <AgentProposalsScreen />
                 </RoleGuard>
               }
             />

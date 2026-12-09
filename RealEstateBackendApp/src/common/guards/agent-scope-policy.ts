@@ -33,13 +33,9 @@ export const AGENT_WRITE_ROUTES: Readonly<
   [AgentScope.WRITE_CARE_LOG]: [
     { method: 'POST', path: '/crm/customers/:id/care-logs' },
   ],
-  // `PROPOSE` chỉ TẠO nhắc việc (Giai đoạn 1) hoặc TẠO đề xuất chờ nhân viên xác nhận (Giai đoạn 3): AI không ghi nhật ký
-  // và không tự sửa khách/lịch hẹn. Route xác nhận/từ chối đề xuất (`/crm/agent-proposals/:id/confirm|reject`) CỐ Ý
-  // không nằm ở scope nào: chỉ người dùng thật được quyết định. Scope này KHÔNG kèm quyền GET: muốn đọc phải có thêm `READ`.
-  [AgentScope.PROPOSE]: [
-    { method: 'POST', path: '/crm/reminders' },
-    { method: 'POST', path: '/crm/agent-proposals' },
-  ],
+  // Giai đoạn 1 chăm sóc khách bằng AI: AI chỉ NHẮC nhân viên, nên `PROPOSE` chỉ tạo được nhắc việc (không ghi nhật ký,
+  // không sửa khách). Scope này KHÔNG kèm quyền GET: muốn đọc phải có thêm `READ`.
+  [AgentScope.PROPOSE]: [{ method: 'POST', path: '/crm/reminders' }],
 };
 
 /** Khớp từng segment; số segment phải bằng nhau nên `//`, `/` cuối, `..` hay thêm segment đều không khớp. */

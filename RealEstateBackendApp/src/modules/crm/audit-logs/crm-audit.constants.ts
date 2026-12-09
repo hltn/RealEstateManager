@@ -25,8 +25,6 @@ export enum CrmAuditEntityType {
   AGENT_CREDENTIAL = 'AGENT_CREDENTIAL',
   /** Thêm ở MCP Giai đoạn 1: nhắc việc do AI tạo cho nhân viên. */
   REMINDER = 'REMINDER',
-  /** Thêm ở MCP Giai đoạn 3: đề xuất thay đổi do AI tạo, chờ nhân viên xác nhận. */
-  AGENT_PROPOSAL = 'AGENT_PROPOSAL',
 }
 
 /** Hành động audit thuộc phạm vi M1 (danh mục, dự án, nhóm, cài đặt). */
@@ -104,11 +102,6 @@ export enum CrmAuditAction {
   AGENT_CREDENTIAL_REVOKED = 'AGENT_CREDENTIAL_REVOKED',
   // --- MCP Giai đoạn 1: nhắc việc do AI tạo (audit chỉ ghi id người nhận, giờ nhắc, nội dung nhắc; không có SĐT/CCCD) ---
   REMINDER_CREATED = 'REMINDER_CREATED',
-  // --- MCP Giai đoạn 3: AI đề xuất, người xác nhận (audit không chứa SĐT/CCCD; nội dung đề xuất nằm ở `changes`) ---
-  PROPOSAL_CREATED = 'PROPOSAL_CREATED',
-  PROPOSAL_CONFIRMED = 'PROPOSAL_CONFIRMED',
-  PROPOSAL_REJECTED = 'PROPOSAL_REJECTED',
-  PROPOSAL_FAILED = 'PROPOSAL_FAILED',
 }
 
 /** `AI`: thao tác của user dịch vụ (Agent credential), gán ở backend theo claim JWT, không tin header. */

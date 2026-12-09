@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module';
-import { AgentProposalsModule } from './agent-proposals/agent-proposals.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { BulkOperationsModule } from './bulk-operations/bulk-operations.module';
 import { CareLogsModule } from './care-logs/care-logs.module';
@@ -36,7 +35,6 @@ import { TagsModule } from './tags/tags.module';
     TagsModule,
     AppointmentsModule,
     RemindersModule,
-    AgentProposalsModule,
     NotificationsModule,
     CrmSeedModule,
   ],

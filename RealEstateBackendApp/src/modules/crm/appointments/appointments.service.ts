@@ -37,10 +37,7 @@ import {
   parseRangeBoundary,
 } from './appointment.rules';
 import { assigneeFilter, getAssigneeIds } from './appointment-assignee';
-import {
-  AppointmentsWriteService,
-  toCreateAppointmentInput,
-} from './appointments-write.service';
+import { AppointmentsWriteService } from './appointments-write.service';
 import { customerScopeStages } from './customer-scope-stages.util';
 import {
   AppointmentResponseDto,
@@ -170,7 +167,20 @@ export class AppointmentsService {
       (session) =>
         this.writer.createInSession(
           ctx,
-          toCreateAppointmentInput(dto),
+          {
+            customerId: oid(dto.customerId),
+            type: dto.type,
+            startAt: new Date(dto.startAt),
+            endAt: dto.endAt ? new Date(dto.endAt) : null,
+            title: dto.title,
+            location: dto.location,
+            note: dto.note,
+            assigneeId: dto.assigneeId ? oid(dto.assigneeId) : undefined,
+            assigneeIds: dto.assigneeIds?.map(oid),
+            remindBeforeMinutes: dto.remindBeforeMinutes,
+            projectId: dto.projectId ? oid(dto.projectId) : null,
+            projectCode: dto.projectCode ?? null,
+          },
           auditSource,
           session,
         ),

@@ -8,8 +8,6 @@ const WRITE = [AgentScope.WRITE_CARE_LOG];
 const BOTH = [AgentScope.READ, AgentScope.WRITE_CARE_LOG];
 const PROPOSE = [AgentScope.PROPOSE];
 const REMINDERS = '/api/v1/crm/reminders';
-const PROPOSALS = '/api/v1/crm/agent-proposals';
-const ALL_SCOPES = Object.values(AgentScope);
 
 describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
   describe('GET chỉ cần READ', () => {
@@ -136,57 +134,6 @@ describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
           `/api/v1/crm/customers?/reminders`,
         ),
       ).toBe(false);
-    });
-  });
-
-  describe('đề xuất của AI (agent-proposals)', () => {
-    it.each([
-      [PROPOSE, true],
-      [[AgentScope.READ, AgentScope.PROPOSE], true],
-      [ALL_SCOPES, true],
-      [READ, false],
-      [WRITE, false],
-      [BOTH, false],
-      [[], false],
-      [undefined, false],
-    ])('POST tạo đề xuất với scopes %j -> %s', (scopes, isAllowed) => {
-      expect(isAgentRequestAllowed(scopes, 'POST', PROPOSALS)).toBe(isAllowed);
-    });
-
-    it('token chỉ READ không tạo được đề xuất nhưng đọc danh sách/chi tiết được', () => {
-      expect(isAgentRequestAllowed(READ, 'POST', PROPOSALS)).toBe(false);
-      expect(isAgentRequestAllowed(READ, 'GET', PROPOSALS)).toBe(true);
-      expect(isAgentRequestAllowed(READ, 'GET', `${PROPOSALS}/${ID}`)).toBe(
-        true,
-      );
-    });
-
-    it('token AI KHÔNG BAO GIỜ xác nhận/từ chối được, dù có đủ mọi scope', () => {
-      for (const action of ['confirm', 'reject']) {
-        for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
-          expect(
-            isAgentRequestAllowed(
-              ALL_SCOPES,
-              method,
-              `${PROPOSALS}/${ID}/${action}`,
-            ),
-          ).toBe(false);
-        }
-      }
-    });
-
-    it('PROPOSE không mở thêm route ghi nào khác của đề xuất', () => {
-      for (const [method, url] of [
-        ['POST', `${PROPOSALS}/`],
-        ['POST', `${PROPOSALS}/${ID}`],
-        ['PATCH', `${PROPOSALS}/${ID}`],
-        ['DELETE', `${PROPOSALS}/${ID}`],
-        ['PUT', PROPOSALS],
-        ['POST', '/api/v1/crm/Agent-Proposals'],
-        ['POST', `${PROPOSALS}/${ID}/../confirm`],
-      ]) {
-        expect(isAgentRequestAllowed(PROPOSE, method, url)).toBe(false);
-      }
     });
   });
 
