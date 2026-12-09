@@ -206,6 +206,7 @@ describe('Token AI theo tài khoản (AuthModule + AgentCredentialsModule thật
     ids.race = await insertUser('race@agent.test', 'STAFF');
     ids.promo = await insertUser('promo@agent.test', 'STAFF');
     ids.blockable = await insertUser('blockable@agent.test', 'STAFF');
+    ids.demote = await insertUser('demote@agent.test', 'STAFF');
     ids.blocked = await insertUser('blocked@agent.test', 'STAFF', {
       status: 'BLOCKED',
     });
@@ -213,6 +214,7 @@ describe('Token AI theo tài khoản (AuthModule + AgentCredentialsModule thật
       tokens[key] = await login(`${key}@agent.test`);
     }
     tokens.blockable = await login('blockable@agent.test');
+    tokens.demote = await login('demote@agent.test');
     tokens.editor = jwt.sign({
       sub: ids.editor,
       email: 'editor@agent.test',
@@ -860,6 +862,24 @@ describe('Token AI theo tài khoản (AuthModule + AgentCredentialsModule thật
         expect(res.status).toBe(401);
         expect(res.body.message).toBe(GENERIC_401);
       }
+    });
+
+    it('chủ mất vai trò CRM (hạ xuống EDITOR) sau khi có token: lần đổi kế tiếp bị 401 cùng thông điệp chung, không cấp JWT', async () => {
+      const created = await createMine('demote', { name: 'Chủ bị hạ vai trò' });
+      const before = await exchange(created.body.data.token);
+      expect(before.status).toBe(201);
+
+      await connection
+        .collection('users')
+        .updateOne(
+          { _id: new Types.ObjectId(ids.demote) },
+          { $set: { role: 'EDITOR', roles: ['EDITOR'] } },
+        );
+      const after = await exchange(created.body.data.token);
+
+      expect(after.status).toBe(401);
+      expect(after.body.message).toBe(GENERIC_401);
+      expect(after.body.data?.accessToken).toBeUndefined();
     });
   });
 
