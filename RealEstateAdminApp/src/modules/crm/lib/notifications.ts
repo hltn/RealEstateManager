@@ -14,6 +14,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   STALE_CUSTOMER: 'Khách lâu chưa chăm sóc',
   CUSTOMER_OCCASION: 'Dịp đặc biệt',
   WORKFLOW_NOTICE: 'Agent nhắc nhắn khách',
+  // Agent đặt lịch hẹn gặp ở nút MEETING; deepLink của backend trỏ tới đúng nút trên sơ đồ nên đi qua nhánh CUSTOMER_WORKFLOW_PATH.
+  AGENT_APPOINTMENT_CREATED: 'Agent tạo lịch hẹn',
   // Luồng xin tham gia đã bỏ ở v1.0.5: thông báo cũ vẫn hiển thị (nhãn bên dưới) nhưng không còn link/hành động.
   CARE_TEAM_JOIN_REQUESTED: 'Đề nghị tham gia',
   CARE_TEAM_JOIN_RESOLVED: 'Kết quả đề nghị',

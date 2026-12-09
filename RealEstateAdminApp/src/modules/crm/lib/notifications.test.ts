@@ -39,4 +39,11 @@ describe('getNotificationTypeLabel', () => {
     expect(getNotificationTypeLabel('CUSTOMER_STATUS_AUTO_CHANGED')).toBe('Tự đổi trạng thái');
     expect(getNotificationTypeLabel('UNKNOWN_FUTURE_TYPE')).toBe('Thông báo');
   });
+
+  it('thông báo "Agent tạo lịch hẹn": có nhãn riêng và mở đúng nút MEETING trên sơ đồ workflow của khách', () => {
+    expect(getNotificationTypeLabel('AGENT_APPOINTMENT_CREATED')).toBe('Agent tạo lịch hẹn');
+    expect(resolveNotificationPath({ type: 'AGENT_APPOINTMENT_CREATED', deepLink: '/crm/customers/66f1a2b3c4d5e6f708192a3b/workflow?node=G2&version=2', customerId: '66f1a2b3c4d5e6f708192a3b', appointmentId: '66f2' })).toBe(
+      '/crm/customers/66f1a2b3c4d5e6f708192a3b/workflow?node=G2&version=2',
+    );
+  });
 });
