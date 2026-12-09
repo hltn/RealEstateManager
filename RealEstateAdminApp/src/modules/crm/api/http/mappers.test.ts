@@ -313,6 +313,13 @@ describe('toCareLog / toAppointment / toHistoryEntry', () => {
       { field: 'Giá', from: '5', to: '' },
     ]);
   });
+
+  it('lịch sử: tên token AI được chuyển qua, thiếu thì bỏ trống', () => {
+    const base = { id: 'h2', action: 'CARE_LOG_CREATED', actor: { id: 'u', displayName: 'Hạnh' }, actorRole: 'STAFF', reason: null, createdAt: 't', changes: [] };
+    expect(toHistoryEntry({ ...base, source: 'AI', agentCredentialName: 'Dify chăm sóc' }).agentCredentialName).toBe('Dify chăm sóc');
+    expect(toHistoryEntry({ ...base, source: 'AI', agentCredentialName: null }).agentCredentialName).toBeUndefined();
+    expect(toHistoryEntry({ ...base, source: 'WEB' }).agentCredentialName).toBeUndefined();
+  });
 });
 
 describe('danh mục', () => {

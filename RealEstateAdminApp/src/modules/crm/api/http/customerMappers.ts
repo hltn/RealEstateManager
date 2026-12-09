@@ -203,6 +203,7 @@ export const toHistoryEntry = (dto: HistoryEntryDto): HistoryEntry => ({
   changes: (dto.changes ?? []).map((change) => ({ field: change.field, from: formatChangeValue(change.from), to: formatChangeValue(change.to) })),
   reason: dto.reason ?? undefined,
   source: dto.source,
+  agentCredentialName: dto.agentCredentialName ?? undefined,
   createdAt: dto.createdAt,
 });
 

@@ -153,8 +153,6 @@ export interface UserDto {
   /** Có từ khi hỗ trợ nhiều role/nhóm; bản ghi cũ có thể thiếu -> suy từ `role`/`teamId`. */
   roles?: ('ADMIN' | 'EDITOR' | 'MANAGER' | 'STAFF')[];
   teamIds?: string[];
-  /** Tài khoản dịch vụ của AI; bản ghi cũ có thể thiếu. */
-  isServiceAccount?: boolean;
 }
 
 export interface TeamMemberDto {
@@ -284,6 +282,8 @@ export interface HistoryEntryDto {
   changes: { field: string; from: unknown; to: unknown }[];
   reason: string | null;
   source: string;
+  /** Token AI đã thực hiện thao tác (null nếu người dùng tự làm; bản ghi cũ có thể thiếu). */
+  agentCredentialName?: string | null;
   createdAt: string;
 }
 
