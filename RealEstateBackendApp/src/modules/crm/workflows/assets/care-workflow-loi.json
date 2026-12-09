@@ -8,17 +8,13 @@
       "code": "N01",
       "title": "Chào khách",
       "kind": "TASK",
-      "steps": [
-        "Gửi tin chào đầu tiên."
-      ]
+      "steps": ["Gửi tin chào đầu tiên."]
     },
     {
       "code": "N02",
       "title": "Gọi lần 1",
       "kind": "CALL",
-      "steps": [
-        "Gọi trong 15 phút."
-      ]
+      "steps": ["Gọi trong 15 phút."]
     },
     {
       "code": "N02",

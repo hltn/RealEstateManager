@@ -7,12 +7,27 @@
   "additionalProperties": false,
   "required": ["schemaVersion", "name", "startNode", "nodes", "edges"],
   "properties": {
-    "schemaVersion": { "const": 1, "description": "Phiên bản định dạng, hiện chỉ có 1." },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Phiên bản định dạng, hiện chỉ có 1."
+    },
     "name": { "type": "string", "minLength": 1, "maxLength": 200 },
     "description": { "type": "string", "maxLength": 2000 },
-    "startNode": { "$ref": "#/$defs/nodeCode", "description": "Mã của nút bắt đầu, phải có trong nodes." },
-    "nodes": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "$ref": "#/$defs/node" } },
-    "edges": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/edge" } }
+    "startNode": {
+      "$ref": "#/$defs/nodeCode",
+      "description": "Mã của nút bắt đầu, phải có trong nodes."
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "edges": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/edge" }
+    }
   },
   "$defs": {
     "nodeCode": {
@@ -31,7 +46,10 @@
       "description": "Chữ, số, dấu chấm, gạch dưới, gạch ngang; 1 đến 40 ký tự. Đặt mã ổn định, không đổi giữa các phiên bản."
     },
     "text": { "type": "string", "minLength": 1 },
-    "stringList": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 2000 } },
+    "stringList": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 2000 }
+    },
     "node": {
       "type": "object",
       "additionalProperties": false,
@@ -40,12 +58,29 @@
         "code": { "$ref": "#/$defs/nodeCode" },
         "title": { "type": "string", "minLength": 1, "maxLength": 200 },
         "kind": {
-          "enum": ["TASK", "CALL", "DECISION", "GOAL", "END", "REST", "MEETING"],
+          "enum": [
+            "TASK",
+            "CALL",
+            "DECISION",
+            "GOAL",
+            "END",
+            "REST",
+            "MEETING"
+          ],
           "description": "TASK việc cần làm; CALL cuộc gọi; DECISION rẽ nhánh; GOAL kết quả mong muốn; END dừng hoặc đóng; REST ngày nghỉ không chủ động liên hệ; MEETING nút hẹn gặp trực tiếp với khách (AI chỉ tạo lịch hẹn ở nút loại này)."
         },
-        "stage": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Giai đoạn, dùng để nhóm khi hiển thị." },
+        "stage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Giai đoạn, dùng để nhóm khi hiển thị."
+        },
         "goal": { "type": "string", "maxLength": 2000 },
-        "steps": { "type": "array", "maxItems": 50, "items": { "type": "string", "minLength": 1, "maxLength": 2000 } },
+        "steps": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        },
         "templates": {
           "type": "array",
           "maxItems": 20,
@@ -54,17 +89,45 @@
             "additionalProperties": false,
             "required": ["code", "text"],
             "properties": {
-              "code": { "$ref": "#/$defs/code", "description": "Mã mẫu tin, duy nhất trong nút." },
+              "code": {
+                "$ref": "#/$defs/code",
+                "description": "Mã mẫu tin, duy nhất trong nút."
+              },
               "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-              "text": { "type": "string", "minLength": 1, "maxLength": 4000, "description": "Nội dung mẫu; chỗ thay theo từng khách đặt trong ngoặc vuông, vd [Tên khách]." },
-              "placeholders": { "type": "array", "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 120 }, "description": "Tên các chỗ trống trong text (không kèm ngoặc vuông)." }
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "description": "Nội dung mẫu; chỗ thay theo từng khách đặt trong ngoặc vuông, vd [Tên khách]."
+              },
+              "placeholders": {
+                "type": "array",
+                "maxItems": 20,
+                "items": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "description": "Tên các chỗ trống trong text (không kèm ngoặc vuông)."
+              }
             }
           }
         },
         "notes": { "type": "string", "maxLength": 4000 },
-        "situations": { "type": "array", "maxItems": 50, "items": { "type": "string", "minLength": 1, "maxLength": 2000 }, "description": "Mỗi mục là một tình huống thường gặp kèm cách xử lý." },
-        "dayOffset": { "type": "integer", "minimum": 0, "maximum": 3650, "description": "Ngày (tính từ lúc bắt đầu lộ trình) nên thực hiện nút này." },
-        "channel": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Kênh liên hệ, vd ZALO, PHONE, SMS." }
+        "situations": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "description": "Mỗi mục là một tình huống thường gặp kèm cách xử lý."
+        },
+        "dayOffset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3650,
+          "description": "Ngày (tính từ lúc bắt đầu lộ trình) nên thực hiện nút này."
+        },
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Kênh liên hệ, vd ZALO, PHONE, SMS."
+        }
       }
     },
     "edge": {
@@ -75,15 +138,27 @@
         "from": { "$ref": "#/$defs/nodeCode" },
         "to": { "$ref": "#/$defs/nodeCode" },
         "label": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "order": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "Thứ tự hiển thị các cạnh cùng đi ra từ một nút; mặc định theo vị trí trong file." },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Thứ tự hiển thị các cạnh cùng đi ra từ một nút; mặc định theo vị trí trong file."
+        },
         "condition": {
           "type": "object",
           "additionalProperties": false,
           "required": ["text"],
           "properties": {
-            "code": { "$ref": "#/$defs/conditionCode", "description": "Mã điều kiện, duy nhất trong cả workflow. Thiếu thì hệ thống sinh <from>#c<n>." },
+            "code": {
+              "$ref": "#/$defs/conditionCode",
+              "description": "Mã điều kiện, duy nhất trong cả workflow. Thiếu thì hệ thống sinh <from>#c<n>."
+            },
             "text": { "type": "string", "minLength": 1, "maxLength": 500 },
-            "afterMinutes": { "type": "integer", "minimum": 0, "maximum": 525600 },
+            "afterMinutes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 525600
+            },
             "afterDays": { "type": "integer", "minimum": 0, "maximum": 3650 }
           }
         }

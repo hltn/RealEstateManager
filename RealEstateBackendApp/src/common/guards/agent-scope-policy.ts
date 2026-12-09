@@ -39,6 +39,8 @@ export const AGENT_DENIED_PREFIXES: readonly string[] = [
   '/settings',
   '/crm/settings',
   '/crm/audit-logs',
+  // Workflow chăm sóc khách: chỉ chủ tài khoản quản lý bằng giao diện, AI không tự tạo hay công bố workflow.
+  '/crm/workflows',
   '/notifications',
   '/push-subscriptions',
   '/notification-preferences',

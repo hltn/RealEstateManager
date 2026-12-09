@@ -88,9 +88,7 @@ export const findUnsupportedKeywords = (
         );
       });
     } else if (key === 'items' && isRecord(value)) {
-      found.push(
-        ...findUnsupportedKeywords(value as JsonSchemaNode, `${path}/items`),
-      );
+      found.push(...findUnsupportedKeywords(value, `${path}/items`));
     }
   });
   return found;

@@ -259,7 +259,9 @@ describe('validateWorkflowFile', () => {
         'ORPHAN_NODE',
       ]);
       expect(
-        result.warnings.find((warning) => warning.code === 'ORPHAN_NODE')?.path,
+        result.warnings.find(
+          (warning) => String(warning.code) === 'ORPHAN_NODE',
+        )?.path,
       ).toBe('/nodes/3');
     }
   });

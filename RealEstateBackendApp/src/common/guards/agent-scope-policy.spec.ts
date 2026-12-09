@@ -217,6 +217,12 @@ describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
       ['nhóm', '/api/v1/teams'],
       ['audit toàn CRM', '/api/v1/crm/audit-logs'],
       ['cấu hình CRM', '/api/v1/crm/settings'],
+      ['danh sách workflow CSKH', '/api/v1/crm/workflows'],
+      ['chi tiết workflow CSKH', `/api/v1/crm/workflows/${ID}`],
+      [
+        'tải file hướng dẫn workflow',
+        '/api/v1/crm/workflows/guide/files/schema',
+      ],
       ['cấu hình hệ thống', '/api/v1/settings'],
       ['xác thực', '/api/v1/auth/me'],
       [
@@ -231,6 +237,17 @@ describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
       ['id không phải ObjectId', '/api/v1/crm/customers/abc'],
     ])('GET %s bị từ chối dù có đủ scope', (_name, url) => {
       expect(isAgentRequestAllowed(ALL, 'GET', url)).toBe(false);
+    });
+
+    it('POST vào vùng workflow CSKH (tạo, công bố, lưu trữ) bị từ chối dù có đủ scope', () => {
+      for (const path of [
+        '/api/v1/crm/workflows',
+        `/api/v1/crm/workflows/${ID}/versions`,
+        `/api/v1/crm/workflows/${ID}/publish`,
+        `/api/v1/crm/workflows/${ID}/archive`,
+      ]) {
+        expect(isAgentRequestAllowed(ALL, 'POST', path)).toBe(false);
+      }
     });
 
     it('vùng cấm chặn cả ghi, kể cả khi scope được thêm route trùng tiền tố sau này', () => {

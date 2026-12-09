@@ -32,11 +32,7 @@
           "code": "Z1",
           "title": "Lời mời kết bạn",
           "text": "Kính chào anh/chị [Tên khách], em là [Tên] – [Chức danh] dự án Simona Heights Quy Nhơn. Em xin phép kết bạn để gửi anh/chị thông tin đầu tư căn hộ ven biển ạ.",
-          "placeholders": [
-            "Tên khách",
-            "Tên",
-            "Chức danh"
-          ]
+          "placeholders": ["Tên khách", "Tên", "Chức danh"]
         },
         {
           "code": "Z1a",
@@ -117,9 +113,7 @@
           "code": "Z2",
           "title": "Báo đã gọi",
           "text": "Em chào anh/chị [Tên], em vừa gọi mà chưa gặp được anh/chị. Em là [Tên], tư vấn đầu tư dự án Simona Heights Quy Nhơn. Anh/chị tiện nghe máy khung giờ nào để em gọi lại 5 phút ạ?",
-          "placeholders": [
-            "Tên"
-          ]
+          "placeholders": ["Tên"]
         }
       ],
       "situations": [],
@@ -138,18 +132,13 @@
           "code": "M1",
           "title": "Chào và xác nhận",
           "text": "Alo, em chào anh/chị ạ. Có phải anh/chị [Tên] không ạ?",
-          "placeholders": [
-            "Tên"
-          ]
+          "placeholders": ["Tên"]
         },
         {
           "code": "M2",
           "title": "Giới thiệu",
           "text": "Em là [Tên], tư vấn dự án Simona Heights Quy Nhơn. Em thấy anh/chị có quan tâm dự án trên [nguồn], em gọi để chia sẻ nhanh phương án đầu tư, khoảng 5 phút thôi ạ. Anh/chị tiện nghe không ạ?",
-          "placeholders": [
-            "Tên",
-            "nguồn"
-          ]
+          "placeholders": ["Tên", "nguồn"]
         },
         {
           "code": "M3",
@@ -167,17 +156,12 @@
       "kind": "CALL",
       "stage": "Giai đoạn 1 · Tiếp cận số mới",
       "goal": "Tiếp cận qua kênh khác.",
-      "steps": [
-        "Gọi 11:30 – 12:30.",
-        "Không nghe: gửi SMS không dấu."
-      ],
+      "steps": ["Gọi 11:30 – 12:30.", "Không nghe: gửi SMS không dấu."],
       "templates": [
         {
           "code": "SMS",
           "text": "Chao anh/chi [Ten], em la [Ten] tu van dau tu can ho Simona Heights Quy Nhon. Anh/chi tien nghe may luc nao de em goi lai a?",
-          "placeholders": [
-            "Ten"
-          ]
+          "placeholders": ["Ten"]
         }
       ],
       "situations": [],
@@ -260,19 +244,13 @@
       "kind": "CALL",
       "stage": "Giai đoạn 1 · Tiếp cận số mới",
       "goal": "Gợi tò mò bằng một con số cụ thể để khách chủ động hẹn giờ.",
-      "steps": [
-        "Gọi 9:00 – 10:00.",
-        "Không nghe: nhắn Z8."
-      ],
+      "steps": ["Gọi 9:00 – 10:00.", "Không nghe: nhắn Z8."],
       "templates": [
         {
           "code": "Z8",
           "title": "Tin gợi tò mò",
           "text": "Em chào anh/chị [Tên]. Em có tính sẵn phương án sở hữu căn 1PN tại Simona Heights với vốn ban đầu khoảng [số tiền], phần còn lại trả chậm 28 tháng. Anh/chị muốn em gửi bảng tính qua đây, hay em gọi giải thích 5 phút sẽ nhanh hơn ạ?",
-          "placeholders": [
-            "Tên",
-            "số tiền"
-          ]
+          "placeholders": ["Tên", "số tiền"]
         }
       ],
       "notes": "Điền số tiền theo bảng giá hiện hành trước khi gửi.",
@@ -323,9 +301,7 @@
           "code": "Z9",
           "title": "Tin khép lại",
           "text": "Em xin phép tạm dừng gọi để không làm phiền anh/chị ạ. Khi nào anh/chị cần bảng tính dòng tiền, giỏ hàng hoặc muốn xem dự án Simona Heights, cứ nhắn em qua Zalo này hoặc gọi [SĐT]. Em cảm ơn anh/chị.",
-          "placeholders": [
-            "SĐT"
-          ]
+          "placeholders": ["SĐT"]
         }
       ],
       "situations": [],
@@ -362,9 +338,7 @@
           "code": "M1",
           "title": "Câu mở đầu",
           "text": "Dạ em là [Tên] bên Simona Heights. Mấy hôm nay em có gọi mà chưa gặp được anh/chị. Em có một phương án đầu tư căn hộ ven biển muốn trình bày nhanh trong 5 phút, anh/chị tiện nghe bây giờ không ạ?",
-          "placeholders": [
-            "Tên"
-          ]
+          "placeholders": ["Tên"]
         }
       ],
       "situations": []
@@ -396,9 +370,7 @@
           "code": "Z7",
           "title": "Tin nuôi dưỡng",
           "text": "Em cập nhật anh/chị: [tin tiến độ / chính sách / hạ tầng]. Kế hoạch phân bổ vốn của anh/chị dạo này có gì thay đổi không ạ?",
-          "placeholders": [
-            "tin tiến độ / chính sách / hạ tầng"
-          ]
+          "placeholders": ["tin tiến độ / chính sách / hạ tầng"]
         }
       ],
       "situations": []
@@ -440,10 +412,7 @@
           "code": "M1",
           "title": "Tin thử lại sau 30 ngày",
           "text": "Em chào anh/chị [Tên], em [Tên] bên Simona Heights. Dự án vừa có [chính sách mới / giỏ hàng mới]. Nếu anh/chị vẫn đang tìm kênh đầu tư bất động sản, anh/chị quan tâm phần dòng tiền cho thuê hay phần chính sách thanh toán trước ạ?",
-          "placeholders": [
-            "Tên",
-            "chính sách mới / giỏ hàng mới"
-          ]
+          "placeholders": ["Tên", "chính sách mới / giỏ hàng mới"]
         }
       ],
       "situations": []
@@ -486,9 +455,7 @@
         {
           "code": "T7",
           "text": "Em đặt hai phương án cạnh nhau để anh/chị dễ so sánh [ảnh bảng]:\n- The Sea: chiết khấu khi thanh toán bằng vốn tự có, giãn tiến độ 12 tháng, hỗ trợ lãi suất 0%, bàn giao dự kiến 12/2026\n- The Harbour: 30% nhận nhà, 70% trả chậm 28 tháng, chiết khấu thanh toán sớm đến 18%, bàn giao dự kiến 05/2027\n\nAnh/chị ưu tiên giữ vốn mỏng để linh hoạt, hay thanh toán nhanh để lấy chiết khấu ạ?",
-          "placeholders": [
-            "ảnh bảng"
-          ]
+          "placeholders": ["ảnh bảng"]
         }
       ],
       "notes": "Điền con số cụ thể cho căn khách quan tâm theo bảng giá hiện hành.",
@@ -507,11 +474,7 @@
         {
           "code": "T8",
           "text": "Cuối tuần này em có thể dành 45 phút cho anh/chị: xem căn [mã căn], đi một vòng khu xung quanh và rà lại bảng tính cùng nhau.\n\nSáng thứ Bảy [9:00] hay chiều Chủ nhật [15:00] thì tiện cho anh/chị hơn ạ?",
-          "placeholders": [
-            "mã căn",
-            "9:00",
-            "15:00"
-          ]
+          "placeholders": ["mã căn", "9:00", "15:00"]
         }
       ],
       "situations": [],
@@ -555,11 +518,7 @@
         {
           "code": "T2",
           "text": "Em tính sẵn cho căn [mã căn] anh/chị đang để ý [ảnh bảng tính]:\n- Vốn để nhận nhà theo chính sách The Harbour: 30% là khoảng [số tiền]\n- 70% còn lại chia trong 28 tháng: khoảng [số tiền]/tháng\n\nVới cách phân bổ vốn của anh/chị, mức thanh toán hàng tháng như vậy anh/chị thấy cần điều chỉnh ở đâu ạ?",
-          "placeholders": [
-            "mã căn",
-            "ảnh bảng tính",
-            "số tiền"
-          ]
+          "placeholders": ["mã căn", "ảnh bảng tính", "số tiền"]
         }
       ],
       "notes": "Dùng bảng giá và chính sách hiện hành. Ghi rõ \"bảng tính tham khảo\".",
@@ -621,20 +580,13 @@
           "code": "Z6",
           "title": "Nhắc lịch",
           "text": "Em nhắc anh/chị lịch hẹn [giờ, ngày] tại [địa chỉ]. Em đã chuẩn bị bảng tính cho căn [mã căn]. Số em: [SĐT] ạ.",
-          "placeholders": [
-            "giờ, ngày",
-            "địa chỉ",
-            "mã căn",
-            "SĐT"
-          ]
+          "placeholders": ["giờ, ngày", "địa chỉ", "mã căn", "SĐT"]
         },
         {
           "code": "M2",
           "title": "Sau buổi gặp",
           "text": "Em cảm ơn anh/chị đã dành thời gian hôm nay. Em gửi lại bảng tính đã rà cùng nhau [ảnh]. Sau buổi xem, căn nào anh/chị thấy bài toán hợp lý nhất ạ?",
-          "placeholders": [
-            "ảnh"
-          ]
+          "placeholders": ["ảnh"]
         }
       ],
       "situations": []
@@ -667,12 +619,7 @@
           "code": "1A",
           "title": "Trả lời câu hỏi giá",
           "text": "Dạ căn [mã căn] giá [giá], đã gồm full nội thất. Theo chính sách The Harbour, vốn để nhận nhà khoảng [số tiền]. Em gửi kèm 2 căn so sánh [bảng].\n\nAnh/chị muốn em đi sâu vào căn nào trước, để mình rà bảng tính chi tiết trong 15 phút ạ?",
-          "placeholders": [
-            "mã căn",
-            "giá",
-            "số tiền",
-            "bảng"
-          ]
+          "placeholders": ["mã căn", "giá", "số tiền", "bảng"]
         }
       ],
       "situations": []
@@ -727,10 +674,7 @@
           "code": "M2",
           "title": "Biến thể: 1PN hay 2PN",
           "text": "Em có hai căn ở hai mức vốn khác nhau [ảnh 1PN] [ảnh 2PN]. Anh/chị thấy căn nào dễ cho thuê hơn ở Quy Nhơn ạ?",
-          "placeholders": [
-            "ảnh 1PN",
-            "ảnh 2PN"
-          ]
+          "placeholders": ["ảnh 1PN", "ảnh 2PN"]
         }
       ],
       "situations": [],
@@ -758,10 +702,7 @@
           "code": "M2",
           "title": "Khi đến mốc",
           "text": "Anh/chị [Tên] ơi, hôm trước anh/chị có nói sẽ xem lại vào khoảng [mốc]. Kế hoạch vốn của anh/chị giờ thế nào rồi ạ?",
-          "placeholders": [
-            "Tên",
-            "mốc"
-          ]
+          "placeholders": ["Tên", "mốc"]
         }
       ],
       "situations": [],
@@ -829,9 +770,7 @@
           "code": "M1",
           "title": "Câu mở đầu",
           "text": "Dạ em [Tên] bên Simona Heights. Em thấy anh/chị vừa xem bảng tính, em gọi 2 phút để giải thích nhanh chỗ nào anh/chị thấy chưa rõ ạ.",
-          "placeholders": [
-            "Tên"
-          ]
+          "placeholders": ["Tên"]
         }
       ],
       "situations": [],
@@ -891,11 +830,7 @@
           "code": "2A",
           "title": "Tin nhắn thoại (nói)",
           "text": "Anh/chị [Tên] ơi, em [Tên] đây ạ. Em tóm tắt nhanh: căn [mã căn], vốn để nhận nhà khoảng [số tiền], phần còn lại trả trong 28 tháng, nhận nhà là cho thuê được ngay vì đã có nội thất. Anh/chị thấy phần nào cần em làm rõ thêm thì nhắn em nhé.",
-          "placeholders": [
-            "Tên",
-            "mã căn",
-            "số tiền"
-          ]
+          "placeholders": ["Tên", "mã căn", "số tiền"]
         },
         {
           "code": "2B",
@@ -975,9 +910,7 @@
           "code": "2D",
           "title": "Nhờ cho ý kiến",
           "text": "Anh/chị [Tên] ơi, em đang làm tài liệu cho nhà đầu tư và muốn hỏi người có kinh nghiệm: theo anh/chị, khi mua căn hộ để cho thuê, điều gì quan trọng nhất mà người mới hay bỏ qua ạ?",
-          "placeholders": [
-            "Tên"
-          ]
+          "placeholders": ["Tên"]
         }
       ],
       "situations": []
@@ -993,11 +926,7 @@
         {
           "code": "T4",
           "text": "Một điểm nhiều nhà đầu tư hay bỏ qua: căn hộ thô thường mất thêm [x tháng] và khoảng [số tiền] để hoàn thiện trước khi cho thuê. Simona Heights bàn giao full nội thất theo danh mục này [link Danh mục bàn giao], nhận nhà là có thể đón khách thuê.\n\nNếu bắt đầu có khách thuê sớm hơn vài tháng, anh/chị sẽ dùng dòng tiền đó cho việc gì ạ?",
-          "placeholders": [
-            "x tháng",
-            "số tiền",
-            "link Danh mục bàn giao"
-          ]
+          "placeholders": ["x tháng", "số tiền", "link Danh mục bàn giao"]
         }
       ],
       "notes": "Điền số tháng và chi phí hoàn thiện ước tính có nguồn.",
@@ -1035,9 +964,7 @@
           "code": "2E",
           "title": "Gợi tò mò (khi có tin thật)",
           "text": "Em vừa có thông tin về [chính sách mới / căn mới mở] có thể làm bài toán của anh/chị thay đổi. Anh/chị tiện nghe 2 phút lúc nào ạ?",
-          "placeholders": [
-            "chính sách mới / căn mới mở"
-          ]
+          "placeholders": ["chính sách mới / căn mới mở"]
         }
       ],
       "situations": [],
@@ -1091,9 +1018,7 @@
         {
           "code": "T5",
           "text": "Em gửi anh/chị ảnh công trường tuần này [ảnh]. Hai tòa đã cất nóc. The Sea dự kiến bàn giao 12/2026, The Harbour dự kiến 05/2027. Đó cũng là mốc anh/chị có thể bắt đầu cho thuê.\n\nVới kế hoạch vốn của anh/chị, mốc bàn giao nào hợp hơn ạ?",
-          "placeholders": [
-            "ảnh"
-          ]
+          "placeholders": ["ảnh"]
         }
       ],
       "situations": [],
@@ -1208,9 +1133,7 @@
         {
           "code": "T6",
           "text": "Với nhà đầu tư, pháp lý quyết định khả năng bán lại. Em gửi anh/chị bộ hồ sơ: giấy phép xây dựng, giấy chứng nhận quyền sử dụng đất, thông báo đủ điều kiện bán hàng [link Pháp lý]. Dự án sở hữu lâu dài.\n\nKhi đánh giá pháp lý một dự án, anh/chị thường kiểm tra kỹ nhất điểm nào ạ?",
-          "placeholders": [
-            "link Pháp lý"
-          ]
+          "placeholders": ["link Pháp lý"]
         }
       ],
       "situations": [],
@@ -1308,9 +1231,7 @@
           "code": "M1",
           "title": "Đề xuất giữ chỗ",
           "text": "Căn [mã căn] anh/chị chọn đang có thêm khách hỏi. Anh/chị muốn em giữ chỗ để mình rà lại bảng tính lần cuối, hay xem thêm một căn thay thế ạ?",
-          "placeholders": [
-            "mã căn"
-          ]
+          "placeholders": ["mã căn"]
         }
       ],
       "notes": "Chỉ nói \"đang có thêm khách hỏi\" khi đúng thực tế.",
@@ -1365,9 +1286,7 @@
         {
           "code": "T13",
           "text": "Anh/chị [Tên] ơi, cảm ơn anh/chị đã dành thời gian tìm hiểu Simona Heights trong tháng qua. Để em gửi thông tin đúng lúc, anh/chị chia sẻ giúp em kế hoạch phân bổ vốn của mình trong vài tháng tới đang như thế nào ạ?",
-          "placeholders": [
-            "Tên"
-          ]
+          "placeholders": ["Tên"]
         }
       ],
       "situations": [],
@@ -1401,9 +1320,7 @@
           "code": "M1",
           "title": "Lời nhắn kèm lời mời",
           "text": "Em chào anh/chị [Tên], em [Tên] bên Simona Heights Quy Nhơn. Em gửi lại lời kết bạn để chia sẻ bảng tính đầu tư căn hộ anh/chị đã quan tâm ạ.",
-          "placeholders": [
-            "Tên"
-          ]
+          "placeholders": ["Tên"]
         }
       ],
       "situations": [],
@@ -1421,10 +1338,7 @@
           "code": "3A",
           "title": "SMS",
           "text": "Chao anh/chi [Ten], em la [Ten] du an Simona Heights Quy Nhon. Em co bang tinh dau tu can ho ven bien muon gui anh/chi. Anh/chi tien nghe may luc nao a? [SDT]",
-          "placeholders": [
-            "Ten",
-            "SDT"
-          ]
+          "placeholders": ["Ten", "SDT"]
         }
       ],
       "situations": [],
@@ -1443,9 +1357,7 @@
           "code": "M1",
           "title": "Câu mở đầu",
           "text": "Dạ em chào anh/chị [Tên], em là [Tên] bên Simona Heights Quy Nhơn. Em có một phương án đầu tư căn hộ ven biển muốn chia sẻ trong 5 phút, anh/chị tiện nghe không ạ?",
-          "placeholders": [
-            "Tên"
-          ]
+          "placeholders": ["Tên"]
         }
       ],
       "situations": [],
@@ -1468,9 +1380,7 @@
           "code": "3B",
           "title": "Tin hình ảnh",
           "text": "[Ảnh: view biển + \"Vốn nhận nhà từ [số tiền] · Trả chậm 28 tháng · Full nội thất\"] Em tóm tắt bài toán căn hộ cho thuê ở Simona Heights trong một ảnh ạ. Anh/chị thấy con số nào đáng chú ý nhất ạ?",
-          "placeholders": [
-            "số tiền"
-          ]
+          "placeholders": ["số tiền"]
         }
       ],
       "situations": [],
@@ -1507,9 +1417,7 @@
           "code": "M1",
           "title": "Tin cập nhật",
           "text": "Em cập nhật nhanh: [tiến độ / chính sách mới]. Anh/chị đang ưu tiên tiêu chí nào nhất khi chọn kênh đầu tư lúc này ạ?",
-          "placeholders": [
-            "tiến độ / chính sách mới"
-          ]
+          "placeholders": ["tiến độ / chính sách mới"]
         }
       ],
       "situations": [],
@@ -1527,10 +1435,7 @@
           "code": "3C",
           "title": "Tin khép lại",
           "text": "Anh/chị [Tên] ơi, em đã thử liên hệ vài lần nhưng chưa gặp được. Em xin phép dừng làm phiền ạ. Khi nào anh/chị cần bảng tính đầu tư căn hộ ven biển Quy Nhơn, em vẫn ở đây: [SĐT]. Chúc anh/chị một tuần nhiều thuận lợi ạ.",
-          "placeholders": [
-            "Tên",
-            "SĐT"
-          ]
+          "placeholders": ["Tên", "SĐT"]
         }
       ],
       "situations": [],

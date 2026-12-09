@@ -63,7 +63,8 @@ export class CareLogWorkflowRef {
   @Prop({ type: String, required: true })
   nodeCode: string;
 }
-const CareLogWorkflowRefSchema = SchemaFactory.createForClass(CareLogWorkflowRef);
+const CareLogWorkflowRefSchema =
+  SchemaFactory.createForClass(CareLogWorkflowRef);
 
 /**
  * Nhật ký chăm sóc (`care_logs`, tài liệu 04 mục 3.5).
