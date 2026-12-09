@@ -188,7 +188,7 @@ export const CareTimeline = ({ careLogs, isFramed = true, isLoading = false, has
               {log.source === 'AGENT_NOTICE' && log.workflowRef && (
                 <Link to={buildCustomerWorkflowPath(customerId, log.workflowRef.nodeCode, log.workflowRef.version)} className="inline-flex items-center gap-1 text-theme-xs font-medium text-brand-500 hover:underline dark:text-brand-400">
                   <Network size={12} aria-hidden="true" />
-                  Xem nút {log.workflowRef.nodeCode} trên sơ đồ
+                  Xem nút {log.workflowRef.nodeCode} trên sơ đồ {log.workflowRef.workflowId}
                 </Link>
               )}
               {log.nextAction && (log.nextAction.suggestion || log.nextAction.dueAt) && (
