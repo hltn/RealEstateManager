@@ -250,7 +250,6 @@ export const UsersSection = () => {
             <div className="min-w-0 space-y-1">
               <p className="text-sm font-medium text-gray-800 dark:text-white/90">
                 {user.displayName}
-                {user.isServiceAccount && <span className={`ml-2 ${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.brand}`}>AI</span>}
               </p>
               <p className="flex flex-wrap items-center gap-1.5 text-theme-xs text-gray-500 dark:text-gray-400">
                 {normalizeRoles(user.roles).map((role) => (

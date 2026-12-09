@@ -364,11 +364,6 @@ const UserManagementScreen: React.FC = () => {
                     >
                       <td className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white">
                         {user.displayName}
-                        {user.isServiceAccount && (
-                          <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
-                            AI
-                          </span>
-                        )}
                         {isSelf && (
                           <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
                             Bạn
@@ -420,7 +415,7 @@ const UserManagementScreen: React.FC = () => {
                           {hasCrmRole(user) && (
                           <button
                             type="button"
-                            onClick={() => navigate(buildUserAiTokensPath(user._id))}
+                            onClick={() => navigate(buildUserAiTokensPath(user._id), { state: { owner: { displayName: user.displayName, email: user.email } } })}
                             aria-label={`Token AI của ${user.displayName}`}
                             className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
                           >

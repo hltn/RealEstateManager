@@ -44,8 +44,6 @@ export interface AdminUser extends CrmUser {
   roles: AccountRole[];
   /** Mọi nhóm; phần tử đầu là nhóm chính. Rỗng nếu không có MANAGER/STAFF. */
   teamIds: string[];
-  /** Tài khoản dịch vụ của AI (không phải nhân viên thật). */
-  isServiceAccount?: boolean;
 }
 
 /** Thành viên của một nhóm (`GET /teams/:id/members`) — không có email. */
@@ -526,7 +524,9 @@ export interface ChangeLog {
   actorRole: UserRole;
   changes: FieldChange[];
   reason?: string;
-  source: 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM';
+  source: 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM' | 'AI';
+  /** Tên token AI đã làm thao tác (chỉ khi source = 'AI'). */
+  agentCredentialName?: string;
   createdAt: string;
 }
 

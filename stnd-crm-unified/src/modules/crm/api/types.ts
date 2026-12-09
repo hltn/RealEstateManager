@@ -407,6 +407,8 @@ export interface HistoryEntry {
   changes: FieldChange[];
   reason?: string;
   source: string;
+  /** Tên token AI đã làm thao tác này; có giá trị = hiện "qua AI: tên token". Vắng khi người dùng tự làm. */
+  agentCredentialName?: string;
   createdAt: string;
 }
 

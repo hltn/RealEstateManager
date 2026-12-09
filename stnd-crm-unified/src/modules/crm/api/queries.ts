@@ -457,6 +457,7 @@ export const listHistories = (state: CrmDataState, actor: CrmActor, customerId: 
       changes: log.changes,
       reason: log.reason,
       source: log.source,
+      agentCredentialName: log.agentCredentialName,
       createdAt: log.createdAt,
     }));
 };

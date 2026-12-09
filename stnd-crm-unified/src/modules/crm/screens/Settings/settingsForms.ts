@@ -382,4 +382,4 @@ export const validateTeam = (draft: TeamDraft): string | null => {
 };
 
 /** Người có thể thêm vào nhóm: đang hoạt động, có Quản lý/Nhân viên và chưa thuộc nhóm. */
-export const listAddableUsers = (users: readonly AdminUser[], teamId: string): AdminUser[] => users.filter((user) => user.isActive && !user.isServiceAccount && hasTeamRole(user.roles) && !user.teamIds.includes(teamId));
+export const listAddableUsers = (users: readonly AdminUser[], teamId: string): AdminUser[] => users.filter((user) => user.isActive && hasTeamRole(user.roles) && !user.teamIds.includes(teamId));
