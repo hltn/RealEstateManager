@@ -14,6 +14,10 @@
       {
         "include": "modules/news-fire-crawl-manager/constants/*.json",
         "outDir": "dist"
+      },
+      {
+        "include": "modules/crm/workflows/assets/*.json",
+        "outDir": "dist"
       }
     ]
   }
