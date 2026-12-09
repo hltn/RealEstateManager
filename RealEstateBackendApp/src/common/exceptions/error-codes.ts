@@ -24,6 +24,10 @@ export enum ErrorCode {
   AGENT_SCOPE_DENIED = 'AGENT_SCOPE_DENIED',
   /** Thêm ở workflow CSKH (W5): chỉ phụ trách chính của khách được bật/tắt theo dõi và chọn workflow (kể cả Quản trị/Quản lý không được). */
   AGENT_CARE_NOT_PRIMARY = 'AGENT_CARE_NOT_PRIMARY',
+  /** Thêm ở workflow CSKH (W6): mã báo cáo hàng loạt cho khách mà người thao tác không phải phụ trách chính (Admin App hiển thị như "bỏ qua"). */
+  NOT_PRIMARY_ASSIGNEE = 'NOT_PRIMARY_ASSIGNEE',
+  /** Thêm ở workflow CSKH (W6): mã báo cáo hàng loạt khi bật theo dõi cho khách chưa có workflow (hiển thị như "bỏ qua"). */
+  NO_WORKFLOW = 'NO_WORKFLOW',
   /** Thêm ở workflow CSKH (W5): token AI không thuộc chủ workflow của khách nên không được ghi bước. */
   AGENT_NOT_WORKFLOW_OWNER = 'AGENT_NOT_WORKFLOW_OWNER',
   // 404

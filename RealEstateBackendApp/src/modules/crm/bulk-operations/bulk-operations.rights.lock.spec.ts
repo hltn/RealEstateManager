@@ -1,8 +1,11 @@
 import { Types } from 'mongoose';
+import { CustomerWorkflowService } from '../workflows/customer-workflow.service';
+import { WorkflowStatus } from '../workflows/workflow.constants';
 import { CareTeamService } from '../care-teams/care-team.service';
 import { ListGroup } from '../catalogs/catalog.enums';
 import {
   buildAccess,
+  chain,
   buildCustomer,
   buildCustomerCreatorOutsideCareTeam,
   buildCustomerWithOtherPrimary,
@@ -90,6 +93,42 @@ const build = (customers: Array<Record<string, unknown>>) => {
     audit as never,
     { cancelForCustomer: jest.fn().mockResolvedValue(undefined) } as never,
   );
+  // Workflow: header của chính người gọi (ownerId theo filter), đã công bố bản 1; tiến độ ghi vào mảng để kiểm.
+  const progressWrites: Array<{ op: string; doc: Record<string, unknown> }> =
+    [];
+  const workflowModel = {
+    findOne: jest.fn(
+      (filter: { _id: Types.ObjectId; ownerId: Types.ObjectId }) =>
+        chain({
+          _id: filter._id,
+          ownerId: filter.ownerId,
+          status: WorkflowStatus.ACTIVE,
+          currentVersion: 1,
+        }),
+    ),
+  };
+  const versionModel = { findOne: jest.fn(() => chain({ startNode: 'N01' })) };
+  const progressModel = {
+    updateOne: jest.fn((filter: Record<string, unknown>) => {
+      progressWrites.push({ op: 'close', doc: filter });
+      return chain({});
+    }),
+    create: jest.fn((docs: Array<Record<string, unknown>>) => {
+      progressWrites.push({ op: 'open', doc: docs[0] });
+      return Promise.resolve(docs);
+    }),
+  };
+  const customerWorkflow = new CustomerWorkflowService(
+    fakeConnection() as never,
+    workflowModel as never,
+    versionModel as never,
+    progressModel as never,
+    {} as never,
+    access as never,
+    repo,
+    audit as never,
+    {} as never,
+  );
   const service = new BulkOperationsService(
     fakeConnection() as never,
     access as never,
@@ -99,8 +138,9 @@ const build = (customers: Array<Record<string, unknown>>) => {
     deletion,
     { consume: jest.fn().mockResolvedValue(undefined) } as never,
     buildUserDirectory().ownerTeam,
+    customerWorkflow,
   );
-  return { service, updates };
+  return { service, updates, progressWrites };
 };
 
 type Harness = ReturnType<typeof build>;
@@ -400,5 +440,138 @@ describe('BulkOperationsService ASSIGN: phân chăm sóc hàng loạt (FR-31 a, 
       bulkAssign(h, 'ADMIN', [customer], 'STAFF_INVITED'),
     ).resolves.toEqual({ succeeded: ids([customer]), failed: [] });
     expect(h.updates).toHaveLength(0);
+  });
+});
+
+// ============================================================================================
+// W6 Gán workflow / bật tắt theo dõi hàng loạt: chỉ PHỤ TRÁCH CHÍNH của từng khách
+// ============================================================================================
+describe('BulkOperationsService ASSIGN_WORKFLOW / SET_AGENT_CARE: chỉ phụ trách chính từng khách (W6)', () => {
+  const WORKFLOW_ID = String(new Types.ObjectId());
+  const agentCareWritten = (h: Harness, index = 0) =>
+    (h.updates[index].update.$set as { agentCare: Record<string, unknown> })
+      .agentCare;
+  const careOn = {
+    enabled: true,
+    workflowId: new Types.ObjectId(),
+    version: 1,
+    autoSend: false,
+  };
+
+  const assignWorkflow = (
+    h: Harness,
+    key: UserKey,
+    customers: Array<{ _id: Types.ObjectId }>,
+  ) =>
+    h.service.run(jwtOf(key), {
+      type: BulkOperationType.ASSIGN_WORKFLOW,
+      customerIds: ids(customers),
+      payload: { workflowId: WORKFLOW_ID },
+    });
+  const setCare = (
+    h: Harness,
+    key: UserKey,
+    customers: Array<{ _id: Types.ObjectId }>,
+    isEnabled: boolean,
+  ) =>
+    h.service.run(jwtOf(key), {
+      type: BulkOperationType.SET_AGENT_CARE,
+      customerIds: ids(customers),
+      payload: { enabled: isEnabled },
+    });
+
+  it('phụ trách chính gán workflow của mình: khách được bật, tiến độ mở ở nút bắt đầu', async () => {
+    const customer = normalCustomer();
+    const h = build([customer]);
+    await expect(
+      assignWorkflow(h, 'STAFF_PRIMARY', [customer]),
+    ).resolves.toEqual({ succeeded: ids([customer]), failed: [] });
+    expect(agentCareWritten(h)).toMatchObject({
+      enabled: true,
+      version: 1,
+      autoSend: false,
+    });
+    expect(h.progressWrites.find((w) => w.op === 'open')?.doc).toMatchObject({
+      currentNode: 'N01',
+      visited: [],
+    });
+  });
+
+  it.each([
+    'ADMIN',
+    'MANAGER_OWNER',
+    'MANAGER_R8',
+    'MANAGER_INCARE',
+    'STAFF_MEMBER',
+    'STAFF_INVITED',
+  ] as UserKey[])(
+    '%s (không phải phụ trách chính; kể cả Quản trị, Quản lý) => failed NOT_PRIMARY_ASSIGNEE, không ghi',
+    async (key) => {
+      const customer = normalCustomer();
+      const h = build([customer]);
+      await expect(assignWorkflow(h, key, [customer])).resolves.toEqual({
+        succeeded: [],
+        failed: [failure(customer, 'NOT_PRIMARY_ASSIGNEE')],
+      });
+      await expect(setCare(h, key, [customer], false)).resolves.toEqual({
+        succeeded: [],
+        failed: [failure(customer, 'NOT_PRIMARY_ASSIGNEE')],
+      });
+      expect(h.updates).toHaveLength(0);
+      expect(h.progressWrites).toHaveLength(0);
+    },
+  );
+
+  it.each(['MANAGER_OUT', 'STAFF_OUT'] as UserKey[])(
+    '%s ngoài phạm vi => CUSTOMER_NOT_FOUND (không lộ khách tồn tại), không ghi',
+    async (key) => {
+      const customer = normalCustomer();
+      const h = build([customer]);
+      await expect(assignWorkflow(h, key, [customer])).resolves.toEqual({
+        succeeded: [],
+        failed: [failure(customer, 'CUSTOMER_NOT_FOUND')],
+      });
+      expect(h.updates).toHaveLength(0);
+    },
+  );
+
+  it('SET_AGENT_CARE bật cho khách chưa có workflow => NO_WORKFLOW (bỏ qua); khách đã có workflow bật được; lô hỗn hợp báo từng khách', async () => {
+    const empty = normalCustomer();
+    const ready = normalCustomer({
+      agentCare: { ...careOn, enabled: false },
+    });
+    const notMine = normalCustomer({
+      primaryAssigneeId: USERS.STAFF_MEMBER.userId,
+    });
+    const h = build([empty, ready, notMine]);
+    await expect(
+      setCare(h, 'STAFF_PRIMARY', [empty, ready, notMine], true),
+    ).resolves.toEqual({
+      succeeded: ids([ready]),
+      failed: [
+        failure(empty, 'NO_WORKFLOW'),
+        failure(notMine, 'NOT_PRIMARY_ASSIGNEE'),
+      ],
+    });
+    expect(h.updates).toHaveLength(1);
+    expect(agentCareWritten(h)).toMatchObject({ enabled: true });
+  });
+
+  it('SET_AGENT_CARE tắt khách đang chạy: đóng tiến độ DISABLED, giữ workflow, tắt tự gửi; khách đã tắt thì không ghi gì', async () => {
+    const running = normalCustomer({
+      agentCare: { ...careOn, autoSend: true },
+    });
+    const off = normalCustomer({ agentCare: { ...careOn, enabled: false } });
+    const h = build([running, off]);
+    await expect(
+      setCare(h, 'STAFF_PRIMARY', [running, off], false),
+    ).resolves.toEqual({ succeeded: ids([running, off]), failed: [] });
+    expect(h.updates).toHaveLength(1);
+    expect(agentCareWritten(h)).toMatchObject({
+      enabled: false,
+      version: 1,
+      autoSend: false,
+    });
+    expect(h.progressWrites).toHaveLength(1);
   });
 });

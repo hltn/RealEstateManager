@@ -335,6 +335,52 @@ export class CustomerWorkflowService {
     return customer;
   }
 
+  /**
+   * Kiểm workflow có gán cho khách được không: chưa lưu trữ (trừ khi khách đang dùng chính nó) và đã có bản công bố.
+   * Tách ra để thao tác hàng loạt kiểm MỘT lần cho cả lô thay vì lặp lỗi giống hệt ở từng khách.
+   */
+  private assertAssignable(
+    header: { status: WorkflowStatus; currentVersion?: number | null },
+    isCurrent: boolean,
+  ): void {
+    if (header.status === WorkflowStatus.ARCHIVED && !isCurrent) {
+      throw new BusinessException(
+        ErrorCode.WORKFLOW_ARCHIVED,
+        'Workflow đã lưu trữ, không gán cho khách được',
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (header.currentVersion === null || header.currentVersion === undefined) {
+      throw new BusinessException(
+        ErrorCode.WORKFLOW_NOT_PUBLISHED,
+        'Workflow chưa có bản công bố. Hãy công bố trước khi gán cho khách',
+        HttpStatus.CONFLICT,
+      );
+    }
+  }
+
+  /**
+   * Kiểm một lần cho cả lô (hàng loạt): workflow phải là của người gọi và gán được. Không đạt thì lỗi cho cả lô,
+   * không để 200 khách cùng báo một lỗi.
+   */
+  async assertOwnAssignableWorkflow(
+    ctx: AccessContext,
+    workflowId: string,
+  ): Promise<void> {
+    const header = await this.workflowModel
+      .findOne({ _id: oid(workflowId), ownerId: ctx.actor.userId })
+      .lean()
+      .exec();
+    if (!header) {
+      throw new BusinessException(
+        ErrorCode.WORKFLOW_NOT_FOUND,
+        'Không tìm thấy workflow',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    this.assertAssignable(header, false);
+  }
+
   /** Workflow của người gọi, hoặc 404 (không phân biệt "không có" với "của người khác"). */
   private async findOwnedHeader(
     ownerId: Types.ObjectId,
@@ -384,26 +430,7 @@ export class CustomerWorkflowService {
         );
         const chosenId = String(chosen._id);
         // Workflow đã lưu trữ chỉ được giữ nếu chính là workflow khách đang dùng.
-        if (
-          chosen.status === WorkflowStatus.ARCHIVED &&
-          chosenId !== care.workflowId
-        ) {
-          throw new BusinessException(
-            ErrorCode.WORKFLOW_ARCHIVED,
-            'Workflow đã lưu trữ, không gán cho khách được',
-            HttpStatus.CONFLICT,
-          );
-        }
-        if (
-          chosen.currentVersion === null ||
-          chosen.currentVersion === undefined
-        ) {
-          throw new BusinessException(
-            ErrorCode.WORKFLOW_NOT_PUBLISHED,
-            'Workflow chưa có bản công bố. Hãy công bố trước khi gán cho khách',
-            HttpStatus.CONFLICT,
-          );
-        }
+        this.assertAssignable(chosen, chosenId === care.workflowId);
         if (chosenId !== care.workflowId) {
           workflowId = chosenId;
           version = chosen.currentVersion;

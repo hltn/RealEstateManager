@@ -21,6 +21,7 @@ import {
 import { CustomerStatusChangeService } from '../customers/customer-status-change.service';
 import { CustomerDeletionService } from '../customers/customer-deletion.service';
 import { CustomerOwnerTeamService } from '../customers/customer-owner-team.service';
+import { CustomerWorkflowService } from '../workflows/customer-workflow.service';
 import { BulkTaggingService } from './bulk-tagging.service';
 import {
   BulkOperationDto,
@@ -71,6 +72,7 @@ export class BulkOperationsService {
     private readonly deletion: CustomerDeletionService,
     private readonly rateLimit: CrmRateLimitService,
     private readonly ownerTeam: CustomerOwnerTeamService,
+    private readonly customerWorkflow: CustomerWorkflowService,
   ) {}
 
   async run(
@@ -137,6 +139,10 @@ export class BulkOperationsService {
         return this.buildAssign(ctx, payload, source);
       case BulkOperationType.DELETE:
         return this.buildDelete(ctx, payload, source);
+      case BulkOperationType.ASSIGN_WORKFLOW:
+        return this.buildAssignWorkflow(ctx, payload, source);
+      case BulkOperationType.SET_AGENT_CARE:
+        return this.buildSetAgentCare(ctx, payload, source);
       default:
         return this.buildTagging(ctx, dto, source);
     }
@@ -238,5 +244,91 @@ export class BulkOperationsService {
         },
         session,
       );
+  }
+
+  /**
+   * ASSIGN_WORKFLOW (W6): gán workflow của CHÍNH người thao tác và bật theo dõi. Workflow kiểm một lần cho cả lô
+   * (không phải của mình/đã lưu trữ/chưa công bố thì lỗi cả lô). Quyền kiểm RIÊNG từng khách: ai không phải phụ
+   * trách chính của khách đó thì khách đó vào `failed[]` với `NOT_PRIMARY_ASSIGNEE`, kể cả Quản trị và Quản lý.
+   */
+  private async buildAssignWorkflow(
+    ctx: AccessContext,
+    payload: BulkOperationPayloadDto,
+    source: CrmAuditSource,
+  ) {
+    if (!payload.workflowId) {
+      throw validationFailed('ASSIGN_WORKFLOW cần payload.workflowId', {
+        field: 'payload.workflowId',
+      });
+    }
+    const { workflowId } = payload;
+    await this.customerWorkflow.assertOwnAssignableWorkflow(ctx, workflowId);
+    return (customerId: string, session: ClientSession) =>
+      this.applyAgentCare(
+        ctx,
+        customerId,
+        { workflowId, enabled: true },
+        source,
+        session,
+      );
+  }
+
+  /**
+   * SET_AGENT_CARE (W6): bật/tắt theo dõi. Bật cho khách chưa có workflow thì khách đó báo `NO_WORKFLOW` (bỏ qua,
+   * không tự chọn workflow thay người dùng). Tắt luôn được. Quyền phụ trách chính kiểm riêng từng khách.
+   */
+  private buildSetAgentCare(
+    ctx: AccessContext,
+    payload: BulkOperationPayloadDto,
+    source: CrmAuditSource,
+  ) {
+    if (typeof payload.enabled !== 'boolean') {
+      throw validationFailed('SET_AGENT_CARE cần payload.enabled', {
+        field: 'payload.enabled',
+      });
+    }
+    const isEnabled = payload.enabled;
+    return (customerId: string, session: ClientSession) =>
+      this.applyAgentCare(
+        ctx,
+        customerId,
+        { enabled: isEnabled },
+        source,
+        session,
+      );
+  }
+
+  /** Một khách: dịch mã lỗi của thao tác đơn lẻ sang mã báo cáo hàng loạt mà Admin App hiển thị như "bỏ qua". */
+  private async applyAgentCare(
+    ctx: AccessContext,
+    customerId: string,
+    input: { enabled: boolean; workflowId?: string },
+    source: CrmAuditSource,
+    session: ClientSession,
+  ): Promise<void> {
+    try {
+      await this.customerWorkflow.applyAgentCareInSession(
+        ctx,
+        customerId,
+        input,
+        source,
+        session,
+      );
+    } catch (error) {
+      if (error instanceof BusinessException) {
+        const skipCode = {
+          [ErrorCode.AGENT_CARE_NOT_PRIMARY]: ErrorCode.NOT_PRIMARY_ASSIGNEE,
+          [ErrorCode.WORKFLOW_REQUIRED]: ErrorCode.NO_WORKFLOW,
+        }[String(error.errorCode)];
+        if (skipCode) {
+          throw new BusinessException(
+            skipCode,
+            error.message,
+            error.getStatus(),
+          );
+        }
+      }
+      throw error;
+    }
   }
 }

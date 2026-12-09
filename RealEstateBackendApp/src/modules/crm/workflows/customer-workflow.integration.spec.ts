@@ -740,4 +740,117 @@ describe('Workflow trên một khách: bật/tắt theo dõi, lọc, đổi ph�
       expect(await auditRows(customerId, 'AGENT_CARE_CHANGED')).toHaveLength(0);
     });
   });
+
+  describe('W6: gán workflow / bật tắt theo dõi hàng loạt', () => {
+    const bulk = (
+      token: string,
+      type: string,
+      customerIds: string[],
+      payload: object,
+    ) =>
+      send('POST', '/crm/customer-bulk-operations', token, {
+        payload: { type, customerIds, payload },
+        headers: { 'x-idempotency-key': randomUUID() },
+      });
+    let mine1: string;
+    let mine2: string;
+    let others: string;
+
+    beforeAll(async () => {
+      mine1 = await createCustomer('lan', 'Bulk W6 một', '0913200001');
+      mine2 = await createCustomer('lan', 'Bulk W6 hai', '0913200002');
+      others = await createCustomer('minh', 'Bulk W6 của Minh', '0913200003', [
+        'lan',
+      ]);
+    });
+
+    it('ASSIGN_WORKFLOW: khách mình chăm chính được gán và bật, khách người khác báo NOT_PRIMARY_ASSIGNEE (HTTP 200)', async () => {
+      const res = await bulk(
+        tokens.lan,
+        'ASSIGN_WORKFLOW',
+        [mine1, mine2, others],
+        {
+          workflowId: lanWorkflow,
+        },
+      );
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({
+        succeeded: [mine1, mine2],
+        failed: [{ customerId: others, errorCode: 'NOT_PRIMARY_ASSIGNEE' }],
+      });
+      for (const id of [mine1, mine2]) {
+        const state = await view(tokens.lan, id);
+        expect(state.body.data.agentCare).toMatchObject({
+          enabled: true,
+          workflowId: lanWorkflow,
+          autoSend: false,
+        });
+        const rows = await progressRows(id);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ currentNode: 'N01', endedAt: null });
+        expect(await auditRows(id, 'AGENT_CARE_CHANGED')).toHaveLength(1);
+      }
+      expect(await progressRows(others)).toHaveLength(0);
+    });
+
+    it('workflow của người khác hoặc chưa công bố: lỗi cả lô, không khách nào bị đụng', async () => {
+      const foreign = await bulk(tokens.lan, 'ASSIGN_WORKFLOW', [mine1], {
+        workflowId: minhWorkflow,
+      });
+      expect([foreign.status, foreign.body.errorCode]).toEqual([
+        404,
+        'WORKFLOW_NOT_FOUND',
+      ]);
+      const draft = await createWorkflow('lan', `Nháp W6 ${RUN_ID}`, false);
+      const unpublished = await bulk(tokens.lan, 'ASSIGN_WORKFLOW', [mine1], {
+        workflowId: draft,
+      });
+      expect([unpublished.status, unpublished.body.errorCode]).toEqual([
+        409,
+        'WORKFLOW_NOT_PUBLISHED',
+      ]);
+      expect(await progressRows(mine1)).toHaveLength(1);
+    });
+
+    it('SET_AGENT_CARE tắt: đóng tiến độ DISABLED; bật lại khách có workflow; bật khách chưa có workflow báo NO_WORKFLOW', async () => {
+      const empty = await createCustomer('lan', 'Bulk W6 trống', '0913200004');
+      const off = await bulk(tokens.lan, 'SET_AGENT_CARE', [mine1, mine2], {
+        enabled: false,
+      });
+      expect(off.body.data).toEqual({ succeeded: [mine1, mine2], failed: [] });
+      const rows = await progressRows(mine1);
+      expect(rows[0]).toMatchObject({ endedReason: 'DISABLED' });
+
+      const on = await bulk(
+        tokens.lan,
+        'SET_AGENT_CARE',
+        [mine1, empty, others],
+        { enabled: true },
+      );
+      expect(on.body.data).toEqual({
+        succeeded: [mine1],
+        failed: [
+          { customerId: empty, errorCode: 'NO_WORKFLOW' },
+          { customerId: others, errorCode: 'NOT_PRIMARY_ASSIGNEE' },
+        ],
+      });
+      expect(
+        (await progressRows(mine1)).filter((r) => !r.endedAt),
+      ).toHaveLength(1);
+    });
+
+    it('Quản trị không phải phụ trách chính nên cũng bị bỏ qua; payload thiếu: 400', async () => {
+      const res = await bulk(tokens.admin, 'SET_AGENT_CARE', [mine1], {
+        enabled: false,
+      });
+      expect(res.body.data.failed).toEqual([
+        { customerId: mine1, errorCode: 'NOT_PRIMARY_ASSIGNEE' },
+      ]);
+      const missing = await bulk(tokens.lan, 'ASSIGN_WORKFLOW', [mine1], {});
+      expect([missing.status, missing.body.errorCode]).toEqual([
+        400,
+        'VALIDATION_FAILED',
+      ]);
+    });
+  });
 });
