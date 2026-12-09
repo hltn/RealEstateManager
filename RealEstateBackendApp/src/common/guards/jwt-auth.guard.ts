@@ -88,8 +88,8 @@ export class JwtAuthGuard implements CanActivate {
       }
       // Audit/nhật ký ghi được "AI nào (tên token nào) làm thay chủ" mà không phải truyền qua từng service.
       const context = requestContextStorage.getStore();
-      if (context) {
-        context.agentCredentialId = String(payload.agentCredentialId);
+      if (context && typeof payload.agentCredentialId === 'string') {
+        context.agentCredentialId = payload.agentCredentialId;
         context.agentCredentialName =
           typeof payload.agentCredentialName === 'string'
             ? payload.agentCredentialName
