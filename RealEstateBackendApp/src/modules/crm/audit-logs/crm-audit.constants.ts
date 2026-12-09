@@ -99,7 +99,13 @@ export enum CrmAuditAction {
   // --- MCP bước 1: Agent credential (audit KHÔNG chứa token/hash) ---
   AGENT_CREDENTIAL_CREATED = 'AGENT_CREDENTIAL_CREATED',
   AGENT_CREDENTIAL_ROTATED = 'AGENT_CREDENTIAL_ROTATED',
+  /** Chỉ còn để đọc log cũ: mô hình token theo tài khoản dùng DISABLED/DELETED thay cho thu hồi một chiều. */
   AGENT_CREDENTIAL_REVOKED = 'AGENT_CREDENTIAL_REVOKED',
+  // --- Token AI theo tài khoản (kế hoạch 02 mục 3.4): audit KHÔNG chứa token/hash ---
+  AGENT_CREDENTIAL_UPDATED = 'AGENT_CREDENTIAL_UPDATED',
+  AGENT_CREDENTIAL_ENABLED = 'AGENT_CREDENTIAL_ENABLED',
+  AGENT_CREDENTIAL_DISABLED = 'AGENT_CREDENTIAL_DISABLED',
+  AGENT_CREDENTIAL_DELETED = 'AGENT_CREDENTIAL_DELETED',
   // --- MCP Giai đoạn 1: nhắc việc do AI tạo (audit chỉ ghi id người nhận, giờ nhắc, nội dung nhắc; không có SĐT/CCCD) ---
   REMINDER_CREATED = 'REMINDER_CREATED',
 }

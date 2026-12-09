@@ -24,6 +24,8 @@ export enum ErrorCode {
   AGENT_SCOPE_DENIED = 'AGENT_SCOPE_DENIED',
   // 404
   CUSTOMER_NOT_FOUND = 'CUSTOMER_NOT_FOUND',
+  /** Thêm ở token AI theo tài khoản: không có token này của chủ (hoặc token của người khác: cố ý không phân biệt để không dò được). */
+  AGENT_CREDENTIAL_NOT_FOUND = 'AGENT_CREDENTIAL_NOT_FOUND',
   RESOURCE_NOT_FOUND = 'RESOURCE_NOT_FOUND',
   // 409
   /** Thêm ở v1.0.5 (FR-11): phụ trách chính bị khóa, không gỡ/đổi được (kể cả Quản trị/Quản lý). */
@@ -56,6 +58,12 @@ export enum ErrorCode {
   TEAM_CODE_DUPLICATED = 'TEAM_CODE_DUPLICATED',
   /** Thêm ở MCP bước 1: xoay vòng token của credential đã thu hồi. */
   AGENT_CREDENTIAL_REVOKED = 'AGENT_CREDENTIAL_REVOKED',
+  /** Thêm ở token AI theo tài khoản: một tài khoản có tối đa 10 token chưa xóa. */
+  AGENT_CREDENTIAL_LIMIT_EXCEEDED = 'AGENT_CREDENTIAL_LIMIT_EXCEEDED',
+  /** Thêm ở token AI theo tài khoản: tên token đã có trong cùng chủ (không phân biệt hoa/thường). */
+  AGENT_CREDENTIAL_NAME_TAKEN = 'AGENT_CREDENTIAL_NAME_TAKEN',
+  /** Thêm ở token AI theo tài khoản: chủ token bị khóa hoặc không có vai trò CRM nên không cấp được token. */
+  AGENT_CREDENTIAL_OWNER_INVALID = 'AGENT_CREDENTIAL_OWNER_INVALID',
   IMPORT_NOT_VALIDATED = 'IMPORT_NOT_VALIDATED',
   /** Thêm ở M5: chuyển trạng thái lịch hẹn không hợp lệ (vd sửa lịch đã hoàn thành/hủy, DONE -> CANCELED). */
   APPOINTMENT_STATUS_INVALID = 'APPOINTMENT_STATUS_INVALID',

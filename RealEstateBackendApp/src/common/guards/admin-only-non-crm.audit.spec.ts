@@ -12,8 +12,8 @@ import {
   MODULE_METADATA,
   PATH_METADATA,
 } from '@nestjs/common/constants';
-import { AgentCredentialsController } from '../../modules/agent-credentials/agent-credentials.controller';
 import { AgentCredentialsModule } from '../../modules/agent-credentials/agent-credentials.module';
+import { AdminAgentTokensController } from '../../modules/agent-credentials/agent-tokens.controllers';
 import { ExternalLogController } from '../../modules/external-log/controllers/external-log.controller';
 import { ExternalLogModule } from '../../modules/external-log/external-log.module';
 import { KnowledgeArticlesController } from '../../modules/knowledge-articles/knowledge-articles.controller';
@@ -61,7 +61,7 @@ describe('FR-21 — route ADMIN-only ngoài CRM đọc role từ DB (@AdminOnly)
     ['KnowledgeArticlesController', KnowledgeArticlesController],
     ['ExternalLogController', ExternalLogController],
     ['SettingsController', SettingsController],
-    ['AgentCredentialsController', AgentCredentialsController],
+    ['AdminAgentTokensController', AdminAgentTokensController],
   ])('%s: mọi handler là ADMIN-only', (_label, controller) => {
     const handlers = handlersOf(controller as unknown as ControllerClass);
 
@@ -150,7 +150,7 @@ describe('FR-21 — route ADMIN-only ngoài CRM đọc role từ DB (@AdminOnly)
       'external-log/controllers/external-log.controller.ts',
       'news-fire-crawl-manager/news-fire-crawl-manager.controller.ts',
       'settings/settings.controller.ts',
-      'agent-credentials/agent-credentials.controller.ts',
+      'agent-credentials/agent-tokens.controllers.ts',
     ];
     for (const file of files) {
       const source = fs

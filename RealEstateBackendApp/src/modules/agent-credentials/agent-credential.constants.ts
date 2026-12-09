@@ -7,10 +7,18 @@ export enum AgentScope {
   PROPOSE = 'PROPOSE',
 }
 
+/**
+ * Trạng thái bật/tắt của token (đảo ngược được). `REVOKED` là giá trị của mô hình cũ (thu hồi một chiều): chỉ còn để
+ * đọc bản ghi cũ, không có đường nào ghi giá trị này nữa.
+ */
 export enum AgentCredentialStatus {
   ACTIVE = 'ACTIVE',
+  DISABLED = 'DISABLED',
   REVOKED = 'REVOKED',
 }
+
+/** Số token chưa xóa tối đa của một tài khoản (quyết định 2026-12-04, kế hoạch 02 mục 6). */
+export const MAX_AGENT_CREDENTIALS_PER_OWNER = 10;
 
 const TOKEN_PREFIX = 'rem_';
 /** Độ dài phần hiển thị (gồm `rem_`): đủ để Admin nhận ra credential, không đủ để đoán token. */

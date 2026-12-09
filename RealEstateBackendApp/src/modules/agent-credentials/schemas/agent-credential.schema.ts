@@ -6,11 +6,13 @@ import {
 } from '../agent-credential.constants';
 
 /**
- * Thông tin xác thực của một AI harness (Dify, Claude Code...). Mỗi credential gắn với đúng một user dịch vụ,
- * nên vai trò và phạm vi nhóm do hệ thống phân quyền hiện có quyết định.
+ * Token của một AI harness (Dify, Claude Code...) THUỘC VỀ một tài khoản (`ownerId`). Khi AI đổi token lấy JWT,
+ * JWT mang danh tính và role hiện tại của chủ; `scopes` chỉ thu hẹp thêm, không bao giờ nới quá quyền chủ.
  *
  * - `tokenHash` select:false + unique: token thô không bao giờ lưu, chỉ nạp khi đổi token.
- * - Không xóa: thu hồi chỉ đổi `status`/`revokedAt` để giữ dấu vết.
+ * - Bật/tắt đổi `status` (ACTIVE/DISABLED); xóa là xóa mềm (`deletedAt`) để giữ dấu vết audit.
+ * - Tương thích ngược: bản ghi của mô hình cũ không có `ownerId` (null) và còn `serviceUserId`; chúng không bao giờ
+ *   khớp truy vấn theo chủ nên tự ngưng dùng, script `007_retire_legacy_agent_credentials` đánh dấu xóa mềm chúng.
  */
 @Schema({ collection: 'agent_credentials', timestamps: true })
 export class AgentCredential {
@@ -20,8 +22,13 @@ export class AgentCredential {
   @Prop({ type: String, default: '' })
   description: string;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true, index: true })
-  serviceUserId: Types.ObjectId;
+  /** Chủ token = danh tính khi AI chạy. Null chỉ ở bản ghi mô hình cũ. */
+  @Prop({ type: Types.ObjectId, ref: 'User', default: null })
+  ownerId: Types.ObjectId | null;
+
+  /** Lịch sử của mô hình "user dịch vụ riêng": không dùng nữa, bỏ ở bước dọn cuối (kế hoạch 02, D3). */
+  @Prop({ type: Types.ObjectId, ref: 'User', default: null })
+  serviceUserId: Types.ObjectId | null;
 
   @Prop({ type: String, required: true, unique: true, select: false })
   tokenHash: string;
@@ -47,8 +54,13 @@ export class AgentCredential {
   @Prop({ type: Date, default: null })
   expiresAt: Date | null;
 
+  /** Chỉ của mô hình cũ (thu hồi một chiều); luồng mới không ghi. */
   @Prop({ type: Date, default: null })
   revokedAt: Date | null;
+
+  /** Xóa mềm: khác null thì token không còn trong danh sách, không đổi được và không tính vào giới hạn 10 token. */
+  @Prop({ type: Date, default: null })
+  deletedAt: Date | null;
 
   @Prop({ type: Date, default: null })
   lastUsedAt: Date | null;
@@ -59,7 +71,7 @@ export class AgentCredential {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   createdBy: Types.ObjectId;
 
-  /** Giới hạn gọi/phút riêng từng AI. Mới chỉ để ghi nhận, backend chưa áp dụng. */
+  /** Giới hạn gọi/phút riêng từng token. Mới chỉ để ghi nhận, backend chưa áp dụng. */
   @Prop({ type: Number, default: null })
   rateLimit: number | null;
 
@@ -71,3 +83,6 @@ export type AgentCredentialDocument = HydratedDocument<AgentCredential>;
 
 export const AgentCredentialSchema =
   SchemaFactory.createForClass(AgentCredential);
+
+// Danh sách và đếm giới hạn 10 token của một chủ (luôn lọc theo chủ và chưa xóa).
+AgentCredentialSchema.index({ ownerId: 1, deletedAt: 1 });

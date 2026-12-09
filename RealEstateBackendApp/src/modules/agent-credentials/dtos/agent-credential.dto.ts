@@ -1,32 +1,30 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsDateString,
   IsEnum,
-  IsIn,
   IsInt,
-  IsMongoId,
   IsOptional,
   IsString,
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { Trim } from '../../../common/decorators/trim.decorator';
-import { UserRole } from '../../../common/enums/user-role.enum';
 import {
   AgentCredentialStatus,
   AgentScope,
 } from '../agent-credential.constants';
 
-/** Vai trò cho phép của user dịch vụ: không bao giờ ADMIN. */
-export const AGENT_SERVICE_ROLES = [UserRole.STAFF, UserRole.MANAGER] as const;
-
 export class CreateAgentCredentialDto {
-  @ApiProperty({ example: 'Dify chăm sóc', maxLength: 100 })
+  @ApiProperty({
+    example: 'Dify chăm sóc',
+    maxLength: 100,
+    description: 'Không trùng tên (không phân biệt hoa/thường) trong cùng chủ',
+  })
   @Trim()
   @IsString()
   @MinLength(1)
@@ -41,43 +39,17 @@ export class CreateAgentCredentialDto {
   description?: string;
 
   @ApiProperty({
-    example: 'Trợ lý AI - Dify',
-    description:
-      'Tên hiển thị của user dịch vụ; được chép vào nhật ký/audit lúc ghi nên đặt đúng từ đầu',
-  })
-  @Trim()
-  @IsString()
-  @MinLength(2)
-  @MaxLength(50)
-  serviceUserDisplayName: string;
-
-  @ApiProperty({ enum: AGENT_SERVICE_ROLES, example: UserRole.STAFF })
-  @IsIn(AGENT_SERVICE_ROLES)
-  role: UserRole.STAFF | UserRole.MANAGER;
-
-  @ApiPropertyOptional({
-    type: [String],
-    description:
-      'Nhóm của user dịch vụ (quyết định phạm vi khách như nhân viên thật)',
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(20)
-  @ArrayUnique()
-  @IsMongoId({ each: true })
-  teamIds?: string[];
-
-  @ApiPropertyOptional({
     enum: AgentScope,
     isArray: true,
-    default: [AgentScope.READ],
+    example: [AgentScope.READ],
+    description:
+      'Chỉ THU HẸP quyền của chủ token, không bao giờ nới quá quyền của chủ',
   })
-  @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
   @ArrayUnique()
   @IsEnum(AgentScope, { each: true })
-  scopes?: AgentScope[];
+  scopes: AgentScope[];
 
   @ApiPropertyOptional({
     description: 'ISO 8601, phải ở tương lai; bỏ trống = không hết hạn',
@@ -93,36 +65,70 @@ export class CreateAgentCredentialDto {
   rateLimit?: number;
 }
 
-/** Tóm tắt user dịch vụ để màn quản lý hiện vai trò/nhóm mà không gọi thêm API. */
-export class AgentCredentialServiceUserDto {
-  @ApiProperty() displayName: string;
-  @ApiProperty({ enum: UserRole }) role: UserRole;
-  @ApiProperty({
-    type: 'array',
-    items: {
-      type: 'object',
-      properties: { id: { type: 'string' }, name: { type: 'string' } },
-    },
+/**
+ * Sửa một phần: trường vắng = giữ nguyên. `expiresAt: null` = bỏ hạn dùng. Đổi token (xoay vòng) và bật/tắt
+ * có endpoint riêng, không đi qua đây.
+ */
+export class UpdateAgentCredentialDto {
+  @ApiPropertyOptional({ maxLength: 100 })
+  @ValidateIf((o: UpdateAgentCredentialDto) => o.name !== undefined)
+  @Trim()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  name?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @MaxLength(500)
+  description?: string;
+
+  @ApiPropertyOptional({ enum: AgentScope, isArray: true })
+  @ValidateIf((o: UpdateAgentCredentialDto) => o.scopes !== undefined)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsEnum(AgentScope, { each: true })
+  scopes?: AgentScope[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'ISO 8601 ở tương lai; null = bỏ hạn dùng',
   })
-  teams: Array<{ id: string; name: string }>;
+  @IsOptional()
+  @IsDateString()
+  expiresAt?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Giới hạn gọi/phút; null = bỏ giới hạn',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  rateLimit?: number | null;
 }
 
 /** Hình dạng trả ra API: KHÔNG có `tokenHash`; `token` chỉ có trong response tạo/xoay vòng. */
 export class AgentCredentialResponseDto {
   @ApiProperty() _id: string;
+  @ApiProperty({ description: 'Chủ token = danh tính khi AI chạy' })
+  ownerId: string;
   @ApiProperty() name: string;
   @ApiProperty() description: string;
-  @ApiProperty() serviceUserId: string;
-  @ApiProperty({ type: AgentCredentialServiceUserDto, nullable: true })
-  serviceUser: AgentCredentialServiceUserDto | null;
   @ApiProperty({ example: 'rem_ab12' }) tokenPrefix: string;
   @ApiProperty({ enum: AgentScope, isArray: true }) scopes: AgentScope[];
-  @ApiProperty({ enum: AgentCredentialStatus }) status: AgentCredentialStatus;
+  @ApiProperty({
+    enum: [AgentCredentialStatus.ACTIVE, AgentCredentialStatus.DISABLED],
+  })
+  status: AgentCredentialStatus.ACTIVE | AgentCredentialStatus.DISABLED;
   @ApiProperty({ nullable: true }) expiresAt: Date | null;
-  @ApiProperty({ nullable: true }) revokedAt: Date | null;
   @ApiProperty({ nullable: true }) lastUsedAt: Date | null;
   @ApiProperty({ nullable: true }) lastUsedIp: string | null;
-  @ApiProperty() createdBy: string;
+  @ApiProperty({ description: 'Người tạo (có thể là Admin tạo hộ chủ)' })
+  createdBy: string;
   @ApiProperty({ nullable: true }) rateLimit: number | null;
   @ApiProperty() createdAt: Date;
 }
