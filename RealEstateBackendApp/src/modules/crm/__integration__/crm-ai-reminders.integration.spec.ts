@@ -1,9 +1,11 @@
 /**
  * INTEGRATION — `POST /crm/reminders` (MCP Giai đoạn 1: AI chỉ NHẮC nhân viên) qua AuthModule + AgentCredentialsModule +
- * CrmModule THẬT (guard toàn cục, bảng scope, ValidationPipe, GlobalExceptionFilter) trên MongoDB Replica Set thật
+ * CrmModule THẬT. Token AI THUỘC VỀ tài khoản (kế hoạch 02): AI chạy bằng danh tính của chủ token nên người tạo nhắc và
+ * actor audit là CHỦ, kèm id/tên token trong audit; không còn "user dịch vụ" riêng. (guard toàn cục, bảng scope, ValidationPipe, GlobalExceptionFilter) trên MongoDB Replica Set thật
  * (in-memory) và Redis THẬT (idempotency + rate limit; `docker compose -f docker-compose.dev.yml up -d --wait`, key có
  * tiền tố riêng mỗi lần chạy). Chạy cả đường gửi: `ReminderDispatchService` -> `NotificationDispatcher` -> `notifications`.
- * Cookie plugin bị giả lập (không chạy được dưới Jest CJS) như agent-credentials.integration.spec.
+ * Cookie plugin bị giả lập (không chạy được dưới Jest CJS) như agent-credentials.integration.spec; RequestContext (nguồn của
+ * requestId/ip/token AI trong audit) được dựng bằng hook vì spec không đi qua middleware của AppModule.
  * Lưu ý: đổi token bị Throttle cố định 20 lần/phút/IP nên spec giữ tổng số lần đổi dưới mức đó.
  */
 import { randomUUID } from 'crypto';
@@ -19,6 +21,7 @@ import * as argon2 from 'argon2';
 import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { Connection, Types } from 'mongoose';
 import { GlobalExceptionFilter } from '../../../common/filters/global-exception.filter';
+import { requestContextStorage } from '../../../common/services/request-context.service';
 import { createMemoryReplSet } from '../../../shared/database/memory-replset.fixture';
 import { FeatureFlagModule } from '../../../shared/feature-flags/feature-flag.module';
 import { AgentCredentialsModule } from '../../agent-credentials/agent-credentials.module';
@@ -32,7 +35,8 @@ jest.setTimeout(240_000);
 
 const PASSWORD = 'Start@123456';
 const RUN_ID = randomUUID().slice(0, 8);
-const AI_NAME = 'Trợ lý AI - Nhắc việc';
+/** Tên hiển thị `insertUser` đặt cho Admin chủ token: người tạo nhắc phải là CHỦ, không phải một user dịch vụ. */
+const ADMIN_NAME = 'User admin@rem.test';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () => {
@@ -42,7 +46,12 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
   const ids: Record<string, string> = {};
   const tokens: Record<string, string> = {};
   let customerId: string;
-  let agent: { propose: string; serviceUserId: string; credentialId: string };
+  let agent: {
+    propose: string;
+    ownerId: string;
+    credentialId: string;
+    name: string;
+  };
 
   const send = async (
     method: 'GET' | 'POST',
@@ -96,39 +105,31 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
     return JSON.parse(res.body).accessToken as string;
   };
 
-  /** Tạo credential, mời user dịch vụ vào nhóm chăm sóc của khách (để thấy khách), đổi token thật, trả JWT agent. */
-  const agentJwt = async (
-    scopes: string[],
-    joinCustomer: boolean | string = true,
-  ) => {
-    const created = await send('POST', '/agent-credentials', tokens.admin, {
-      name: `Scope ${scopes.join('+')} ${randomUUID().slice(0, 4)}`,
-      serviceUserDisplayName: AI_NAME,
-      role: 'STAFF',
-      scopes,
-    });
+  /**
+   * Chủ (mặc định Admin, thấy mọi khách) tự tạo token qua `/me/agent-tokens`, rồi đổi token thật lấy JWT agent. JWT mang
+   * danh tính + role của CHỦ; `scopes` chỉ thu hẹp thêm. Mỗi chủ tối đa 10 token nên spec chia chủ khi cần.
+   */
+  const agentJwt = async (scopes: string[], ownerKey = 'admin') => {
+    const name = `Scope ${scopes.join('+')} ${randomUUID().slice(0, 4)}`;
+    const created = await send(
+      'POST',
+      '/me/agent-tokens',
+      tokens[ownerKey],
+      { name, scopes },
+      { 'x-idempotency-key': randomUUID() },
+    );
     expect(created.status).toBe(201);
-    const { serviceUserId, _id: credentialId, token } = created.body.data;
-    if (joinCustomer) {
-      // Mỗi khách chỉ có tối đa 10 thành viên phụ nên ca nào cần thêm agent thì truyền id khách riêng.
-      const target =
-        typeof joinCustomer === 'string' ? joinCustomer : customerId;
-      const invite = await send(
-        'POST',
-        `/crm/customers/${target}/care-team/members`,
-        tokens.admin,
-        { userIds: [serviceUserId] },
-      );
-      expect(invite.status).toBe(201);
-    }
+    const { ownerId, _id: credentialId, token } = created.body.data;
+    expect(ownerId).toBe(ids[ownerKey]);
     const exchanged = await send('POST', '/auth/agent-tokens/exchange', null, {
       token,
     });
     expect(exchanged.status).toBe(201);
     return {
       propose: exchanged.body.accessToken as string,
-      serviceUserId: serviceUserId as string,
+      ownerId: ownerId as string,
       credentialId: credentialId as string,
+      name,
     };
   };
 
@@ -215,7 +216,8 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
     fastify.decorateRequest('cookies', null);
     fastify.addHook('onRequest', (req, _reply, done) => {
       req.cookies = {};
-      done();
+      // Như RequestContextMiddleware của AppModule: JwtAuthGuard ghi token AI vào store này để audit đọc.
+      requestContextStorage.run({ requestId: randomUUID() }, done);
     });
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
@@ -242,6 +244,8 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
     ids.staffBlocked = await insertUser('staffblocked@rem.test', 'STAFF');
     ids.editor = await insertUser('editor@rem.test', 'EDITOR');
     tokens.admin = await login('admin@rem.test');
+    tokens.staffA = await login('staffa@rem.test');
+    tokens.staffOut = await login('staffout@rem.test');
 
     const created = await send('POST', '/crm/customers', tokens.admin, {
       fullName: 'Khách thử nhắc việc',
@@ -271,7 +275,7 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
   });
 
   describe('credential có PROPOSE tạo nhắc qua route thật', () => {
-    it('201: lưu nhắc CUSTOM nguồn AI (người tạo = user dịch vụ, tên chép lúc tạo), ghi audit nguồn AI, phản hồi gọn', async () => {
+    it('201: lưu nhắc CUSTOM nguồn AI (người tạo = CHỦ token, tên chép lúc tạo), audit actor = chủ + nguồn AI + id/tên token, phản hồi gọn', async () => {
       const payload = body();
       const res = await post(agent.propose, payload);
 
@@ -308,8 +312,8 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
         message: payload.message,
       });
       expect(String(stored.assigneeId)).toBe(ids.staffA);
-      expect(String(stored.createdById)).toBe(agent.serviceUserId);
-      expect(stored.createdByName).toBe(AI_NAME);
+      expect(String(stored.createdById)).toBe(ids.admin);
+      expect(stored.createdByName).toBe(ADMIN_NAME);
       expect(stored.fireAt.toISOString()).toBe(
         new Date(payload.remindAt).toISOString(),
       );
@@ -323,8 +327,12 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
         entityType: 'REMINDER',
         action: 'REMINDER_CREATED',
         source: 'AI',
+        actorName: ADMIN_NAME,
+        actorRole: 'ADMIN',
+        agentCredentialName: agent.name,
       });
-      expect(String(audit[0].actorId)).toBe(agent.serviceUserId);
+      expect(String(audit[0].actorId)).toBe(ids.admin);
+      expect(String(audit[0].agentCredentialId)).toBe(agent.credentialId);
       expect(String(audit[0].customerId)).toBe(customerId);
     });
 
@@ -379,16 +387,6 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
       },
     );
 
-    it('AI không tự nhắc chính mình: user dịch vụ nằm trong nhóm chăm sóc vẫn bị từ chối', async () => {
-      const res = await post(
-        agent.propose,
-        body({ assigneeUserId: agent.serviceUserId }),
-      );
-      expect(res.status).toBe(400);
-      expect(res.body.errorCode).toBe('USER_NOT_ASSIGNABLE');
-      expect(res.body.details).toMatchObject({ reason: 'SERVICE_ACCOUNT' });
-    });
-
     it('người không có vai trò CRM (EDITOR) bị từ chối', async () => {
       const res = await post(
         agent.propose,
@@ -399,10 +397,56 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
     });
 
     it('khách ngoài phạm vi của agent -> 404 CUSTOMER_NOT_FOUND (không lộ khách tồn tại)', async () => {
-      const blind = await agentJwt(['READ', 'PROPOSE'], false);
+      // Chủ là nhân viên ngoài nhóm chăm sóc: AI chỉ thấy phần khách mà chính chủ thấy (không rộng hơn chủ).
+      const blind = await agentJwt(['READ', 'PROPOSE'], 'staffOut');
       const res = await post(blind.propose, body());
       expect(res.status).toBe(404);
       expect(res.body.errorCode).toBe('CUSTOMER_NOT_FOUND');
+    });
+  });
+
+  describe('danh tính của AI = danh tính chủ token', () => {
+    it('chủ là nhân viên trong nhóm chăm sóc: nhắc ghi tên nhân viên đó, audit actor = nhân viên + token của họ', async () => {
+      const own = await agentJwt(['READ', 'PROPOSE'], 'staffA');
+      expect(own.ownerId).toBe(ids.staffA);
+
+      const res = await post(own.propose, body({ assigneeUserId: ids.staffA }));
+      expect(res.status).toBe(201);
+
+      const stored = (await connection
+        .collection('reminders')
+        .findOne({ _id: new Types.ObjectId(res.body.data.id) })) as any;
+      expect(String(stored.createdById)).toBe(ids.staffA);
+      expect(stored.createdByName).toBe('User staffa@rem.test');
+      const audit = (await connection
+        .collection('crm_audit_logs')
+        .find({ entityId: new Types.ObjectId(res.body.data.id) })
+        .toArray()) as any[];
+      expect(audit).toHaveLength(1);
+      expect(audit[0]).toMatchObject({
+        source: 'AI',
+        actorRole: 'STAFF',
+        agentCredentialName: own.name,
+      });
+      expect(String(audit[0].actorId)).toBe(ids.staffA);
+      expect(String(audit[0].agentCredentialId)).toBe(own.credentialId);
+    });
+
+    it('thao tác của người dùng thường không có dấu vết token AI trong audit (field mặc định null)', async () => {
+      const res = await send('POST', '/crm/customers', tokens.admin, {
+        fullName: 'Khách audit thường',
+        phone: '0913000444',
+      });
+      expect(res.status).toBe(201);
+      const audit = (await connection
+        .collection('crm_audit_logs')
+        .find({ entityId: new Types.ObjectId(res.body.data.id) })
+        .toArray()) as any[];
+      expect(audit.length).toBeGreaterThanOrEqual(1);
+      for (const row of audit) {
+        expect(row.agentCredentialId ?? null).toBeNull();
+        expect(row.agentCredentialName ?? null).toBeNull();
+      }
     });
   });
 
@@ -531,7 +575,7 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
 
   describe('gửi nhắc đến hạn đi qua NotificationDispatcher', () => {
     it('đến hạn: ghi đúng MỘT thông báo cho người nhận, ghi rõ nguồn AI; nhắc chuyển SENT', async () => {
-      // Khách riêng: khách chung đã đủ 10 thành viên phụ từ các ca trước.
+      // Khách riêng: nhóm chăm sóc của khách chung đã có nhiều thành viên từ các ca trước.
       const own = await send('POST', '/crm/customers', tokens.admin, {
         fullName: 'Khách thử gửi nhắc',
         phone: '0913000333',
@@ -540,7 +584,7 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
       const ownId = own.body.data.id as string;
       const staffC = await insertUser('staffc@rem.test', 'STAFF');
       await inviteToCareTeam(staffC, ownId);
-      const sender = await agentJwt(['READ', 'PROPOSE'], ownId);
+      const sender = await agentJwt(['READ', 'PROPOSE']);
       const created = await post(
         sender.propose,
         body({
@@ -577,7 +621,7 @@ describe('POST /crm/reminders (AI nhắc nhân viên, module CRM thật)', () =>
         .toArray()) as any[];
       expect(rows).toHaveLength(1);
       expect(rows[0].title).toContain('AI');
-      expect(rows[0].body).toContain(AI_NAME);
+      expect(rows[0].body).toContain(ADMIN_NAME);
       expect(rows[0].body).toContain('Khách thử gửi nhắc');
       expect(rows[0].body).toContain('Nhớ gọi khách trước 5 giờ chiều');
       expect(rows[0].body).not.toContain('0913000333');

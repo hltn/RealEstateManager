@@ -277,7 +277,7 @@ export class AgentCredentialsService {
       .findOneAndUpdate(
         { _id: owner, deletedAt: null },
         { $inc: { __v: 1 } },
-        { session, new: true },
+        { session, returnDocument: 'after' },
       )
       .select('status role roles isServiceAccount')
       .lean()
