@@ -10,11 +10,12 @@ import { CustomerStatusChip } from '@crm/components/CustomerStatusChip';
 import { ProgressDots } from '@crm/components/ProgressDots';
 import { formatProjectSummary } from '@crm/lib/customerAdapters';
 import { formatVnDate, formatVnRelative } from '@crm/lib/dateTime';
-import { CARD_CLASS, PROJECT_CHIP_CLASS } from '@crm/lib/uiClasses';
+import { CARD_CLASS, CHECKBOX_CLASS, PROJECT_CHIP_CLASS } from '@crm/lib/uiClasses';
 import { hasPhone } from '@crm/lib/phone';
 import { useCrmActions } from '@crm/store';
 import type { PersonaFieldDefinition } from '@crm/types/crm';
 import { PurchasePurposesLine } from './PurchasePurposesLine';
+import { WatchBadge } from './WatchBadge';
 
 /**
  * Phản hồi nền của thẻ khách. Tailwind v4 (đã kiểm tra bản 4.3.x) sinh CSS khác nhau cho 2 loại đầu vào:
@@ -39,16 +40,32 @@ interface CustomerCardProps {
   isShowingPrimaryAssignee?: boolean;
   /** Định nghĩa trường `purchase_purposes` để dịch mã -> nhãn (màn tải 1 lần, truyền xuống). */
   purchasePurposeField?: Pick<PersonaFieldDefinition, 'optionItems'>;
+  /** Chế độ "Chọn nhiều" (thao tác workflow hàng loạt): có hàm này thì thẻ hiện ô chọn và chạm thẻ = chọn/bỏ chọn thay vì mở chi tiết. */
+  onToggleSelect?: (customerId: string) => void;
+  isSelected?: boolean;
 }
 
-export const CustomerCard = ({ customer, isShowingPrimaryAssignee = false, purchasePurposeField }: CustomerCardProps) => {
+export const CustomerCard = ({ customer, isShowingPrimaryAssignee = false, purchasePurposeField, onToggleSelect, isSelected = false }: CustomerCardProps) => {
   const { selectCustomer } = useCrmActions();
   const projectSummary = formatProjectSummary(customer.projects);
 
   return (
-    <article onClick={() => selectCustomer(customer.id)} className={`${CARD_CLASS} cursor-pointer p-4 ${CARD_FEEDBACK_CLASS}`}>
+    <article
+      onClick={() => (onToggleSelect ? onToggleSelect(customer.id) : selectCustomer(customer.id))}
+      className={`${CARD_CLASS} cursor-pointer p-4 ${CARD_FEEDBACK_CLASS} ${isSelected ? 'ring-2 ring-brand-500/40' : ''}`}
+    >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        {onToggleSelect && (
+          <input
+            type="checkbox"
+            checked={isSelected}
+            onChange={() => onToggleSelect(customer.id)}
+            onClick={(event) => event.stopPropagation()}
+            aria-label={`Chọn ${customer.fullName}`}
+            className={`${CHECKBOX_CLASS} mt-1`}
+          />
+        )}
+        <div className="min-w-0 flex-1">
           {/* Giữ <button> cho bàn phím / trình đọc màn hình; click (cả do Enter/Space sinh ra) nổi bọt lên <article> để mở chi tiết, không gọi riêng. */}
           <button type="button" className="flex min-w-0 items-baseline gap-1.5 text-left">
             <span className="truncate text-base font-semibold text-gray-800 transition-colors hover:text-brand-500 dark:text-white/90 dark:hover:text-brand-400">
@@ -64,6 +81,11 @@ export const CustomerCard = ({ customer, isShowingPrimaryAssignee = false, purch
             </p>
           )}
           <PurchasePurposesLine purposes={customer.purchasePurposes} field={purchasePurposeField} isWrapped />
+          {customer.agentCare.enabled && (
+            <div className="pt-1.5">
+              <WatchBadge agentCare={customer.agentCare} />
+            </div>
+          )}
         </div>
         <CustomerStatusChip status={customer.status} />
       </div>

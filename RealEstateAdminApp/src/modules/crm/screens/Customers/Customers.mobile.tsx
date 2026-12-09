@@ -1,8 +1,10 @@
 // Danh sách khách trên điện thoại: khung là của Admin (AppHeader + drawer) + CrmBottomNav của CrmLayout.
 // Tab danh sách + ô tìm (không dấu) + sắp xếp + Bộ lọc nâng cao (bottom sheet), thẻ khách, phân trang Admin.
-import { ArrowUpDown, CircleX, Plus, Search, SearchX, SlidersHorizontal } from 'lucide-react';
+// "Chọn nhiều": hiện ô chọn trên thẻ + thanh hành động chỉ có hai việc workflow (Gán workflow, Bật/Tắt watch), cùng luồng báo cáo từng khách với web.
+import { useRef, useState } from 'react';
+import { ArrowUpDown, CheckSquare, CircleX, Plus, Search, SearchX, SlidersHorizontal } from 'lucide-react';
 import { Pagination } from '../../../../components/common/Pagination';
-import { canViewPrimaryAssignee, useCrmActor, usePersonaFieldMap } from '@crm/api';
+import { canViewPrimaryAssignee, useCrmActor, usePersonaFieldMap, type CustomerListItem } from '@crm/api';
 import { PURCHASE_PURPOSES_FIELD_KEY } from '@crm/data/personaFields';
 import { countActiveAdvancedFilters, hasActiveCustomerFilters } from '@crm/lib/customerFilters';
 import {
@@ -15,6 +17,8 @@ import {
   PAGE_TITLE_MOBILE_CLASS,
 } from '@crm/lib/uiClasses';
 import { useCrmActions } from '@crm/store';
+import { BulkActionBar } from './components/BulkActionBar';
+import { WORKFLOW_BULK_KINDS } from './components/bulkKinds';
 import { CustomerCard } from './components/CustomerCard';
 import { CustomerListEmptyState } from './components/CustomerListEmptyState';
 import { CustomerStatusPills } from './components/CustomerStatusPills';
@@ -30,6 +34,16 @@ export const CustomersMobile = () => {
   const { navigate, openAdvancedFilter, resetFilters } = useCrmActions();
   const isShowingPrimaryAssignee = canViewPrimaryAssignee(useCrmActor().role);
   const purchasePurposeField = usePersonaFieldMap().get(PURCHASE_PURPOSES_FIELD_KEY);
+  const [isSelecting, setIsSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  /** Khách ở các trang đã xem: tên khách trong báo cáo kết quả (chọn được xuyên trang như web). */
+  const customerById = useRef(new Map<string, CustomerListItem>());
+  list.data.forEach((customer) => customerById.current.set(customer.id, customer));
+  const toggleSelect = (customerId: string) => setSelectedIds((current) => (current.includes(customerId) ? current.filter((id) => id !== customerId) : [...current, customerId]));
+  const stopSelecting = () => {
+    setIsSelecting(false);
+    setSelectedIds([]);
+  };
   const hasActiveFilters = hasActiveCustomerFilters(filters);
   const advancedCount = countActiveAdvancedFilters(filters);
   const sortIndex = CUSTOMER_SORT_OPTIONS.findIndex((option) => option.value === sort);
@@ -95,8 +109,28 @@ export const CustomersMobile = () => {
               <span className="rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">{advancedCount}</span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => (isSelecting ? stopSelecting() : setIsSelecting(true))}
+            aria-pressed={isSelecting}
+            className={`${isSelecting ? BUTTON_SOFT_BASE_CLASS : BUTTON_OUTLINE_BASE_CLASS} ${QUICK_FILTER_SIZE_CLASS} w-full gap-1`}
+          >
+            <CheckSquare size={14} aria-hidden="true" />
+            {isSelecting ? 'Xong chọn nhiều' : 'Chọn nhiều'}
+          </button>
         </div>
       </section>
+
+      {isSelecting && selectedIds.length > 0 && (
+        <BulkActionBar
+          selectedIds={selectedIds}
+          kinds={WORKFLOW_BULK_KINDS}
+          onClear={() => setSelectedIds([])}
+          onDeselect={(ids) => setSelectedIds((current) => current.filter((id) => !ids.includes(id)))}
+          onDeleteResult={() => undefined}
+          getCustomer={(id) => customerById.current.get(id)}
+        />
+      )}
 
       <p className="px-1 text-theme-xs text-gray-500 dark:text-gray-400" aria-live="polite">
         {list.meta.total} khách phù hợp
@@ -104,7 +138,14 @@ export const CustomersMobile = () => {
 
       <div className="flex flex-col gap-3">
         {list.data.map((customer) => (
-          <CustomerCard key={customer.id} customer={customer} isShowingPrimaryAssignee={isShowingPrimaryAssignee} purchasePurposeField={purchasePurposeField} />
+          <CustomerCard
+            key={customer.id}
+            customer={customer}
+            isShowingPrimaryAssignee={isShowingPrimaryAssignee}
+            purchasePurposeField={purchasePurposeField}
+            onToggleSelect={isSelecting ? toggleSelect : undefined}
+            isSelected={selectedIds.includes(customer.id)}
+          />
         ))}
         {isLoading &&
           Array.from({ length: 4 }).map((_, index) => <div key={index} aria-hidden="true" className="h-28 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800" />)}

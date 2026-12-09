@@ -55,5 +55,11 @@ export const BULK_SKIP_REASON_LABELS: Record<string, string> = {
 /** Mã lỗi lạ (backend thêm sau) vẫn đọc được thay vì để trống. */
 export const describeBulkSkipReason = (reason: string): string => BULK_SKIP_REASON_LABELS[reason] ?? `không thực hiện được (${reason})`;
 
+/** Rút gọn tên dài cho chỗ chật (chip trong bảng/thẻ); tên đầy đủ vẫn nằm ở `title`. */
+export const shortenWorkflowName = (name: string, maxLength = 18): string => (name.length > maxLength ? `${name.slice(0, maxLength - 1).trimEnd()}…` : name);
+
 /** Lý do đặt cạnh phần bị khóa của người không phải phụ trách chính: nói rõ vì sao và agent nào đang (không) chăm khách. */
 export const NOT_PRIMARY_EXPLANATION = 'Chỉ người chăm chính của khách mới bật/đổi workflow; agent của bạn không chăm khách này.';
+
+/** Số khách tối đa mỗi lần gán workflow / bật tắt watch hàng loạt (giới hạn của backend `POST /crm/customer-bulk-operations`). */
+export const MAX_BULK_SIZE = 200;

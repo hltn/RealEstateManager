@@ -17,6 +17,7 @@ import { hasPhone } from '@crm/lib/phone';
 import { useCrmActions } from '@crm/store';
 import type { PersonaFieldDefinition } from '@crm/types/crm';
 import { PurchasePurposesLine } from './PurchasePurposesLine';
+import { WatchBadge } from './WatchBadge';
 
 interface CustomerTableRowProps {
   customer: CustomerListItem;
@@ -69,7 +70,10 @@ export const CustomerTableRow = ({ customer, isSelected, onToggleSelect, isShowi
           </p>
         )}
         <PurchasePurposesLine purposes={customer.purchasePurposes} field={purchasePurposeField} className="max-w-[220px]" />
-        <div className="pt-1.5 2xl:hidden">{projectSummary && <span className={PROJECT_CHIP_CLASS}>{projectSummary}</span>}</div>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+          {projectSummary && <span className={`${PROJECT_CHIP_CLASS} 2xl:hidden`}>{projectSummary}</span>}
+          <WatchBadge agentCare={customer.agentCare} />
+        </div>
       </td>
       <td className="px-4 py-4">
         <CustomerStatusChip status={customer.status} />

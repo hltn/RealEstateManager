@@ -22,6 +22,9 @@ const catalogs: CrmCatalogs = {
   contactResults: [],
 };
 
+// Luồng workflow hàng loạt cần QueryClient; test này không chạm tới nó (đã có test riêng ở BulkActionBar.workflow.test.tsx).
+vi.mock('./BulkWorkflowFlow', () => ({ BulkWorkflowFlow: () => null }));
+
 vi.mock('@crm/api', async () => {
   const actual = await vi.importActual<typeof import('@crm/api')>('@crm/api');
   return {

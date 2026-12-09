@@ -1,7 +1,7 @@
 /**
  * "Hành động hàng loạt" của bảng khách (02 §4.2, `POST /crm/customer-bulk-operations`):
  * đổi tình trạng, gắn thẻ, thêm thành viên phụ vào nhóm chăm sóc (Quản lý/Quản trị; không còn đặt PRIMARY hàng loạt), XÓA khách (FR-31: hiện khi có khách được chọn; danh sách không có người tạo nên FE không tự suy quyền, backend trả khách không đủ quyền trong `failed[]` INSUFFICIENT_ROLE),
- * xuất CSV các dòng đã chọn (chỉ khi bật mock xuất file, M8).
+ * xuất CSV các dòng đã chọn (chỉ khi bật mock xuất file, M8), và hai hành động workflow CSKH: "Gán workflow", "Bật/Tắt watch" (hộp xác nhận rồi báo cáo THEO TỪNG KHÁCH, xem `BulkWorkflowFlow`).
  * Backend xử lý đồng bộ, mỗi khách một transaction: khách lỗi không kéo khách khác (trả `succeeded` + `failed`).
  */
 import { useState } from 'react';
@@ -19,8 +19,10 @@ import { groupTagsByCategory } from '@crm/lib/tagCategories';
 import { downloadCsv } from '@crm/lib/csv';
 import { BUTTON_PRIMARY_CLASS, DANGER_BUTTON_CLASS, FILTER_INPUT_CLASS } from '@crm/lib/uiClasses';
 import { useCrmActions } from '@crm/store';
+import { MAX_BULK_SIZE } from '@crm/workflows/workflowLabels';
+import type { BulkKind } from './bulkKinds';
+import { BulkWorkflowFlow, type BulkWorkflowMode } from './BulkWorkflowFlow';
 
-type BulkKind = '' | 'CHANGE_STATUS' | 'ADD_TAGS' | 'ASSIGN' | 'DELETE' | 'EXPORT';
 
 interface BulkActionBarProps {
   selectedIds: string[];
@@ -34,6 +36,8 @@ interface BulkActionBarProps {
   onDeleteResult: (result: BulkResult) => void;
   /** Dòng khách (từ các trang đã tải) của khách đã chọn: Hoàn tác đổi tình trạng, xét quyền Xóa, tên khách trong kết quả. */
   getCustomer: (customerId: string) => CustomerListItem | undefined;
+  /** Giới hạn các hành động hiện ra (mặc định: tất cả). Mobile truyền `WORKFLOW_BULK_KINDS` để chỉ có hai hành động workflow. */
+  kinds?: readonly BulkKind[];
 }
 
 /** Lý do khách không áp dụng được cho đổi tình trạng / gắn thẻ (thêm thành viên dùng `describeBulkAssignError`). */
@@ -43,7 +47,7 @@ const ERROR_NOTES: Record<string, string> = {
   VALIDATION_FAILED: 'dữ liệu không hợp lệ (vd vượt 30 thẻ/khách)',
 };
 
-export const BulkActionBar = ({ selectedIds, onClear, onDeselect, onDeleteResult, getCustomer }: BulkActionBarProps) => {
+export const BulkActionBar = ({ selectedIds, onClear, onDeselect, onDeleteResult, getCustomer, kinds }: BulkActionBarProps) => {
   const api = useCrmApi();
   const actor = useCrmActor();
   const exportCustomers = useCustomerExport();
@@ -61,11 +65,16 @@ export const BulkActionBar = ({ selectedIds, onClear, onDeselect, onDeleteResult
   const [isConfirmingDrop, setIsConfirmingDrop] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  /** Hành động watch: bật hay tắt (chọn ở ô thứ hai, bắt buộc trước khi Áp dụng). */
+  const [watchChoice, setWatchChoice] = useState<'' | 'on' | 'off'>('');
+  const [workflowMode, setWorkflowMode] = useState<BulkWorkflowMode | null>(null);
+  const allows = (candidate: BulkKind) => !kinds || kinds.includes(candidate);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const kind: BulkKind = selectedKind;
   const isOverDeleteLimit = kind === 'DELETE' && selectedIds.length > BULK_DELETE_LIMIT;
   const needsValue = kind === 'CHANGE_STATUS' || kind === 'ADD_TAGS';
-  const isMissingValue = kind === 'ASSIGN' ? assignees.length === 0 : needsValue && !value;
+  const isMissingValue = kind === 'ASSIGN' ? assignees.length === 0 : kind === 'SET_WATCH' ? !watchChoice : needsValue && !value;
+  const isOverWorkflowLimit = (kind === 'ASSIGN_WORKFLOW' || kind === 'SET_WATCH') && selectedIds.length > MAX_BULK_SIZE;
   /** Đổi người được chọn = bắt đầu lượt thêm mới, kết quả lỗi của lượt trước hết giá trị. */
   const changeAssignees = (next: CareTeamInvitee[]) => {
     setAssignees(next);
@@ -85,6 +94,7 @@ export const BulkActionBar = ({ selectedIds, onClear, onDeselect, onDeleteResult
     setValue('');
     setAssignees([]);
     setAssignFailures([]);
+    setWatchChoice('');
     onClear();
   };
 
@@ -138,7 +148,15 @@ export const BulkActionBar = ({ selectedIds, onClear, onDeselect, onDeleteResult
   };
 
   const apply = () => {
-    if (!kind || isMissingValue || isRunning || isOverDeleteLimit) return;
+    if (!kind || isMissingValue || isRunning || isOverDeleteLimit || isOverWorkflowLimit) return;
+    if (kind === 'ASSIGN_WORKFLOW') {
+      setWorkflowMode('ASSIGN_WORKFLOW');
+      return;
+    }
+    if (kind === 'SET_WATCH') {
+      setWorkflowMode(watchChoice === 'on' ? 'WATCH_ON' : 'WATCH_OFF');
+      return;
+    }
     if (kind === 'DELETE') {
       setDeleteError(null);
       setIsDeleteOpen(true);
@@ -208,16 +226,26 @@ export const BulkActionBar = ({ selectedIds, onClear, onDeselect, onDeleteResult
           setValue('');
           setAssignees([]);
           setAssignFailures([]);
+          setWatchChoice('');
         }}
         className={`${FILTER_INPUT_CLASS} dark:[color-scheme:dark]`}
       >
         <option value="">Hành động hàng loạt…</option>
-        <option value="CHANGE_STATUS">Đổi tình trạng</option>
-        <option value="ADD_TAGS">Gắn thẻ</option>
-        {canBulkAssign(actor.role) && <option value="ASSIGN">Thêm thành viên</option>}
-        <option value="DELETE">Xóa</option>
-        {canExport && <option value="EXPORT">Xuất CSV các dòng đã chọn</option>}
+        {allows('CHANGE_STATUS') && <option value="CHANGE_STATUS">Đổi tình trạng</option>}
+        {allows('ADD_TAGS') && <option value="ADD_TAGS">Gắn thẻ</option>}
+        {canBulkAssign(actor.role) && allows('ASSIGN') && <option value="ASSIGN">Thêm thành viên</option>}
+        {allows('DELETE') && <option value="DELETE">Xóa</option>}
+        {canExport && allows('EXPORT') && <option value="EXPORT">Xuất CSV các dòng đã chọn</option>}
+        {allows('ASSIGN_WORKFLOW') && <option value="ASSIGN_WORKFLOW">Gán workflow</option>}
+        {allows('SET_WATCH') && <option value="SET_WATCH">Bật/Tắt watch</option>}
       </select>
+      {kind === 'SET_WATCH' && (
+        <select value={watchChoice} onChange={(event) => setWatchChoice(event.target.value as '' | 'on' | 'off')} aria-label="Bật hay tắt watch" className={`${FILTER_INPUT_CLASS} dark:[color-scheme:dark]`}>
+          <option value="">— Chọn —</option>
+          <option value="on">Bật watch</option>
+          <option value="off">Tắt watch</option>
+        </select>
+      )}
       {needsValue && (
         <select value={value} onChange={(event) => setValue(event.target.value)} aria-label="Giá trị áp dụng" className={`${FILTER_INPUT_CLASS} dark:[color-scheme:dark]`}>
           <option value="">— Chọn —</option>
@@ -260,7 +288,12 @@ export const BulkActionBar = ({ selectedIds, onClear, onDeselect, onDeleteResult
           Mỗi lần chỉ xóa tối đa {BULK_DELETE_LIMIT} khách; bạn đang chọn {selectedIds.length}. Hãy bỏ bớt khách đã chọn.
         </p>
       )}
-      <button type="button" onClick={apply} disabled={!kind || isMissingValue || isRunning || isOverDeleteLimit} className={`${kind === 'DELETE' ? DANGER_BUTTON_CLASS : BUTTON_PRIMARY_CLASS} h-10`}>
+      {isOverWorkflowLimit && (
+        <p role="alert" className="text-theme-xs font-medium text-error-600 dark:text-error-400">
+          Mỗi lần chỉ áp dụng tối đa {MAX_BULK_SIZE} khách; bạn đang chọn {selectedIds.length}. Hãy bỏ bớt khách đã chọn.
+        </p>
+      )}
+      <button type="button" onClick={apply} disabled={!kind || isMissingValue || isRunning || isOverDeleteLimit || isOverWorkflowLimit} className={`${kind === 'DELETE' ? DANGER_BUTTON_CLASS : BUTTON_PRIMARY_CLASS} h-10`}>
         {kind === 'DELETE' ? 'Xóa' : isRunning ? 'Đang áp dụng…' : 'Áp dụng'}
       </button>
       <button type="button" onClick={onClear} className="inline-flex items-center gap-1 text-theme-xs font-medium text-gray-600 hover:text-gray-800 sm:ml-auto dark:text-gray-400">
@@ -283,6 +316,17 @@ export const BulkActionBar = ({ selectedIds, onClear, onDeselect, onDeleteResult
         error={deleteError}
         onCancel={() => setIsDeleteOpen(false)}
         onConfirm={(reason) => void runDelete(reason)}
+      />
+      <BulkWorkflowFlow
+        mode={workflowMode}
+        selectedIds={selectedIds}
+        getCustomerName={(customerId) => getCustomer(customerId)?.fullName ?? 'Khách không rõ'}
+        onCancel={() => setWorkflowMode(null)}
+        onFinished={(succeeded, hasSkipped) => {
+          // Không khách nào bị bỏ qua: xong việc, xóa chọn. Có khách bị bỏ qua: bỏ chọn khách đã xử lý, giữ khách bị bỏ qua để người dùng xem lại.
+          if (hasSkipped) onDeselect(succeeded);
+          else finish();
+        }}
       />
       <ConfirmDialog
         isOpen={isConfirmingDrop}
