@@ -24,6 +24,10 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { BusinessException } from '../exceptions/business.exception';
 import { ErrorCode } from '../exceptions/error-codes';
 import { UserRole } from '../enums/user-role.enum';
+import {
+  RequestContext,
+  requestContextStorage,
+} from '../services/request-context.service';
 
 /**
  * Mock ExecutionContext theo mục 16.8 — FastifyRequest shape (KHÔNG Express).
@@ -321,6 +325,50 @@ describe('JwtAuthGuard (canActivate) — contract mục 8 + 5.1', () => {
           '/api/v1/auth/logout',
         ),
       ).toBeUndefined();
+    });
+
+    describe('ghi token AI vào request context (phục vụ audit)', () => {
+      const withContext = (fn: () => void): RequestContext => {
+        const context: RequestContext = { requestId: 'req-1' };
+        requestContextStorage.run(context, fn);
+        return context;
+      };
+
+      it('JWT agent hợp lệ: gán agentCredentialId và tên token', () => {
+        const context = withContext(() => {
+          const error = call(
+            { ...agentPayload(['READ']), agentCredentialName: 'Claude VPS' },
+            'GET',
+            '/api/v1/crm/customers',
+          );
+          expect(error).toBeUndefined();
+        });
+        expect(context.agentCredentialId).toBe('cred1');
+        expect(context.agentCredentialName).toBe('Claude VPS');
+      });
+
+      it('JWT agent cũ không có tên: chỉ có id, tên để trống', () => {
+        const context = withContext(() => {
+          call(agentPayload(['READ']), 'GET', '/api/v1/crm/customers');
+        });
+        expect(context.agentCredentialId).toBe('cred1');
+        expect(context.agentCredentialName).toBeUndefined();
+      });
+
+      it('JWT thường: không gán gì', () => {
+        const context = withContext(() => {
+          call(VALID_PAYLOAD, 'GET', '/api/v1/crm/customers');
+        });
+        expect(context.agentCredentialId).toBeUndefined();
+        expect(context.agentCredentialName).toBeUndefined();
+      });
+
+      it('agent bị từ chối scope: không gán (request không chạy tiếp)', () => {
+        const context = withContext(() => {
+          expectDenied(call(agentPayload(['READ']), 'POST', CARE_LOGS));
+        });
+        expect(context.agentCredentialId).toBeUndefined();
+      });
     });
 
     it('route @Public không kiểm scope (không có JWT để kiểm)', () => {

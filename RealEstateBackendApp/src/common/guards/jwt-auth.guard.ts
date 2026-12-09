@@ -11,6 +11,7 @@ import { FastifyRequest } from 'fastify';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ErrorCode } from '../exceptions/error-codes';
 import { BusinessException } from '../exceptions/business.exception';
+import { requestContextStorage } from '../services/request-context.service';
 import { isAgentRequestAllowed } from './agent-scope-policy';
 
 /**
@@ -84,6 +85,15 @@ export class JwtAuthGuard implements CanActivate {
           'Agent credential không có scope cho thao tác này',
           HttpStatus.FORBIDDEN,
         );
+      }
+      // Audit/nhật ký ghi được "AI nào (tên token nào) làm thay chủ" mà không phải truyền qua từng service.
+      const context = requestContextStorage.getStore();
+      if (context) {
+        context.agentCredentialId = String(payload.agentCredentialId);
+        context.agentCredentialName =
+          typeof payload.agentCredentialName === 'string'
+            ? payload.agentCredentialName
+            : undefined;
       }
     } else if (String(headers['x-client-type']).toLowerCase() === 'ai') {
       headers['x-client-type'] = 'web';

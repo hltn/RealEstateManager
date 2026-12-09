@@ -84,6 +84,16 @@ export class CrmAuditLog {
   @Prop({ type: String, default: null })
   userAgent: string | null;
 
+  /**
+   * Chỉ có khi hành động do AI làm thay chủ token: id token và ẢNH CHỤP tên token lúc đó (đổi tên/xóa token sau này
+   * không làm lệch lịch sử). `actorId` vẫn là chủ token. Field mới, mặc định null nên log cũ vẫn hợp lệ.
+   */
+  @Prop({ type: Types.ObjectId, default: null })
+  agentCredentialId: Types.ObjectId | null;
+
+  @Prop({ type: String, default: null })
+  agentCredentialName: string | null;
+
   createdAt: Date;
 }
 
