@@ -14,7 +14,8 @@ import KnowledgeCronScreen from '@news/screens/KnowledgeCronScreen';
 import NewsDetailScreen from '@news/screens/NewsDetailScreen';
 import LoginScreen from './screens/LoginScreen';
 import UserManagementScreen from './screens/UserManagementScreen';
-import AgentCredentialsScreen from './screens/AgentCredentialsScreen';
+import AiTokensScreen from './screens/AiTokensScreen';
+import UserAiTokensScreen from './screens/UserAiTokensScreen';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import RoleGuard from './components/auth/RoleGuard';
 import AuthInitializer from './components/auth/AuthInitializer';
@@ -56,6 +57,22 @@ function App() {
             {buildCrmRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
             {buildNotificationsRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
             {buildNotificationSettingsRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
+            {/* Token AI của chính tôi: mọi vai trò CRM (Admin/Manager/Staff); EDITOR thuần bị chặn */}
+            <Route
+              path="account/ai-tokens"
+              element={
+                <RoleGuard
+                  allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF]}
+                  fallback={
+                    <div className="flex min-h-[60vh] items-center justify-center text-gray-500">
+                      Bạn không có quyền truy cập trang này.
+                    </div>
+                  }
+                >
+                  <AiTokensScreen />
+                </RoleGuard>
+              }
+            />
 
             {/* Nhóm tin tức: ADMIN/EDITOR; MANAGER/STAFF bị chuyển về CRM (RoleGuard) */}
             <Route path="manage-wp" element={<NewsGuard><ManageWpScreen /></NewsGuard>} />
@@ -186,9 +203,9 @@ function App() {
                 </RoleGuard>
               }
             />
-            {/* ADMIN only — tài khoản AI (Agent credential cho MCP) */}
+            {/* ADMIN only — xem/quản lý token AI của một tài khoản khác */}
             <Route
-              path="agent-credentials"
+              path="users/:id/ai-tokens"
               element={
                 <RoleGuard
                   allowedRoles={[UserRole.ADMIN]}
@@ -198,7 +215,7 @@ function App() {
                     </div>
                   }
                 >
-                  <AgentCredentialsScreen />
+                  <UserAiTokensScreen />
                 </RoleGuard>
               }
             />

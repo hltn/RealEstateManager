@@ -4,6 +4,7 @@ import { CRM_FEATURE_FLAGS } from "@crm/config/featureFlags";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { useAuth } from "../../hooks/useAuth";
 import { hasCrmRole, rolesOf } from "../../utils/userRoles";
+import { ACCOUNT_AI_TOKENS_PATH } from "@crm/workflows/links";
 import { logout } from "../../api/auth.api";
 import toast from "react-hot-toast";
 
@@ -37,6 +38,8 @@ export default function UserDropdown() {
   const initial = displayName.charAt(0).toUpperCase();
   // Trang "Cài đặt thông báo" thuộc module CRM: chỉ hiện khi cờ CRM bật và tài khoản có vai trò CRM (EDITOR thuần bị backend chặn 403).
   const hasNotificationSettings = CRM_FEATURE_FLAGS.isPrototypeEnabled && hasCrmRole(user);
+  // Token AI là của tài khoản có vai trò CRM (Admin/Manager/Staff); không phụ thuộc cờ module CRM vì chỉ gọi API token riêng.
+  const hasAiTokens = hasCrmRole(user);
 
   return (
     <div className="relative">
@@ -96,6 +99,18 @@ export default function UserDropdown() {
                 className="flex items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
               >
                 Cài đặt thông báo
+              </Link>
+            </li>
+          )}
+          {hasAiTokens && (
+            <li>
+              <Link
+                to={ACCOUNT_AI_TOKENS_PATH}
+                onClick={closeDropdown}
+                data-testid="user-menu-ai-tokens"
+                className="flex items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+              >
+                Token AI
               </Link>
             </li>
           )}

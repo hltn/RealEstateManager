@@ -173,7 +173,6 @@ export const userDtoToUser = (dto: UserDto): AdminUser => ({
   isActive: dto.status === 'ACTIVE',
   roles: rolesOf(dto),
   teamIds: dto.teamIds ?? (dto.teamId ? [dto.teamId] : []),
-  isServiceAccount: dto.isServiceAccount === true,
 });
 
 export const toTeamMember = (dto: TeamMemberDto): TeamMember => ({
