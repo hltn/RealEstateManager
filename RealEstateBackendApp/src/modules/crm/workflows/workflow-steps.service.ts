@@ -533,7 +533,7 @@ export class WorkflowStepsService {
    * Gửi lại đúng bước vừa ghi (cùng nút, cùng loại, cùng cách gửi) mà thiếu `Idempotency-Key` thì 409, không ghi đôi.
    * Kiểm TRƯỚC `nextNodes`: sau bước đầu, nút hiện tại đã dời nên bước gửi lại sẽ bị báo "không đi tới được" gây hiểu nhầm.
    */
-  private assertNotDuplicated(
+  assertNotDuplicated(
     progress: WatchedWorkflowContext['progress'],
     nodeCode: string,
     kind: WorkflowVisitedKind,
@@ -560,7 +560,7 @@ export class WorkflowStepsService {
     return { currentNode: watched.progress.currentNode, visited: [] };
   }
 
-  private describeNextNodes(graph: WorkflowGraph, currentNode: string) {
+  describeNextNodes(graph: WorkflowGraph, currentNode: string) {
     return nextNodes(graph, { currentNode }).map(({ edge, node }) => ({
       nodeCode: node.code,
       title: node.title,

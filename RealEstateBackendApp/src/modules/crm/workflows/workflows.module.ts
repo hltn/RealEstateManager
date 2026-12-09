@@ -5,6 +5,7 @@ import { CrmAuditLogModule } from '../audit-logs/crm-audit-log.module';
 import { CrmCommonModule } from '../common/crm-common.module';
 import { CrmSecurityModule } from '../common/security/crm-security.module';
 import { CustomersModule } from '../customers/customers.module';
+import { AppointmentsCoreModule } from '../appointments/appointments-core.module';
 import { RemindersCoreModule } from '../reminders/reminders-core.module';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { User, UserSchema } from '../../users/schemas/user.schema';
@@ -22,6 +23,7 @@ import {
 } from './schemas/customer-workflow-progress.schema';
 import { CustomerWorkflowController } from './customer-workflow.controller';
 import { CustomerWorkflowService } from './customer-workflow.service';
+import { WorkflowAppointmentsService } from './workflow-appointments.service';
 import { WorkflowStepsController } from './workflow-steps.controller';
 import { WorkflowStepsService } from './workflow-steps.service';
 import { WorkflowsController } from './workflows.controller';
@@ -47,6 +49,7 @@ import { WorkflowsService } from './workflows.service';
     CrmAuditLogModule,
     CrmSecurityModule,
     RemindersCoreModule,
+    AppointmentsCoreModule,
     NotificationsModule,
   ],
   controllers: [
@@ -59,6 +62,7 @@ import { WorkflowsService } from './workflows.service';
     WorkflowsService,
     CustomerWorkflowService,
     WorkflowStepsService,
+    WorkflowAppointmentsService,
   ],
   exports: [
     MongooseModule,

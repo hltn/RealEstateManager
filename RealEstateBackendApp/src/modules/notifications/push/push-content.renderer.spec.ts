@@ -37,12 +37,17 @@ const goodVars: Record<NotificationType | string, Record<string, string>> = {
     customerName: 'Nguyen Van A',
     noticeTimeLabel: 'lúc 09:00 ngày 12/12',
   },
+  [NotificationType.AGENT_APPOINTMENT_CREATED]: {
+    appointmentTypeLabel: 'Xem nhà',
+    customerName: 'Nguyen Van A',
+    appointmentTimeLabel: '09:30 05/11',
+  },
 };
 
 const logger = () => ({ error: jest.fn() });
 
 describe('push-content.renderer', () => {
-  it('FR-06: điền đúng mẫu của cả 5 loại, không dùng dự phòng, url nội bộ theo id khách', () => {
+  it('FR-06: điền đúng mẫu của cả 6 loại, không dùng dự phòng, url nội bộ theo id khách', () => {
     for (const entry of PUSH_CATALOG) {
       const log = logger();
       const out = renderPushContent(
@@ -87,7 +92,7 @@ describe('push-content.renderer', () => {
     ];
 
     it.each(traps)(
-      'FR-06: tên khách "%s" ở cả 5 mẫu rơi về chuỗi dự phòng và ghi log ERROR không kèm nội dung',
+      'FR-06: tên khách "%s" ở cả 6 mẫu rơi về chuỗi dự phòng và ghi log ERROR không kèm nội dung',
       (bad) => {
         for (const entry of PUSH_CATALOG) {
           const log = logger();

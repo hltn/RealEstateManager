@@ -154,6 +154,45 @@ describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
     });
   });
 
+  describe('POST workflow/appointments chỉ cho WRITE_APPOINTMENT (W7b)', () => {
+    const APPOINTMENTS = `/api/v1/crm/customers/${ID}/workflow/appointments`;
+    const WRITE_APPOINTMENT = [AgentScope.WRITE_APPOINTMENT];
+
+    it('chỉ token có đúng scope mới gọi được; mọi scope khác (kể cả PROPOSE, WRITE_CARE_LOG) bị từ chối', () => {
+      expect(
+        isAgentRequestAllowed(WRITE_APPOINTMENT, 'POST', APPOINTMENTS),
+      ).toBe(true);
+      expect(
+        isAgentRequestAllowed(
+          [AgentScope.READ, AgentScope.WRITE_APPOINTMENT],
+          'POST',
+          APPOINTMENTS,
+        ),
+      ).toBe(true);
+      for (const scopes of [READ, WRITE, PROPOSE, BOTH, [], undefined]) {
+        expect(isAgentRequestAllowed(scopes, 'POST', APPOINTMENTS)).toBe(false);
+      }
+    });
+
+    it('scope này không mở route nào khác: không đọc, không ghi bước, không tạo lịch hẹn thô', () => {
+      for (const [method, url] of [
+        ['GET', APPOINTMENTS],
+        ['PUT', APPOINTMENTS],
+        ['POST', `${APPOINTMENTS}/`],
+        ['POST', '/api/v1/crm/appointments'],
+        ['PATCH', `/api/v1/crm/appointments/${ID}`],
+        ['POST', `/api/v1/crm/customers/${ID}/workflow/steps`],
+        ['POST', CARE_LOGS],
+        ['POST', REMINDERS],
+        ['GET', '/api/v1/crm/customers'],
+      ]) {
+        expect(isAgentRequestAllowed(WRITE_APPOINTMENT, method, url)).toBe(
+          false,
+        );
+      }
+    });
+  });
+
   describe('mọi thứ ngoài bảng bị từ chối, kể cả khi có đủ scope', () => {
     it.each([
       ['dấu / ở cuối', 'POST', `${CARE_LOGS}/`],

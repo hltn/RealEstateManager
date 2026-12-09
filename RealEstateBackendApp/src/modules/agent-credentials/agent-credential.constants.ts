@@ -5,6 +5,8 @@ export enum AgentScope {
   READ = 'READ',
   WRITE_CARE_LOG = 'WRITE_CARE_LOG',
   PROPOSE = 'PROPOSE',
+  /** Thêm ở W7b: AI tạo lịch hẹn ở nút MEETING của workflow chăm sóc. Không nằm trong mặc định, chủ token chủ động chọn. */
+  WRITE_APPOINTMENT = 'WRITE_APPOINTMENT',
 }
 
 /**

@@ -19,6 +19,8 @@ export enum NotificationType {
   CUSTOMER_STATUS_AUTO_CHANGED = 'CUSTOMER_STATUS_AUTO_CHANGED',
   /** Thêm ở workflow CSKH (W1): AI nhắc nhân viên làm việc theo nút workflow của khách (luồng gửi thuộc W7). */
   WORKFLOW_NOTICE = 'WORKFLOW_NOTICE',
+  /** Thêm ở W7b: AI vừa tạo lịch hẹn cho khách ở nút MEETING của workflow; gửi cả nhóm chăm sóc. */
+  AGENT_APPOINTMENT_CREATED = 'AGENT_APPOINTMENT_CREATED',
 }
 
 export enum NotificationPriority {

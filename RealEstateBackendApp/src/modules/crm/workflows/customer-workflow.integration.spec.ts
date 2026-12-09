@@ -1272,4 +1272,417 @@ describe('Workflow trên một khách: bật/tắt theo dõi, lọc, đổi ph�
       expect(await careLogs(customerId)).toHaveLength(2);
     });
   });
+
+  describe('W7b: agent tạo lịch hẹn ở nút MEETING (POST workflow/appointments)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    let lanAgent: string;
+    let lanStepAgent: string;
+    let minhAgent: string;
+
+    const startAtIn = (days: number) =>
+      new Date(Date.now() + days * DAY_MS).toISOString();
+    const book = (
+      token: string,
+      customerId: string,
+      payload: Record<string, unknown>,
+      key: string | null = randomUUID(),
+    ) =>
+      send(
+        'POST',
+        `/crm/customers/${customerId}/workflow/appointments`,
+        token,
+        {
+          payload,
+          headers: key ? { 'x-idempotency-key': key } : {},
+        },
+      );
+    const meeting = (extra: Record<string, unknown> = {}) => ({
+      nodeCode: 'N03',
+      type: 'SITE_VISIT',
+      startAt: startAtIn(3),
+      location: 'Văn phòng dự án',
+      note: 'Khách muốn xem căn góc',
+      ...extra,
+    });
+    /** Khách đang theo dõi, đã đi qua N02 nên N03 (MEETING) nằm trong nextNodes. */
+    const customerAtDecision = async (name: string, phone: string) => {
+      const id = await createCustomer('lan', name, phone, ['minh', 'manager']);
+      expect(
+        (
+          await putCare(tokens.lan, id, {
+            enabled: true,
+            workflowId: lanWorkflow,
+          })
+        ).status,
+      ).toBe(200);
+      const moved = await send(
+        'POST',
+        `/crm/customers/${id}/workflow/steps`,
+        lanStepAgent,
+        {
+          payload: {
+            nodeCode: 'N02',
+            kind: 'CARE_MESSAGE',
+            delivery: 'NOTIFY_STAFF',
+            text: 'Hỏi khách có muốn xem nhà',
+          },
+          headers: { 'x-idempotency-key': randomUUID() },
+        },
+      );
+      expect(moved.status).toBe(201);
+      return id;
+    };
+    const rowsOf = (collection: string, filter: Record<string, unknown>) =>
+      connection.collection(collection).find(filter).toArray() as Promise<
+        any[]
+      >;
+    const rawCustomer = (customerId: string) =>
+      connection
+        .collection('customers')
+        .findOne({ _id: new Types.ObjectId(customerId) }) as Promise<any>;
+    const appointmentRows = (customerId: string) =>
+      rowsOf('appointments', { customerId: new Types.ObjectId(customerId) });
+    const logRows = (customerId: string) =>
+      rowsOf('care_logs', { customerId: new Types.ObjectId(customerId) });
+    const created = (customerId: string) =>
+      rowsOf('notifications', {
+        type: 'AGENT_APPOINTMENT_CREATED',
+        'data.customerId': new Types.ObjectId(customerId),
+      });
+
+    beforeAll(async () => {
+      lanAgent = await agentJwt('lan', ['READ', 'WRITE_APPOINTMENT']);
+      lanStepAgent = await agentJwt('lan', ['READ', 'PROPOSE']);
+      minhAgent = await agentJwt('minh', ['WRITE_APPOINTMENT']);
+    });
+
+    it('tạo lịch ở nút MEETING: lịch + tiến độ + nhật ký AGENT_NOTICE + audit nguồn AI + thông báo cả nhóm, người thực hiện mặc định là người chăm chính', async () => {
+      const customerId = await customerAtDecision('Khách W7b ok', '0913400001');
+      const startAt = startAtIn(3);
+      const res = await book(lanAgent, customerId, meeting({ startAt }));
+      expect(res.status).toBe(201);
+      expect(res.body.data).toMatchObject({
+        nodeCode: 'N03',
+        kind: 'APPOINTMENT',
+        delivery: 'NONE',
+        currentNode: 'N03',
+        startAt,
+        assigneeIds: [ids.lan],
+        notice: { mode: 'IMMEDIATE' },
+      });
+      expect(res.body.data.nextNodes.map((n: any) => n.nodeCode)).toEqual([
+        'N04',
+      ]);
+
+      const [appointment] = await appointmentRows(customerId);
+      expect(String(appointment._id)).toBe(res.body.data.appointmentId);
+      expect(appointment).toMatchObject({
+        type: 'SITE_VISIT',
+        status: 'SCHEDULED',
+        location: 'Văn phòng dự án',
+        deletedAt: null,
+      });
+      expect(appointment.assigneeIds.map(String)).toEqual([ids.lan]);
+      expect(String(appointment.createdBy)).toBe(ids.lan);
+
+      const [progress] = await progressRows(customerId);
+      expect(progress.currentNode).toBe('N03');
+      expect(progress.visited).toHaveLength(2);
+      expect(progress.visited[1]).toMatchObject({
+        nodeCode: 'N03',
+        kind: 'APPOINTMENT',
+        delivery: 'NONE',
+        tokenName: expect.stringContaining('AI lan'),
+      });
+      expect(String(progress.visited[1].appointmentId)).toBe(
+        res.body.data.appointmentId,
+      );
+
+      const noticeLogs = (await logRows(customerId)).filter(
+        (log) => String(log._id) === res.body.data.careLogId,
+      );
+      expect(noticeLogs).toHaveLength(1);
+      expect(noticeLogs[0]).toMatchObject({
+        source: 'AGENT_NOTICE',
+        workflowRef: { nodeCode: 'N03', version: 1 },
+      });
+      expect(noticeLogs[0].content).toMatch(
+        /^\[N03\] Agent đã tạo lịch hẹn lúc .+ \(.+\)$/,
+      );
+
+      // Audit lịch hẹn mang nguồn AI và dấu vết token (dùng chung nơi ghi audit của lịch hẹn nhân viên).
+      const [appointmentAudit] = await auditRows(
+        customerId,
+        'APPOINTMENT_CREATED',
+      );
+      expect(appointmentAudit).toMatchObject({
+        source: 'AI',
+        agentCredentialName: expect.stringContaining('AI lan'),
+      });
+      const stepAudits = await auditRows(customerId, 'WORKFLOW_STEP_RECORDED');
+      expect(stepAudits.map((a) => a.source)).toEqual(['AI', 'AI']);
+
+      // Thông báo: đúng một lượt cho mỗi người trong nhóm, và KHÔNG có thông báo WORKFLOW_NOTICE thứ hai (không bắn đôi).
+      const rows = await created(customerId);
+      expect(rows.map((r) => String(r.userId)).sort()).toEqual(
+        [ids.lan, ids.minh, ids.manager].sort(),
+      );
+      expect(rows[0].data.deepLink).toBe(
+        `/crm/customers/${customerId}/workflow?node=N03&version=1`,
+      );
+      expect(String(rows[0].data.appointmentId)).toBe(
+        res.body.data.appointmentId,
+      );
+      const stepNotices = await rowsOf('notifications', {
+        type: 'WORKFLOW_NOTICE',
+        'data.customerId': new Types.ObjectId(customerId),
+      });
+      expect(stepNotices).toHaveLength(3);
+
+      // Cùng transaction với việc đồng bộ khách và nhắc đến giờ hẹn (luật lịch hẹn hiện có được giữ).
+      expect((await rawCustomer(customerId)).nextAppointmentAt).toBeInstanceOf(
+        Date,
+      );
+      const dueReminders = await rowsOf('reminders', {
+        customerId: new Types.ObjectId(customerId),
+        type: 'APPOINTMENT',
+      });
+      expect(dueReminders.length).toBeGreaterThan(0);
+      // Lịch hẹn của AI không phải lần chăm của nhân viên.
+      expect((await rawCustomer(customerId)).lastCareLogAt ?? null).toBeNull();
+    });
+
+    it('gửi lặp: cùng X-Idempotency-Key trả lại kết quả cũ, khác khóa thì 409 WORKFLOW_STEP_DUPLICATED, chỉ có MỘT lịch hẹn', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b lặp',
+        '0913400002',
+      );
+      const key = randomUUID();
+      const payload = meeting();
+      const first = await book(lanAgent, customerId, payload, key);
+      const replay = await book(lanAgent, customerId, payload, key);
+      expect([first.status, replay.status]).toEqual([201, 201]);
+      expect(replay.body).toEqual(first.body);
+      const duplicate = await book(lanAgent, customerId, meeting());
+      expect([duplicate.status, duplicate.body.errorCode]).toEqual([
+        409,
+        'WORKFLOW_STEP_DUPLICATED',
+      ]);
+      expect(await appointmentRows(customerId)).toHaveLength(1);
+      expect(await created(customerId)).toHaveLength(3);
+    });
+
+    it('chỉ định người thực hiện: assigneeIds hợp lệ được dùng thay cho mặc định', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b minh',
+        '0913400003',
+      );
+      const res = await book(
+        lanAgent,
+        customerId,
+        meeting({ assigneeIds: [ids.minh] }),
+      );
+      expect(res.status).toBe(201);
+      expect(res.body.data.assigneeIds).toEqual([ids.minh]);
+    });
+
+    it('người thực hiện ngoài nhóm chăm sóc: 400 USER_NOT_ASSIGNABLE, không để lại lịch hẹn, tiến độ hay nhật ký (rollback)', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b rollback',
+        '0913400004',
+      );
+      const logsBefore = (await logRows(customerId)).length;
+      const res = await book(
+        lanAgent,
+        customerId,
+        meeting({ assigneeIds: [ids.stranger] }),
+      );
+      expect([res.status, res.body.errorCode]).toEqual([
+        400,
+        'USER_NOT_ASSIGNABLE',
+      ]);
+      expect(await appointmentRows(customerId)).toHaveLength(0);
+      const [progress] = await progressRows(customerId);
+      expect(progress.currentNode).toBe('N02');
+      expect(progress.visited).toHaveLength(1);
+      expect(await logRows(customerId)).toHaveLength(logsBefore);
+      expect(await created(customerId)).toHaveLength(0);
+    });
+
+    it('giờ hẹn ở quá khứ: 400 và không ghi gì', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b quá khứ',
+        '0913400005',
+      );
+      const res = await book(
+        lanAgent,
+        customerId,
+        meeting({ startAt: startAtIn(-2) }),
+      );
+      expect(res.status).toBe(400);
+      expect(await appointmentRows(customerId)).toHaveLength(0);
+      expect((await progressRows(customerId))[0].currentNode).toBe('N02');
+    });
+
+    it('nút không phải MEETING (N01 là CALL, đi tới được) bị từ chối kèm lý do NOT_MEETING_NODE', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b sai nút',
+        '0913400006',
+      );
+      const res = await book(
+        lanAgent,
+        customerId,
+        meeting({ nodeCode: 'N01' }),
+      );
+      expect([res.status, res.body.errorCode]).toEqual([
+        409,
+        'WORKFLOW_STEP_INVALID',
+      ]);
+      expect(res.body.details).toMatchObject({ reason: 'NOT_MEETING_NODE' });
+      expect(await appointmentRows(customerId)).toHaveLength(0);
+    });
+
+    it('nút MEETING chưa nằm trong nextNodes (khách mới bật, đang ở N01): 409 WORKFLOW_STEP_INVALID kèm nút đi tiếp được', async () => {
+      const customerId = await createCustomer(
+        'lan',
+        'Khách W7b xa nút',
+        '0913400007',
+        ['minh'],
+      );
+      await putCare(tokens.lan, customerId, {
+        enabled: true,
+        workflowId: lanWorkflow,
+      });
+      const res = await book(lanAgent, customerId, meeting());
+      expect([res.status, res.body.errorCode]).toEqual([
+        409,
+        'WORKFLOW_STEP_INVALID',
+      ]);
+      expect(res.body.details).toMatchObject({
+        currentNode: 'N01',
+        nextNodes: ['N02'],
+      });
+      expect(await appointmentRows(customerId)).toHaveLength(0);
+    });
+
+    it('nút không có trong workflow: 409 WORKFLOW_STEP_INVALID', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b nút lạ',
+        '0913400008',
+      );
+      const res = await book(
+        lanAgent,
+        customerId,
+        meeting({ nodeCode: 'N99' }),
+      );
+      expect([res.status, res.body.errorCode]).toEqual([
+        409,
+        'WORKFLOW_STEP_INVALID',
+      ]);
+    });
+
+    it('khách chưa theo dõi: 409 AGENT_CARE_NOT_ENABLED; token không thuộc chủ workflow: 403 AGENT_NOT_WORKFLOW_OWNER', async () => {
+      const notWatched = await createCustomer(
+        'lan',
+        'Khách W7b chưa bật',
+        '0913400009',
+      );
+      const off = await book(lanAgent, notWatched, meeting());
+      expect([off.status, off.body.errorCode]).toEqual([
+        409,
+        'AGENT_CARE_NOT_ENABLED',
+      ]);
+      const customerId = await customerAtDecision(
+        'Khách W7b không chủ',
+        '0913400010',
+      );
+      const foreign = await book(minhAgent, customerId, meeting());
+      expect([foreign.status, foreign.body.errorCode]).toEqual([
+        403,
+        'AGENT_NOT_WORKFLOW_OWNER',
+      ]);
+      expect(await appointmentRows(customerId)).toHaveLength(0);
+    });
+
+    it('scope: thiếu WRITE_APPOINTMENT (kể cả có PROPOSE) bị guard chặn AGENT_SCOPE_DENIED; người dùng thường 403', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b scope',
+        '0913400011',
+      );
+      const denied = await book(lanStepAgent, customerId, meeting());
+      expect([denied.status, denied.body.errorCode]).toEqual([
+        403,
+        'AGENT_SCOPE_DENIED',
+      ]);
+      const human = await book(tokens.lan, customerId, meeting());
+      expect(human.status).toBe(403);
+      expect(await appointmentRows(customerId)).toHaveLength(0);
+    });
+
+    it('scope WRITE_APPOINTMENT không mở route khác: không tạo lịch hẹn thô, không ghi bước, không đọc', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b hẹp',
+        '0913400012',
+      );
+      const onlyAppointment = await agentJwt('lan', ['WRITE_APPOINTMENT']);
+      const raw = await send('POST', '/crm/appointments', onlyAppointment, {
+        payload: { customerId, type: 'MEETING', startAt: startAtIn(2) },
+        headers: { 'x-idempotency-key': randomUUID() },
+      });
+      const stepRoute = await send(
+        'POST',
+        `/crm/customers/${customerId}/workflow/steps`,
+        onlyAppointment,
+        { payload: { nodeCode: 'N01' } },
+      );
+      const read = await view(onlyAppointment, customerId);
+      for (const res of [raw, stepRoute, read]) {
+        expect([res.status, res.body.errorCode]).toEqual([
+          403,
+          'AGENT_SCOPE_DENIED',
+        ]);
+      }
+    });
+
+    it('thân sai: trường lạ (customerId, assigneeId cũ), mã nút sai, thiếu giờ hẹn đều 400', async () => {
+      const customerId = await customerAtDecision(
+        'Khách W7b 400',
+        '0913400013',
+      );
+      for (const extra of [
+        { customerId },
+        { assigneeId: ids.lan },
+        { nodeCode: 'X1' },
+        { type: 'KHONG_CO' },
+        { startAt: 'ngày mai' },
+        { conditionCode: 'N02#co hoa' },
+      ]) {
+        const res = await book(lanAgent, customerId, meeting(extra));
+        expect([res.status, JSON.stringify(extra)]).toEqual([
+          400,
+          JSON.stringify(extra),
+        ]);
+      }
+      const { startAt: _drop, ...noStart } = meeting();
+      expect((await book(lanAgent, customerId, noStart)).status).toBe(400);
+      expect(await appointmentRows(customerId)).toHaveLength(0);
+    });
+
+    it('hạn mức 20 lần/giờ theo token: lần thứ 21 bị 429 RATE_LIMITED', async () => {
+      const spender = await agentJwt('lan', ['WRITE_APPOINTMENT']);
+      const notWatched = await createCustomer(
+        'lan',
+        'Khách W7b hạn mức',
+        '0913400014',
+      );
+      const statuses: number[] = [];
+      for (let i = 0; i < 21; i += 1) {
+        statuses.push(
+          (await book(spender, notWatched, meeting(), null)).status,
+        );
+      }
+      expect(statuses.slice(0, 20).every((s) => s === 409)).toBe(true);
+      expect(statuses[20]).toBe(429);
+    });
+  });
 });

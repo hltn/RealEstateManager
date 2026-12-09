@@ -16,12 +16,12 @@ const build = (stored: unknown = null) => {
 };
 
 describe('NotificationPreferencesService (T-30)', () => {
-  it('GET: chưa lưu gì thì quietHours = null và pushTypes đúng 5 loại theo thứ tự PUSH_CATALOG', async () => {
+  it('GET: chưa lưu gì thì quietHours = null và pushTypes đúng 6 loại theo thứ tự PUSH_CATALOG', async () => {
     const { service } = build(null);
     const result = await service.get(USER);
 
     expect(result.quietHours).toBeNull();
-    expect(result.pushTypes).toHaveLength(5);
+    expect(result.pushTypes).toHaveLength(6);
     expect(result.pushTypes.map((t) => t.type)).toEqual(
       PUSH_CATALOG.map((e) => e.type),
     );
@@ -51,7 +51,7 @@ describe('NotificationPreferencesService (T-30)', () => {
     expect(model.findOneAndUpdate).toHaveBeenCalled();
     expect(result.quietHours).toEqual({ start: '22:00', end: '06:00' });
     expect(result.types[NotificationType.CUSTOMER_ASSIGNED].push).toBe(false);
-    expect(result.pushTypes).toHaveLength(5);
+    expect(result.pushTypes).toHaveLength(6);
   });
 
   it('PUT start = end: 400 và không ghi DB', async () => {

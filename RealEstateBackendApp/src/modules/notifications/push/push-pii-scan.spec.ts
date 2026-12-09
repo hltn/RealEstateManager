@@ -94,7 +94,7 @@ const TRAPS: Trap[] = [
   },
 ];
 
-describe('T-38 quét PII 5 mẫu push (FR-06)', () => {
+describe('T-38 quét PII 6 mẫu push (FR-06)', () => {
   const logger = { error: jest.fn() };
 
   beforeEach(() => logger.error.mockClear());
@@ -148,8 +148,8 @@ describe('T-38 quét PII 5 mẫu push (FR-06)', () => {
       ),
     );
 
-    it('ma trận đủ 5 loại và có nhiều hơn 100 tổ hợp (không bị thu hẹp ngầm)', () => {
-      expect(new Set(cases.map((c) => c.type)).size).toBe(5);
+    it('ma trận đủ 6 loại và có nhiều hơn 100 tổ hợp (không bị thu hẹp ngầm)', () => {
+      expect(new Set(cases.map((c) => c.type)).size).toBe(6);
       expect(cases.length).toBeGreaterThan(100);
     });
 
@@ -253,7 +253,7 @@ describe('T-38 quét PII 5 mẫu push (FR-06)', () => {
       }
     });
 
-    it('chỉ customerName mang dữ liệu khách; mẫu của 5 loại chỉ dùng biến đã khai báo trong allowedVars', () => {
+    it('chỉ customerName mang dữ liệu khách; mẫu của 6 loại chỉ dùng biến đã khai báo trong allowedVars', () => {
       for (const entry of PUSH_CATALOG) {
         for (const template of [entry.titleTemplate, entry.bodyTemplate]) {
           const used = [...template.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]);

@@ -27,6 +27,11 @@ import {
   RecordWorkflowStepDto,
   WorkflowStepResponseDto,
 } from './dtos/workflow-step.dto';
+import {
+  CreateWorkflowAppointmentDto,
+  WorkflowAppointmentResponseDto,
+} from './dtos/workflow-appointment.dto';
+import { WorkflowAppointmentsService } from './workflow-appointments.service';
 import { WorkflowStepsService } from './workflow-steps.service';
 
 /**
@@ -40,6 +45,7 @@ import { WorkflowStepsService } from './workflow-steps.service';
 export class WorkflowStepsController {
   constructor(
     private readonly steps: WorkflowStepsService,
+    private readonly workflowAppointments: WorkflowAppointmentsService,
     private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -69,6 +75,41 @@ export class WorkflowStepsController {
       `POST /crm/customers/${id}/workflow/steps`,
       idempotencyKey,
       async () => ({ data: await this.steps.recordStep(user, id, dto) }),
+    );
+  }
+
+  @Post('appointments')
+  @Roles(...CRM_ROLES)
+  @ApiOperation({
+    summary:
+      'AI tạo lịch hẹn gặp khách ở nút MEETING của workflow (scope WRITE_APPOINTMENT). Một transaction: lịch hẹn (luật lịch hẹn hiện có, người thực hiện mặc định là người chăm chính) + tiến độ + nhật ký AGENT_NOTICE + thông báo cả nhóm chăm sóc + audit nguồn AI. Hỗ trợ X-Idempotency-Key',
+  })
+  @ApiHeader({ name: 'X-Idempotency-Key', required: false })
+  @ApiDataResponse(WorkflowAppointmentResponseDto, HttpStatus.CREATED)
+  @ApiResponse({
+    status: 400,
+    description: 'VALIDATION_FAILED, USER_NOT_ASSIGNABLE',
+  })
+  @ApiResponse({ status: 403, description: 'AGENT_NOT_WORKFLOW_OWNER' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'AGENT_CARE_NOT_ENABLED | WORKFLOW_STEP_INVALID (nút không phải MEETING hoặc không đi tới được) | WORKFLOW_STEP_DUPLICATED',
+  })
+  createAppointment(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: CreateWorkflowAppointmentDto,
+    @Headers('x-idempotency-key') idempotencyKey?: string,
+  ) {
+    return runCrmIdempotent(
+      this.idempotency,
+      user.sub,
+      `POST /crm/customers/${id}/workflow/appointments`,
+      idempotencyKey,
+      async () => ({
+        data: await this.workflowAppointments.createAppointment(user, id, dto),
+      }),
     );
   }
 }

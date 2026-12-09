@@ -17,14 +17,15 @@ const fillTemplate = (template: string, vars: Record<string, string>): string =>
   template.replace(/\{([^{}]*)\}/g, (_m, name: string) => vars[name] ?? '');
 
 describe('push-catalog', () => {
-  describe('danh sách đóng 5 loại (FR-43)', () => {
-    it('FR-43: đúng 5 loại theo thứ tự của Plan (4 loại của Plan + WORKFLOW_NOTICE của W7)', () => {
+  describe('danh sách đóng 6 loại (FR-43)', () => {
+    it('FR-43: đúng 6 loại theo thứ tự của Plan (4 loại của Plan + WORKFLOW_NOTICE của W7 + AGENT_APPOINTMENT_CREATED của W7b)', () => {
       expect(PUSH_CATALOG.map((e) => e.type)).toEqual([
         NotificationType.CUSTOMER_ASSIGNED,
         NotificationType.CARE_LOG_ADDED,
         NotificationType.APPOINTMENT_DUE,
         NotificationType.CUSTOMER_STATUS_AUTO_CHANGED,
         NotificationType.WORKFLOW_NOTICE,
+        NotificationType.AGENT_APPOINTMENT_CREATED,
       ]);
     });
 
@@ -79,6 +80,7 @@ describe('push-catalog', () => {
         NotificationType.CARE_LOG_ADDED,
         NotificationType.CUSTOMER_STATUS_AUTO_CHANGED,
         NotificationType.WORKFLOW_NOTICE,
+        NotificationType.AGENT_APPOINTMENT_CREATED,
       ]) {
         expect(pick(t)).toMatchObject({ urgency: 'normal', ttlSeconds: 86400 });
       }
@@ -119,6 +121,19 @@ describe('push-catalog', () => {
         titleTemplate: 'Đến lượt chăm khách theo workflow',
         bodyTemplate: 'Nhắn khách {customerName} {noticeTimeLabel}.',
         allowedVars: ['customerName', 'noticeTimeLabel'],
+      });
+      // W7b: chỉ dùng biến sẵn có của lịch hẹn, không có nội dung tự do nào của AI.
+      expect(
+        getPushCatalogEntry(NotificationType.AGENT_APPOINTMENT_CREATED),
+      ).toMatchObject({
+        titleTemplate: 'Agent vừa tạo lịch hẹn',
+        bodyTemplate:
+          'Agent đã đặt lịch {appointmentTypeLabel} với khách {customerName} lúc {appointmentTimeLabel}.',
+        allowedVars: [
+          'appointmentTypeLabel',
+          'customerName',
+          'appointmentTimeLabel',
+        ],
       });
     });
   });
@@ -188,7 +203,7 @@ describe('push-catalog', () => {
       }
     });
 
-    it('FR-06: dữ liệu bẫy (SĐT, email, 12 số) trong tên khách bị bộ che PII phát hiện ở cả 5 mẫu', () => {
+    it('FR-06: dữ liệu bẫy (SĐT, email, 12 số) trong tên khách bị bộ che PII phát hiện ở cả 6 mẫu', () => {
       for (const bad of ['Lan 0912345678', 'a.b@mail.com', '012345678901']) {
         for (const entry of PUSH_CATALOG) {
           const out = fillTemplate(entry.bodyTemplate, {
@@ -265,6 +280,7 @@ describe('push-catalog', () => {
         NotificationType.APPOINTMENT_DUE,
         NotificationType.CUSTOMER_STATUS_AUTO_CHANGED,
         NotificationType.WORKFLOW_NOTICE,
+        NotificationType.AGENT_APPOINTMENT_CREATED,
       ]) {
         expect(shouldSendPush(t)).toBe(true);
         expect(shouldSendPush(t, { careRole: 'PRIMARY' })).toBe(true);

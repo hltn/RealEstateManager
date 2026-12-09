@@ -93,6 +93,10 @@ export const AGENT_WRITE_ROUTES: Readonly<
     { method: 'POST', path: '/crm/reminders' },
     { method: 'POST', path: '/crm/customers/:id/workflow/steps' },
   ],
+  // W7b: ghi dữ liệu CRM thật (lịch hẹn) nên là scope riêng; route tự kiểm khách đang theo dõi, nút MEETING và chủ workflow.
+  [AgentScope.WRITE_APPOINTMENT]: [
+    { method: 'POST', path: '/crm/customers/:id/workflow/appointments' },
+  ],
 };
 
 /** Khớp từng segment; số segment phải bằng nhau nên `//`, `/` cuối, `..` hay thêm segment đều không khớp. */
