@@ -60,6 +60,8 @@ export const AGENT_READ_ROUTES: readonly string[] = [
   '/crm/customers/:id/care-logs',
   '/crm/customers/:id/histories',
   '/crm/customers/:id/care-team',
+  // Workflow của khách: AI cần đọc để biết các bước tiếp theo và chế độ hiệu lực (W5).
+  '/crm/customers/:id/workflow',
   '/crm/customer-assignees',
   '/crm/appointments',
   '/crm/appointments/:id',

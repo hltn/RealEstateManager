@@ -6,6 +6,10 @@ import { CrmCommonModule } from '../common/crm-common.module';
 import { CrmSecurityModule } from '../common/security/crm-security.module';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { Team, TeamSchema } from '../../teams/schemas/team.schema';
+import {
+  CustomerWorkflowProgress,
+  CustomerWorkflowProgressSchema,
+} from '../workflows/schemas/customer-workflow-progress.schema';
 import { CustomersModule } from '../customers/customers.module';
 import { CareTeamAssigneesService } from './care-team-assignees.service';
 import { CareTeamInviteesController } from './care-team-invitees.controller';
@@ -19,6 +23,10 @@ import { CareTeamService } from './care-team.service';
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
       { name: Team.name, schema: TeamSchema },
+      {
+        name: CustomerWorkflowProgress.name,
+        schema: CustomerWorkflowProgressSchema,
+      },
     ]),
     CustomersModule,
     NotificationsModule,

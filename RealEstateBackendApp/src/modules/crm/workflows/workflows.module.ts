@@ -3,6 +3,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { IdempotencyService } from '../../../common/services/idempotency.service';
 import { CrmAuditLogModule } from '../audit-logs/crm-audit-log.module';
 import { CrmCommonModule } from '../common/crm-common.module';
+import { CustomersModule } from '../customers/customers.module';
+import { User, UserSchema } from '../../users/schemas/user.schema';
 import {
   CareWorkflow,
   CareWorkflowSchema,
@@ -15,6 +17,8 @@ import {
   CustomerWorkflowProgress,
   CustomerWorkflowProgressSchema,
 } from './schemas/customer-workflow-progress.schema';
+import { CustomerWorkflowController } from './customer-workflow.controller';
+import { CustomerWorkflowService } from './customer-workflow.service';
 import { WorkflowsController } from './workflows.controller';
 import { WorkflowsService } from './workflows.service';
 
@@ -31,12 +35,14 @@ import { WorkflowsService } from './workflows.service';
         name: CustomerWorkflowProgress.name,
         schema: CustomerWorkflowProgressSchema,
       },
+      { name: User.name, schema: UserSchema },
     ]),
+    CustomersModule,
     CrmCommonModule,
     CrmAuditLogModule,
   ],
-  controllers: [WorkflowsController],
-  providers: [IdempotencyService, WorkflowsService],
-  exports: [MongooseModule, WorkflowsService],
+  controllers: [WorkflowsController, CustomerWorkflowController],
+  providers: [IdempotencyService, WorkflowsService, CustomerWorkflowService],
+  exports: [MongooseModule, WorkflowsService, CustomerWorkflowService],
 })
 export class WorkflowsModule {}

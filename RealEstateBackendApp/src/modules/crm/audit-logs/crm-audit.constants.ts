@@ -115,6 +115,10 @@ export enum CrmAuditAction {
   WORKFLOW_VERSION_UPLOADED = 'WORKFLOW_VERSION_UPLOADED',
   WORKFLOW_PUBLISHED = 'WORKFLOW_PUBLISHED',
   WORKFLOW_ARCHIVED = 'WORKFLOW_ARCHIVED',
+  /** Bật/tắt theo dõi, chọn/đổi workflow, tự gửi trên một khách; cũng ghi khi đổi phụ trách chính làm tắt theo dõi. */
+  AGENT_CARE_CHANGED = 'AGENT_CARE_CHANGED',
+  /** Agent (token của chủ workflow) ghi một bước chăm theo workflow; audit chỉ ghi mã nút, loại, cách gửi, không ghi nội dung tin. */
+  WORKFLOW_STEP_RECORDED = 'WORKFLOW_STEP_RECORDED',
 }
 
 /** `AI`: thao tác của AI chạy bằng token của chủ (ghi kèm id + tên token), gán ở backend theo claim JWT, không tin header. */

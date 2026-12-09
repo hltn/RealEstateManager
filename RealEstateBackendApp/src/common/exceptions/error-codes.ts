@@ -22,11 +22,17 @@ export enum ErrorCode {
   CARE_TEAM_ACTION_FORBIDDEN = 'CARE_TEAM_ACTION_FORBIDDEN',
   /** Thêm ở MCP: JWT của Agent credential gọi route/method nằm ngoài scope của credential (bảng ở `agent-scope-policy.ts`). */
   AGENT_SCOPE_DENIED = 'AGENT_SCOPE_DENIED',
+  /** Thêm ở workflow CSKH (W5): chỉ phụ trách chính của khách được bật/tắt theo dõi và chọn workflow (kể cả Quản trị/Quản lý không được). */
+  AGENT_CARE_NOT_PRIMARY = 'AGENT_CARE_NOT_PRIMARY',
+  /** Thêm ở workflow CSKH (W5): token AI không thuộc chủ workflow của khách nên không được ghi bước. */
+  AGENT_NOT_WORKFLOW_OWNER = 'AGENT_NOT_WORKFLOW_OWNER',
   // 404
   CUSTOMER_NOT_FOUND = 'CUSTOMER_NOT_FOUND',
   /** Thêm ở token AI theo tài khoản: không có token này của chủ (hoặc token của người khác: cố ý không phân biệt để không dò được). */
   AGENT_CREDENTIAL_NOT_FOUND = 'AGENT_CREDENTIAL_NOT_FOUND',
   RESOURCE_NOT_FOUND = 'RESOURCE_NOT_FOUND',
+  /** Thêm ở workflow CSKH (W5): bản workflow đã gắn cho khách không còn (hoặc chưa công bố). */
+  WORKFLOW_VERSION_NOT_FOUND = 'WORKFLOW_VERSION_NOT_FOUND',
   /** Thêm ở workflow CSKH: workflow không có hoặc của người khác (cố ý không phân biệt, kể cả với Quản trị). */
   WORKFLOW_NOT_FOUND = 'WORKFLOW_NOT_FOUND',
   // 409
@@ -73,6 +79,22 @@ export enum ErrorCode {
   WORKFLOW_STATE_INVALID = 'WORKFLOW_STATE_INVALID',
   /** Thêm ở workflow CSKH: chưa có bản nào chờ công bố để công bố. */
   WORKFLOW_NOTHING_TO_PUBLISH = 'WORKFLOW_NOTHING_TO_PUBLISH',
+  /** Thêm ở workflow CSKH (W5): bật theo dõi khi khách chưa được gán workflow. */
+  WORKFLOW_REQUIRED = 'WORKFLOW_REQUIRED',
+  /** Thêm ở workflow CSKH (W5): workflow đã lưu trữ, không gán cho khách mới được. */
+  WORKFLOW_ARCHIVED = 'WORKFLOW_ARCHIVED',
+  /** Thêm ở workflow CSKH (W5): workflow chưa công bố bản nào, chưa gán cho khách được. */
+  WORKFLOW_NOT_PUBLISHED = 'WORKFLOW_NOT_PUBLISHED',
+  /** Thêm ở workflow CSKH (W5): khách chưa chạy workflow nào (chưa bật theo dõi hoặc chưa gán). */
+  AGENT_CARE_NOT_ENABLED = 'AGENT_CARE_NOT_ENABLED',
+  /** Thêm ở workflow CSKH (W7): kiểu gửi của agent không khớp chế độ đang áp dụng (NOTIFY hay AUTO) của khách. */
+  AGENT_MODE_MISMATCH = 'AGENT_MODE_MISMATCH',
+  /** Thêm ở workflow CSKH (W5): tính năng tự gửi chưa bật ở hệ thống nên agent không được gửi thay nhân viên. */
+  AGENT_AUTO_UNAVAILABLE = 'AGENT_AUTO_UNAVAILABLE',
+  /** Thêm ở workflow CSKH (W7): nút đích không nằm trong các bước kế tiếp từ nút hiện tại. */
+  WORKFLOW_STEP_INVALID = 'WORKFLOW_STEP_INVALID',
+  /** Thêm ở workflow CSKH (W7): đã ghi một bước cùng loại cho cùng nút của khách (chống ghi trùng khi agent gửi lại). */
+  WORKFLOW_STEP_DUPLICATED = 'WORKFLOW_STEP_DUPLICATED',
   // 413 / 415 / 422
   FILE_TOO_LARGE = 'FILE_TOO_LARGE',
   /** Thêm ở workflow CSKH: file tải lên không phải JSON (HTML, Word, JSON hỏng); kèm gợi ý chuyển đổi. */

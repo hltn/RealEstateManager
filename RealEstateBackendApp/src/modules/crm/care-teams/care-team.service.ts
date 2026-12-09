@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectConnection } from '@nestjs/mongoose';
-import { ClientSession, Connection, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
 import type { JwtPayload } from '../../../common/decorators/current-user.decorator';
 import { withTransaction } from '../../../shared/database/with-transaction.util';
 import {
@@ -33,6 +33,11 @@ import {
 import { NotificationDispatcher } from '../../notifications/notification-dispatcher.service';
 import type { PushOrigin } from '../../notifications/push/push-catalog';
 import { requestContextStorage } from '../../../common/services/request-context.service';
+import { WorkflowProgressEndedReason } from '../workflows/workflow.constants';
+import {
+  CustomerWorkflowProgress,
+  CustomerWorkflowProgressDocument,
+} from '../workflows/schemas/customer-workflow-progress.schema';
 import { CareTeamAssigneesService } from './care-team-assignees.service';
 import {
   careTeamLabels,
@@ -97,6 +102,8 @@ export class CareTeamService {
     private readonly notifications: NotificationDispatcher,
     private readonly rateLimit: CrmRateLimitService,
     private readonly ownerTeam: CustomerOwnerTeamService,
+    @InjectModel(CustomerWorkflowProgress.name)
+    private readonly progressModel: Model<CustomerWorkflowProgressDocument>,
   ) {}
 
   async get(jwt: JwtPayload, id: string): Promise<CareTeamResponseDto> {
@@ -213,6 +220,7 @@ export class CareTeamService {
         teamIds: 1,
         createdBy: 1,
         fullName: 1,
+        agentCare: 1,
         __v: 1,
       },
     });
@@ -261,6 +269,12 @@ export class CareTeamService {
       memberIds,
       new Map([...users].map(([key, user]) => [key, user.teamIds])),
     );
+    // Theo dõi bằng workflow gắn với phụ trách chính (chỉ họ được bật, workflow là của họ), nên đổi phụ trách chính
+    // thì tắt theo dõi và gỡ luôn workflow NGAY trong cùng lệnh update, không để lọt khoảng nào workflow của người
+    // cũ còn chạy trên khách của người mới. Gỡ cả `workflowId` (không chỉ tắt) vì workflow là của người cũ: người
+    // mới bật lại bằng workflow của CHÍNH mình, không thừa kế workflow ngầm.
+    const shouldStopAgentCare =
+      change.primaryChanged && before.agentCare?.enabled === true;
     const isMatched = await this.repo.updateOne(
       ctx.scope,
       customerId,
@@ -272,12 +286,34 @@ export class CareTeamService {
           teamIds,
           lastUpdatedAt: now,
           lastUpdatedBy: ctx.actor.userId,
+          ...(shouldStopAgentCare && {
+            agentCare: {
+              enabled: false,
+              workflowId: null,
+              version: null,
+              autoSend: false,
+            },
+          }),
         },
         $inc: { __v: 1 },
       },
       { session },
     );
     if (!isMatched) throw versionConflict(before.__v);
+    if (shouldStopAgentCare) {
+      await this.progressModel
+        .updateOne(
+          { customerId: oid(customerId), endedAt: null },
+          {
+            $set: {
+              endedAt: now,
+              endedReason: WorkflowProgressEndedReason.PRIMARY_CHANGED,
+            },
+          },
+          { session },
+        )
+        .exec();
+    }
 
     const maps = await this.refs.resolve({
       userIds: [
@@ -293,6 +329,7 @@ export class CareTeamService {
       maps.users,
       mutation.source,
       session,
+      shouldStopAgentCare,
     );
     await this.notifyAssigned(
       ctx,
@@ -367,6 +404,7 @@ export class CareTeamService {
     users: Map<string, string>,
     source: CrmAuditSource,
     session: ClientSession,
+    isAgentCareStopped: boolean,
   ): Promise<void> {
     const entry = (action: CrmAuditAction, changes: CrmAuditChange[]) =>
       this.audit.record(
@@ -391,6 +429,16 @@ export class CareTeamService {
     }
     if (change.removedUserIds.length > 0) {
       await entry(CrmAuditAction.CARE_TEAM_MEMBER_REMOVED, [teamChange]);
+    }
+    if (change.primaryChanged && isAgentCareStopped) {
+      await entry(CrmAuditAction.AGENT_CARE_CHANGED, [
+        { field: 'agentCare.enabled', from: true, to: false },
+        {
+          field: 'agentCare.endedReason',
+          from: null,
+          to: WorkflowProgressEndedReason.PRIMARY_CHANGED,
+        },
+      ]);
     }
     if (change.primaryChanged) {
       const name = (team: CareTeamEntry[]) => {

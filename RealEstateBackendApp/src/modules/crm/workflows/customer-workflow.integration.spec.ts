@@ -1,0 +1,743 @@
+/**
+ * INTEGRATION: workflow trên MỘT khách (W5, tài liệu 03 mục 3.3) qua AuthModule + AgentCredentialsModule + CrmModule THẬT
+ * trên MongoDB Replica Set thật (in-memory) và Redis thật (`docker compose -f docker-compose.dev.yml up -d --wait`).
+ * Spec nằm cạnh module (như workflows.integration.spec) để bộ kiểm cấu trúc không đổi. Các mục W7/W7b thêm describe vào
+ * CHÍNH file này vì dùng chung bộ dữ liệu (khách, workflow, token).
+ */
+import { randomUUID } from 'crypto';
+import fastifyMultipart from '@fastify/multipart';
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { getConnectionToken, MongooseModule } from '@nestjs/mongoose';
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import * as argon2 from 'argon2';
+import type { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { Connection, Types } from 'mongoose';
+import { GlobalExceptionFilter } from '../../../common/filters/global-exception.filter';
+import { requestContextStorage } from '../../../common/services/request-context.service';
+import { createMemoryReplSet } from '../../../shared/database/memory-replset.fixture';
+import { withTransaction } from '../../../shared/database/with-transaction.util';
+import { FeatureFlagModule } from '../../../shared/feature-flags/feature-flag.module';
+import { AgentCredentialsModule } from '../../agent-credentials/agent-credentials.module';
+import { AuthModule } from '../../auth/auth.module';
+import { CareTeamService } from '../care-teams/care-team.service';
+import { CareRole } from '../customers/customer.constants';
+import { CustomerAccessService } from '../customers/access/customer-access.service';
+import { CrmModule } from '../crm.module';
+import { CrmSeedService } from '../seed/crm-seed.service';
+
+jest.setTimeout(240_000);
+
+const PASSWORD = 'Start@123456';
+const RUN_ID = randomUUID().slice(0, 8);
+
+const multipart = (content: Buffer) => {
+  const boundary = `----it${randomUUID().slice(0, 8)}`;
+  const payload = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="workflow.json"\r\nContent-Type: application/json\r\n\r\n`,
+    ),
+    content,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  return {
+    payload,
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+  };
+};
+
+/** 4 nút, có vòng: N01 (gọi) -> N02 (quyết định) -> N01 | N03 (hẹn gặp) -> N04 (kết thúc). */
+const smallFile = (name: string) => ({
+  schemaVersion: 1,
+  name,
+  startNode: 'N01',
+  nodes: [
+    { code: 'N01', title: 'Gọi lần đầu', kind: 'CALL' },
+    { code: 'N02', title: 'Chờ phản hồi', kind: 'DECISION' },
+    { code: 'N03', title: 'Hẹn gặp', kind: 'MEETING' },
+    { code: 'N04', title: 'Xong', kind: 'END' },
+  ],
+  edges: [
+    { from: 'N01', to: 'N02', label: 'đã gọi' },
+    { from: 'N02', to: 'N01', label: 'chưa nghe máy' },
+    { from: 'N02', to: 'N03', label: 'đồng ý gặp' },
+    { from: 'N03', to: 'N04', label: 'đã gặp' },
+  ],
+});
+
+describe('Workflow trên một khách: bật/tắt theo dõi, lọc, đổi phụ trách chính (module CRM thật)', () => {
+  let replSet: MongoMemoryReplSet;
+  let app: NestFastifyApplication;
+  let connection: Connection;
+  const ids: Record<string, string> = {};
+  const tokens: Record<string, string> = {};
+  let lanWorkflow: string;
+  let lanWorkflowV2Only: string;
+  let minhWorkflow: string;
+
+  const send = async (
+    method: 'GET' | 'POST' | 'PUT',
+    url: string,
+    token: string | null,
+    options: { payload?: unknown; headers?: Record<string, string> } = {},
+  ) => {
+    const res = await app.inject({
+      method,
+      url: `/api/v1${url}`,
+      headers: {
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
+      payload: options.payload as never,
+    });
+    return {
+      status: res.statusCode,
+      body:
+        res.body && res.body.startsWith('{') ? JSON.parse(res.body) : undefined,
+    };
+  };
+
+  const insertUser = async (email: string, role: string, extra = {}) => {
+    const { insertedId } = await connection.collection('users').insertOne({
+      email,
+      password: await argon2.hash(PASSWORD),
+      displayName: `User ${email}`,
+      role,
+      roles: [role],
+      status: 'ACTIVE',
+      teamId: null,
+      teamIds: [],
+      deletedAt: null,
+      lastLoginAt: null,
+      ...extra,
+    });
+    return insertedId.toHexString();
+  };
+
+  const login = async (email: string): Promise<string> => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { email, password: PASSWORD },
+    });
+    return JSON.parse(res.body).accessToken as string;
+  };
+
+  /** Token AI của một tài khoản: trả JWT đã đổi (role của chủ, kèm scope). */
+  const agentJwt = async (ownerKey: string, scopes: string[]) => {
+    const created = await send('POST', '/me/agent-tokens', tokens[ownerKey], {
+      payload: { name: `AI ${ownerKey} ${randomUUID().slice(0, 4)}`, scopes },
+      headers: { 'x-idempotency-key': randomUUID() },
+    });
+    expect(created.status).toBe(201);
+    const exchanged = await send('POST', '/auth/agent-tokens/exchange', null, {
+      payload: { token: created.body.data.token },
+    });
+    expect(exchanged.status).toBe(201);
+    return exchanged.body.accessToken as string;
+  };
+
+  const createWorkflow = async (
+    ownerKey: string,
+    name: string,
+    isPublished = true,
+  ) => {
+    const { payload, headers } = multipart(
+      Buffer.from(JSON.stringify(smallFile(name)), 'utf8'),
+    );
+    const created = await send('POST', '/crm/workflows', tokens[ownerKey], {
+      payload,
+      headers: { ...headers, 'x-idempotency-key': randomUUID() },
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    if (isPublished) {
+      const published = await send(
+        'POST',
+        `/crm/workflows/${id}/publish`,
+        tokens[ownerKey],
+        { headers: { 'x-idempotency-key': randomUUID() } },
+      );
+      expect(published.status).toBe(201);
+    }
+    return id;
+  };
+
+  /** Khách do `ownerKey` tạo (người tạo là phụ trách chính), mời thêm các thành viên phụ. */
+  const createCustomer = async (
+    ownerKey: string,
+    name: string,
+    phone: string,
+    members: string[] = [],
+  ) => {
+    const created = await send('POST', '/crm/customers', tokens[ownerKey], {
+      payload: { fullName: name, phone },
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    if (members.length > 0) {
+      const invited = await send(
+        'POST',
+        `/crm/customers/${id}/care-team/members`,
+        tokens.admin,
+        { payload: { userIds: members.map((key) => ids[key]) } },
+      );
+      expect(invited.status).toBe(201);
+    }
+    return id;
+  };
+
+  const putCare = (
+    token: string,
+    customerId: string,
+    payload: Record<string, unknown>,
+  ) =>
+    send('PUT', `/crm/customers/${customerId}/agent-care`, token, { payload });
+  const view = (token: string, customerId: string) =>
+    send('GET', `/crm/customers/${customerId}/workflow`, token);
+  const progressRows = (customerId: string) =>
+    connection
+      .collection('customer_workflow_progress')
+      .find({ customerId: new Types.ObjectId(customerId) })
+      .sort({ createdAt: 1, _id: 1 })
+      .toArray() as Promise<any[]>;
+  const auditRows = (customerId: string, action: string) =>
+    connection
+      .collection('crm_audit_logs')
+      .find({ customerId: new Types.ObjectId(customerId), action })
+      .toArray() as Promise<any[]>;
+
+  beforeAll(async () => {
+    process.env.AUTH_LOGIN_THROTTLE_LIMIT = '10000';
+    process.env.CRM_ENABLED = 'true';
+    process.env.CRM_PII_ENCRYPTION_KEY = 'ab'.repeat(32);
+    process.env.REDIS_KEY_PREFIX = `it-cust-wf-${RUN_ID}:`;
+    replSet = await createMemoryReplSet();
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [() => ({ JWT_SECRET: 'qa-customer-workflow-secret' })],
+        }),
+        MongooseModule.forRoot(replSet.getUri()),
+        FeatureFlagModule,
+        AuthModule,
+        AgentCredentialsModule,
+        CrmModule,
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter(),
+    );
+    const fastify = app.getHttpAdapter().getInstance() as unknown as {
+      decorateReply: (name: string, value: unknown) => void;
+      decorateRequest: (name: string, value: unknown) => void;
+      addHook: (
+        name: 'onRequest',
+        fn: (req: any, reply: unknown, done: () => void) => void,
+      ) => void;
+    };
+    fastify.decorateReply('setCookie', function (this: unknown) {
+      return this;
+    });
+    fastify.decorateReply('clearCookie', function (this: unknown) {
+      return this;
+    });
+    fastify.decorateRequest('cookies', null);
+    fastify.addHook('onRequest', (req, _reply, done) => {
+      req.cookies = {};
+      requestContextStorage.run({ requestId: randomUUID() }, done);
+    });
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    app.useGlobalFilters(new GlobalExceptionFilter());
+    await app.register(fastifyMultipart, {
+      limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5 },
+    });
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+    connection = app.get<Connection>(getConnectionToken());
+    await Promise.all(
+      connection.modelNames().map((name) => connection.model(name).init()),
+    );
+    await app.get(CrmSeedService).seedAll();
+
+    ids.lan = await insertUser('lan@cwf.test', 'STAFF');
+    ids.minh = await insertUser('minh@cwf.test', 'STAFF');
+    ids.stranger = await insertUser('stranger@cwf.test', 'STAFF');
+    ids.manager = await insertUser('manager@cwf.test', 'MANAGER');
+    ids.admin = await insertUser('admin@cwf.test', 'ADMIN');
+    for (const key of ['lan', 'minh', 'stranger', 'manager', 'admin']) {
+      tokens[key] = await login(`${key}@cwf.test`);
+    }
+    lanWorkflow = await createWorkflow('lan', 'Chăm sóc của Lan');
+    lanWorkflowV2Only = await createWorkflow('lan', 'Bản nháp của Lan', false);
+    minhWorkflow = await createWorkflow('minh', 'Chăm sóc của Minh');
+  });
+
+  afterAll(async () => {
+    delete process.env.AUTH_LOGIN_THROTTLE_LIMIT;
+    delete process.env.CRM_ENABLED;
+    delete process.env.CRM_PII_ENCRYPTION_KEY;
+    delete process.env.REDIS_KEY_PREFIX;
+    delete process.env.AGENT_AUTO_CARE_AVAILABLE;
+    await app?.close();
+    await replSet?.stop();
+  });
+
+  describe('W5: bật theo dõi chỉ dành cho phụ trách chính', () => {
+    let customerId: string;
+
+    beforeAll(async () => {
+      customerId = await createCustomer('lan', 'Khách W5 chính', '0913100001', [
+        'minh',
+        'manager',
+      ]);
+    });
+
+    it('người chăm phụ, Quản lý (trong nhóm chăm sóc) và Quản trị bị từ chối 403 AGENT_CARE_NOT_PRIMARY, không ghi gì', async () => {
+      for (const key of ['minh', 'manager', 'admin']) {
+        const res = await putCare(tokens[key], customerId, {
+          enabled: true,
+          workflowId: key === 'minh' ? minhWorkflow : lanWorkflow,
+        });
+        expect([key, res.status, res.body.errorCode]).toEqual([
+          key,
+          403,
+          'AGENT_CARE_NOT_PRIMARY',
+        ]);
+      }
+      expect(await progressRows(customerId)).toHaveLength(0);
+      const raw = await connection
+        .collection('customers')
+        .findOne({ _id: new Types.ObjectId(customerId) });
+      expect(raw?.agentCare).toBeUndefined();
+    });
+
+    it('khách ngoài phạm vi: 404 (không lộ khách tồn tại)', async () => {
+      const res = await putCare(tokens.stranger, customerId, { enabled: true });
+      expect(res.status).toBe(404);
+      expect((await view(tokens.stranger, customerId)).status).toBe(404);
+    });
+
+    it('bật khi chưa chọn workflow: 409 WORKFLOW_REQUIRED', async () => {
+      const res = await putCare(tokens.lan, customerId, { enabled: true });
+      expect(res.status).toBe(409);
+      expect(res.body.errorCode).toBe('WORKFLOW_REQUIRED');
+    });
+
+    it('workflow của người khác 404, chưa công bố 409 WORKFLOW_NOT_PUBLISHED', async () => {
+      const others = await putCare(tokens.lan, customerId, {
+        enabled: true,
+        workflowId: minhWorkflow,
+      });
+      expect(others.status).toBe(404);
+      const draft = await putCare(tokens.lan, customerId, {
+        enabled: true,
+        workflowId: lanWorkflowV2Only,
+      });
+      expect(draft.status).toBe(409);
+      expect(draft.body.errorCode).toBe('WORKFLOW_NOT_PUBLISHED');
+    });
+
+    it('phụ trách chính bật theo dõi: một transaction mở tiến độ ở nút bắt đầu, audit AGENT_CARE_CHANGED, không tăng __v', async () => {
+      const before = await connection
+        .collection('customers')
+        .findOne({ _id: new Types.ObjectId(customerId) });
+      const res = await putCare(tokens.lan, customerId, {
+        enabled: true,
+        workflowId: lanWorkflow,
+      });
+      expect(res.status).toBe(200);
+      const data = res.body.data;
+      expect(data.agentCare).toMatchObject({
+        enabled: true,
+        workflowId: lanWorkflow,
+        version: 1,
+        autoSend: false,
+      });
+      expect(data.state).toEqual({ kind: 'RUNNING' });
+      expect(data.progress).toMatchObject({
+        currentNode: 'N01',
+        visited: [],
+        endedAt: null,
+      });
+      expect(data.nextNodes.map((n: any) => n.node.code)).toEqual(['N02']);
+      expect(data.canEdit).toBe(true);
+      expect(data.canAct).toBe(true);
+      expect(data.effectiveMode).toBe('NOTIFY');
+      const rows = await progressRows(customerId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].endedAt).toBeNull();
+      const after = await connection
+        .collection('customers')
+        .findOne({ _id: new Types.ObjectId(customerId) });
+      expect(after?.__v).toBe(before?.__v);
+      expect(after?.lastUpdatedAt).toEqual(before?.lastUpdatedAt);
+      const audit = await auditRows(customerId, 'AGENT_CARE_CHANGED');
+      expect(audit).toHaveLength(1);
+      expect(audit[0].changes.map((c: any) => c.field)).toEqual(
+        expect.arrayContaining(['agentCare.enabled', 'agentCare.workflowId']),
+      );
+    });
+
+    it('gọi lại đúng giá trị cũ: không ghi thêm tiến độ hay audit (idempotent)', async () => {
+      const res = await putCare(tokens.lan, customerId, {
+        enabled: true,
+        workflowId: lanWorkflow,
+      });
+      expect(res.status).toBe(200);
+      expect(await progressRows(customerId)).toHaveLength(1);
+      expect(await auditRows(customerId, 'AGENT_CARE_CHANGED')).toHaveLength(1);
+    });
+
+    it('autoSend chỉ được LƯU; chế độ hiệu lực vẫn NOTIFY khi cờ tính năng tắt, thành AUTO khi cờ bật', async () => {
+      const res = await putCare(tokens.lan, customerId, { autoSend: true });
+      expect(res.status).toBe(200);
+      expect(res.body.data.agentCare.autoSend).toBe(true);
+      expect(res.body.data.effectiveMode).toBe('NOTIFY');
+      process.env.AGENT_AUTO_CARE_AVAILABLE = 'true';
+      try {
+        expect(
+          (await view(tokens.lan, customerId)).body.data.effectiveMode,
+        ).toBe('AUTO');
+        // Tắt autoSend nhưng người chăm chính bật `agentAutoCare` cũng cho AUTO.
+        await putCare(tokens.lan, customerId, { autoSend: false });
+        expect(
+          (await view(tokens.lan, customerId)).body.data.effectiveMode,
+        ).toBe('NOTIFY');
+        await connection
+          .collection('users')
+          .updateOne(
+            { _id: new Types.ObjectId(ids.lan) },
+            { $set: { agentAutoCare: true } },
+          );
+        expect(
+          (await view(tokens.lan, customerId)).body.data.effectiveMode,
+        ).toBe('AUTO');
+      } finally {
+        delete process.env.AGENT_AUTO_CARE_AVAILABLE;
+        await connection
+          .collection('users')
+          .updateOne(
+            { _id: new Types.ObjectId(ids.lan) },
+            { $unset: { agentAutoCare: '' } },
+          );
+      }
+      expect((await view(tokens.lan, customerId)).body.data.effectiveMode).toBe(
+        'NOTIFY',
+      );
+    });
+
+    it('người xem được khách đều đọc được; canEdit chỉ cho phụ trách chính, canAct chỉ cho chủ workflow', async () => {
+      for (const [key, canEdit, canAct] of [
+        ['lan', true, true],
+        ['minh', false, false],
+        ['manager', false, false],
+        ['admin', false, false],
+      ] as const) {
+        const res = await view(tokens[key], customerId);
+        expect([key, res.status]).toEqual([key, 200]);
+        expect([key, res.body.data.canEdit, res.body.data.canAct]).toEqual([
+          key,
+          canEdit,
+          canAct,
+        ]);
+      }
+    });
+
+    it('agent: token READ của chủ workflow đọc được với canAct=true; token của người khác canAct=false; PUT agent-care bị chặn bởi scope', async () => {
+      const lanAgent = await agentJwt('lan', ['READ']);
+      const minhAgent = await agentJwt('minh', ['READ']);
+      const mine = await view(lanAgent, customerId);
+      expect(mine.status).toBe(200);
+      expect(mine.body.data.canAct).toBe(true);
+      const theirs = await view(minhAgent, customerId);
+      expect(theirs.status).toBe(200);
+      expect(theirs.body.data.canAct).toBe(false);
+      const write = await putCare(lanAgent, customerId, { enabled: false });
+      expect(write.status).toBe(403);
+      const noRead = await agentJwt('lan', ['PROPOSE']);
+      expect((await view(noRead, customerId)).status).toBe(403);
+    });
+
+    it('đổi sang workflow khác lúc đang bật: đóng tiến độ cũ REPLACED, mở dòng mới; tắt thì DISABLED và autoSend về false', async () => {
+      const second = await createWorkflow('lan', 'Chăm sóc thứ hai');
+      const swapped = await putCare(tokens.lan, customerId, {
+        workflowId: second,
+      });
+      expect(swapped.status).toBe(200);
+      expect(swapped.body.data.agentCare.workflowId).toBe(second);
+      let rows = await progressRows(customerId);
+      expect(rows.map((r) => r.endedReason)).toEqual(['REPLACED', null]);
+
+      await putCare(tokens.lan, customerId, { autoSend: true });
+      const off = await putCare(tokens.lan, customerId, { enabled: false });
+      expect(off.status).toBe(200);
+      expect(off.body.data.state).toEqual({ kind: 'OFF' });
+      expect(off.body.data.agentCare).toMatchObject({
+        enabled: false,
+        workflowId: second,
+        autoSend: false,
+      });
+      expect(off.body.data.closedProgress).toHaveLength(2);
+      rows = await progressRows(customerId);
+      expect(rows.map((r) => r.endedReason)).toEqual(['REPLACED', 'DISABLED']);
+    });
+  });
+
+  describe('W5: bộ lọc agentCare', () => {
+    let watched: string;
+    let unwatched: string;
+    let legacy: string;
+
+    beforeAll(async () => {
+      watched = await createCustomer(
+        'lan',
+        'Khách đang theo dõi',
+        '0913100010',
+      );
+      unwatched = await createCustomer(
+        'lan',
+        'Khách tắt theo dõi',
+        '0913100011',
+      );
+      legacy = await createCustomer(
+        'lan',
+        'Khách cũ không có agentCare',
+        '0913100012',
+      );
+      expect(
+        (
+          await putCare(tokens.lan, watched, {
+            enabled: true,
+            workflowId: lanWorkflow,
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await putCare(tokens.lan, unwatched, {
+            enabled: true,
+            workflowId: lanWorkflow,
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (await putCare(tokens.lan, unwatched, { enabled: false })).status,
+      ).toBe(200);
+    });
+
+    const listIds = async (query: string) => {
+      const res = await send(
+        'GET',
+        `/crm/customers?${query}&limit=100`,
+        tokens.lan,
+      );
+      expect(res.status).toBe(200);
+      return res.body.data.map((c: any) => c.id) as string[];
+    };
+
+    it('agentCare=true chỉ trả khách đang theo dõi; false gồm cả khách tắt và khách cũ thiếu trường', async () => {
+      const on = await listIds('agentCare=true');
+      expect(on).toContain(watched);
+      expect(on).not.toContain(unwatched);
+      expect(on).not.toContain(legacy);
+      const off = await listIds('agentCare=false');
+      expect(off).toEqual(expect.arrayContaining([unwatched, legacy]));
+      expect(off).not.toContain(watched);
+      const all = await listIds('');
+      expect(all).toEqual(expect.arrayContaining([watched, unwatched, legacy]));
+    });
+
+    it('list-counts nhận cùng bộ lọc; mục danh sách có agentCare (khách cũ trả giá trị mặc định)', async () => {
+      const sum = (res: any) =>
+        Object.values(res.body.data as Record<string, number>).reduce(
+          (a: number, b) => a + (typeof b === 'number' ? b : 0),
+          0,
+        );
+      const total = await send('GET', '/crm/customers/list-counts', tokens.lan);
+      const on = await send(
+        'GET',
+        '/crm/customers/list-counts?agentCare=true',
+        tokens.lan,
+      );
+      const off = await send(
+        'GET',
+        '/crm/customers/list-counts?agentCare=false',
+        tokens.lan,
+      );
+      expect(on.status).toBe(200);
+      expect(off.status).toBe(200);
+      expect(sum(on) + sum(off)).toBe(sum(total));
+      expect(sum(on)).toBeGreaterThan(0);
+
+      const list = await send('GET', '/crm/customers?limit=100', tokens.lan);
+      const byId = new Map<string, any>(
+        list.body.data.map((c: any) => [c.id, c]),
+      );
+      expect(byId.get(watched).agentCare).toMatchObject({
+        enabled: true,
+        workflowId: lanWorkflow,
+      });
+      expect(byId.get(legacy).agentCare).toEqual({
+        enabled: false,
+        workflowId: null,
+        version: null,
+        autoSend: false,
+      });
+    });
+
+    it('giá trị không phải boolean: 400', async () => {
+      const res = await send(
+        'GET',
+        '/crm/customers?agentCare=maybe',
+        tokens.lan,
+      );
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe('W5: đổi phụ trách chính tắt theo dõi trong cùng transaction', () => {
+    it('watch và autoSend về false, tiến độ đóng PRIMARY_CHANGED, có audit; người phụ trách mới không thừa kế workflow đang chạy', async () => {
+      const customerId = await createCustomer(
+        'lan',
+        'Khách đổi phụ trách',
+        '0913100020',
+        ['minh'],
+      );
+      expect(
+        (
+          await putCare(tokens.lan, customerId, {
+            enabled: true,
+            workflowId: lanWorkflow,
+            autoSend: true,
+          })
+        ).status,
+      ).toBe(200);
+
+      // Quy tắc v1.0.5: phụ trách chính khóa vĩnh viễn qua API nên chỉ có thể đổi bằng đường nội bộ (sửa dữ liệu cũ,
+      // việc sau này). Gọi thẳng cổng duy nhất `applyInSession` để khóa hành vi "mọi đường đổi PRIMARY đi qua đây".
+      const careTeam = app.get(CareTeamService);
+      const ctx = await app
+        .get(CustomerAccessService)
+        .resolve({ sub: ids.admin });
+      const now = new Date();
+      await withTransaction(connection, (session) =>
+        careTeam.applyInSession(
+          ctx,
+          customerId,
+          {
+            authorize: () => undefined,
+            plan: (team) => ({
+              careTeam: team.map((member) => ({
+                ...member,
+                role: member.userId.equals(new Types.ObjectId(ids.minh))
+                  ? CareRole.PRIMARY
+                  : CareRole.MEMBER,
+                addedAt: now,
+              })),
+              addedUserIds: [],
+              removedUserIds: [],
+              primaryChanged: true,
+            }),
+            source: 'WEB',
+            origin: 'TEAM_ADD',
+          },
+          session,
+        ),
+      );
+
+      const raw = await connection
+        .collection('customers')
+        .findOne({ _id: new Types.ObjectId(customerId) });
+      expect(String(raw?.primaryAssigneeId)).toBe(ids.minh);
+      expect(raw?.agentCare).toMatchObject({
+        enabled: false,
+        workflowId: null,
+        version: null,
+        autoSend: false,
+      });
+      const rows = await progressRows(customerId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].endedReason).toBe('PRIMARY_CHANGED');
+      expect(rows[0].endedAt).not.toBeNull();
+      expect(await auditRows(customerId, 'AGENT_CARE_CHANGED')).toHaveLength(2);
+
+      const asMinh = await view(tokens.minh, customerId);
+      expect(asMinh.body.data).toMatchObject({
+        state: { kind: 'OFF' },
+        canEdit: true,
+        canAct: false,
+      });
+      const asLan = await view(tokens.lan, customerId);
+      expect(asLan.body.data.canEdit).toBe(false);
+      // Người mới không thừa kế workflow của người cũ: bật mà không chọn workflow là 409; chọn workflow của người cũ là 404.
+      const reuse = await putCare(tokens.minh, customerId, { enabled: true });
+      expect(reuse.status).toBe(409);
+      const stolen = await putCare(tokens.minh, customerId, {
+        enabled: true,
+        workflowId: lanWorkflow,
+      });
+      expect(stolen.status).toBe(404);
+      const own = await putCare(tokens.minh, customerId, {
+        enabled: true,
+        workflowId: minhWorkflow,
+      });
+      expect(own.status).toBe(200);
+      expect(own.body.data.canAct).toBe(true);
+    });
+
+    it('đổi người chăm khi khách chưa bật theo dõi không đụng tới agentCare', async () => {
+      const customerId = await createCustomer(
+        'lan',
+        'Khách chưa watch',
+        '0913100021',
+        ['minh'],
+      );
+      const careTeam = app.get(CareTeamService);
+      const ctx = await app
+        .get(CustomerAccessService)
+        .resolve({ sub: ids.admin });
+      await withTransaction(connection, (session) =>
+        careTeam.applyInSession(
+          ctx,
+          customerId,
+          {
+            authorize: () => undefined,
+            plan: (team) => ({
+              careTeam: team.map((member) => ({
+                ...member,
+                role: member.userId.equals(new Types.ObjectId(ids.minh))
+                  ? CareRole.PRIMARY
+                  : CareRole.MEMBER,
+              })),
+              addedUserIds: [],
+              removedUserIds: [],
+              primaryChanged: true,
+            }),
+            source: 'WEB',
+            origin: 'TEAM_ADD',
+          },
+          session,
+        ),
+      );
+      const raw = await connection
+        .collection('customers')
+        .findOne({ _id: new Types.ObjectId(customerId) });
+      expect(raw?.agentCare).toBeUndefined();
+      expect(await auditRows(customerId, 'AGENT_CARE_CHANGED')).toHaveLength(0);
+    });
+  });
+});

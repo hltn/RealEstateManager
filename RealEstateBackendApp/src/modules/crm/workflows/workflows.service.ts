@@ -74,7 +74,7 @@ const JSON_LIKE_MIME =
   /^(application\/(json|octet-stream)|text\/plain)?(;.*)?$/i;
 
 /** Dòng header đọc ra (lean) đủ để dựng response. */
-interface WorkflowRow {
+export interface WorkflowRow {
   _id: Types.ObjectId;
   name: string;
   description: string | null;
@@ -96,7 +96,7 @@ interface ParsedUpload {
 }
 
 /** Hình dạng dòng lean của một bản, đủ cho `toVersionDetail`. */
-type VersionLean = Pick<
+export type VersionLean = Pick<
   CareWorkflowVersion,
   | 'version'
   | 'status'
@@ -582,7 +582,7 @@ export class WorkflowsService {
     };
   }
 
-  private toResponse(row: WorkflowRow): WorkflowResponseDto {
+  toResponse(row: WorkflowRow): WorkflowResponseDto {
     return {
       id: row._id.toHexString(),
       name: row.name,
@@ -625,7 +625,7 @@ export class WorkflowsService {
     };
   }
 
-  private toVersionDetail(row: VersionLean): WorkflowVersionDetailResponseDto {
+  toVersionDetail(row: VersionLean): WorkflowVersionDetailResponseDto {
     return {
       ...this.toVersionSummary({
         ...row,

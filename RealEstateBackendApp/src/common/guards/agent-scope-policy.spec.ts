@@ -250,6 +250,21 @@ describe('isAgentRequestAllowed (bảng scope của Agent credential)', () => {
       }
     });
 
+    it('agent chỉ ĐỌC được workflow của khách; bật/tắt theo dõi và đổi bản là việc của phụ trách chính (người)', () => {
+      const base = `/api/v1/crm/customers/${ID}`;
+      expect(isAgentRequestAllowed(READ, 'GET', `${base}/workflow`)).toBe(true);
+      expect(isAgentRequestAllowed(WRITE, 'GET', `${base}/workflow`)).toBe(
+        false,
+      );
+      expect(isAgentRequestAllowed(ALL, 'PUT', `${base}/agent-care`)).toBe(
+        false,
+      );
+      expect(
+        isAgentRequestAllowed(ALL, 'POST', `${base}/agent-care/switch-version`),
+      ).toBe(false);
+      expect(isAgentRequestAllowed(ALL, 'PUT', `${base}/workflow`)).toBe(false);
+    });
+
     it('vùng cấm chặn cả ghi, kể cả khi scope được thêm route trùng tiền tố sau này', () => {
       for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
         expect(

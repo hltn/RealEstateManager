@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { CrmActor } from '../common/access/crm-actor';
+import { normalizeAgentCare } from '../workflows/agent-care';
 import { maskPhone } from '../common/utils/phone-normalizer.util';
 import { canSetInitialPrimary } from '../care-teams/care-team.rules';
 import { getDeleteDenial } from './access/customer-delete-policy';
@@ -28,7 +29,7 @@ import { maskNationalId } from './utils/customer-rules.util';
 
 /** Field cần đọc để dựng list item (KHÔNG gồm nationalId, searchText). */
 const LIST_FIELDS =
-  'customerCode fullName phone statusId sourceId sourceCode interestedProjectIds areaId areaCode tagIds progress criteria.demand.isDone criteria.motivation.isDone criteria.finance.isDone criteria.timing.isDone careTeam.userId primaryAssigneeId nextAppointmentAt lastCareLogAt lastUpdatedAt personaCompleteness deletedAt deletedBy anonymizedAt purgingAt';
+  'customerCode fullName phone statusId sourceId sourceCode interestedProjectIds areaId areaCode tagIds progress criteria.demand.isDone criteria.motivation.isDone criteria.finance.isDone criteria.timing.isDone careTeam.userId primaryAssigneeId nextAppointmentAt lastCareLogAt lastUpdatedAt personaCompleteness agentCare deletedAt deletedBy anonymizedAt purgingAt';
 
 /**
  * Projection của danh sách khách. `persona` chứa trường nhạy cảm nên KHÔNG lấy cả mảng: `$elemMatch` chỉ đọc
@@ -143,6 +144,7 @@ export const toListItem = (
   lastCareLogAt: iso(doc.lastCareLogAt),
   lastUpdatedAt: iso(doc.lastUpdatedAt)!,
   personaCompleteness: doc.personaCompleteness ?? 0,
+  agentCare: normalizeAgentCare(doc.agentCare),
 });
 
 export const toDeletedListItem = (
