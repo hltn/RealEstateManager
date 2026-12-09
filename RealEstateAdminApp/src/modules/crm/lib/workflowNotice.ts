@@ -9,7 +9,8 @@ import type { WorkflowNoticeInfo } from '@crm/workflows/types';
 /** DUE = đã đến giờ nhắn (nhắc ngay); FUTURE = hẹn giờ, sẽ nhắc lúc `scheduledAt`. */
 export type WorkflowNoticeTiming = 'DUE' | 'FUTURE';
 
-type NoticeTime = Pick<WorkflowNoticeInfo, 'scheduledAt'>;
+/** Chỉ cần `scheduledAt`; khai báo qua Partial của cả thông báo để ai truyền nguyên `workflowNotice` cũng hợp lệ. */
+type NoticeTime = Partial<WorkflowNoticeInfo>;
 
 export const getWorkflowNoticeTiming = (notice: NoticeTime, now: Date = new Date()): WorkflowNoticeTiming =>
   notice.scheduledAt && Date.parse(notice.scheduledAt) > now.getTime() ? 'FUTURE' : 'DUE';
