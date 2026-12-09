@@ -265,8 +265,8 @@ export class AgentCredentialsService {
   /**
    * "Khóa ghi" chủ token bằng cách tăng `__v` của user trong transaction: hai request tạo token đồng thời của
    * cùng một chủ xung đột ghi (một bên retry và thấy token của bên kia), nên đếm-rồi-chèn không vượt giới hạn 10
-   * và không sinh hai tên trùng. Với `requireEligible`, chủ phải đang ACTIVE và có vai trò CRM (EDITOR hoặc
-   * tài khoản dịch vụ cũ không có token AI), nếu không 409.
+   * và không sinh hai tên trùng. Với `requireEligible`, chủ phải đang ACTIVE và có vai trò CRM (chủ chỉ có vai trò EDITOR
+   * không có vai trò CRM thì không có token AI), nếu không 409.
    */
   private async lockOwner(
     owner: Types.ObjectId,
@@ -279,7 +279,7 @@ export class AgentCredentialsService {
         { $inc: { __v: 1 } },
         { session, returnDocument: 'after' },
       )
-      .select('status role roles isServiceAccount')
+      .select('status role roles')
       .lean()
       .exec();
     if (!user) {
@@ -291,9 +291,7 @@ export class AgentCredentialsService {
     }
     if (
       options.requireEligible &&
-      (user.status !== UserStatus.ACTIVE ||
-        user.isServiceAccount === true ||
-        !hasCrmRole(rolesOf(user)))
+      (user.status !== UserStatus.ACTIVE || !hasCrmRole(rolesOf(user)))
     ) {
       throw new BusinessException(
         ErrorCode.AGENT_CREDENTIAL_OWNER_INVALID,

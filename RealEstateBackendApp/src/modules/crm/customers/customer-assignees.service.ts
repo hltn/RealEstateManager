@@ -30,8 +30,7 @@ const VIETNAMESE_COLLATION = { locale: 'vi' } as const;
  *
  * Tập người = những người xuất hiện trong `careTeam` của các khách mà người gọi được thấy (`buildCustomerScope`, bỏ khách
  * xóa mềm). Không lọc trạng thái/role: khách vẫn gắn với người đã bị khóa hoặc đã đổi role và người dùng cần lọc được họ
- * (kèm `isLocked`). Đây là nguồn LỌC trên dữ liệu có sẵn nên KHÔNG loại user dịch vụ của AI (khách đã gắn AI vẫn lọc được),
- * chỉ đánh dấu `isServiceAccount`. Chỉ trả id, tên, vai trò, nhóm, cờ khóa — không email/SĐT/CCCD.
+ * (kèm `isLocked`). Chỉ trả id, tên, vai trò, nhóm, cờ khóa — không email/SĐT/CCCD.
  */
 @Injectable()
 export class CustomerAssigneesService {
@@ -74,7 +73,7 @@ export class CustomerAssigneesService {
     const [users, total] = await Promise.all([
       this.userModel
         .find(filter)
-        .select('displayName role roles status teamId teamIds isServiceAccount')
+        .select('displayName role roles status teamId teamIds')
         .collation(VIETNAMESE_COLLATION)
         .sort({ displayName: 1, _id: 1 })
         .skip(skip)
@@ -95,13 +94,7 @@ export class CustomerAssigneesService {
     users: Array<
       Pick<
         User,
-        | 'displayName'
-        | 'role'
-        | 'roles'
-        | 'status'
-        | 'teamId'
-        | 'teamIds'
-        | 'isServiceAccount'
+        'displayName' | 'role' | 'roles' | 'status' | 'teamId' | 'teamIds'
       > & { _id: Types.ObjectId }
     >,
   ): Promise<CustomerAssigneeResponseDto[]> {
@@ -140,7 +133,6 @@ export class CustomerAssigneesService {
         team: userTeamIds.length > 0 ? toRef(userTeamIds[0]) : null,
         teams: userTeamIds.map(toRef),
         isLocked: user.status === UserStatus.BLOCKED,
-        isServiceAccount: user.isServiceAccount === true,
       };
     });
   }

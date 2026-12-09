@@ -98,7 +98,7 @@ export class Reminder {
   @Prop({ type: Types.ObjectId, default: null })
   assigneeId: Types.ObjectId | null;
 
-  /** Người tạo (tài khoản dịch vụ của Agent credential) và tên chép lại lúc tạo để thông báo/audit không phụ thuộc đổi tên. */
+  /** Người tạo (chủ token khi nhắc do AI tạo) và tên chép lại lúc tạo để thông báo/audit không phụ thuộc đổi tên. */
   @Prop({ type: Types.ObjectId, default: null })
   createdById: Types.ObjectId | null;
 

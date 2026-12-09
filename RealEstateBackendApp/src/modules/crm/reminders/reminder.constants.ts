@@ -44,5 +44,4 @@ export enum AiReminderAssigneeRejectReason {
   NOT_IN_CARE_TEAM = 'NOT_IN_CARE_TEAM',
   NOT_ACTIVE = 'NOT_ACTIVE',
   NOT_CRM_ROLE = 'NOT_CRM_ROLE',
-  SERVICE_ACCOUNT = 'SERVICE_ACCOUNT',
 }

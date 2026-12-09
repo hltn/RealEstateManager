@@ -110,7 +110,7 @@ export enum CrmAuditAction {
   REMINDER_CREATED = 'REMINDER_CREATED',
 }
 
-/** `AI`: thao tác của user dịch vụ (Agent credential), gán ở backend theo claim JWT, không tin header. */
+/** `AI`: thao tác của AI chạy bằng token của chủ (ghi kèm id + tên token), gán ở backend theo claim JWT, không tin header. */
 export type CrmAuditSource = 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM' | 'AI';
 
 export interface CrmAuditChange {

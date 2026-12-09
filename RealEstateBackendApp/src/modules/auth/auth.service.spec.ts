@@ -177,17 +177,6 @@ describe('AuthService (contract mục 16.1)', () => {
       expect(argon2.verify).toHaveBeenCalledWith('$argon2id$hash', 'wrongpass');
     });
 
-    it('tài khoản dịch vụ của AI (isServiceAccount) → null như sai mật khẩu, KHÔNG verify argon2', async () => {
-      userModel.findOne.mockReturnValue(
-        chainable(buildUserDoc({ isServiceAccount: true })),
-      );
-
-      await expect(
-        service.validateUser(EMAIL, 'password123'),
-      ).resolves.toBeNull();
-      expect(argon2.verify).not.toHaveBeenCalled();
-    });
-
     it('đúng password → trả UserDocument (kèm password để login dùng)', async () => {
       const chain = chainable(buildUserDoc());
       userModel.findOne.mockReturnValue(chain);
@@ -411,11 +400,6 @@ describe('AuthService (contract mục 16.1)', () => {
         'chủ mất vai trò CRM (chỉ còn EDITOR)',
         credential(),
         owner({ role: UserRole.EDITOR, roles: [UserRole.EDITOR] }),
-      ],
-      [
-        'chủ là tài khoản dịch vụ cũ',
-        credential(),
-        owner({ isServiceAccount: true }),
       ],
     ])(
       '%s → cùng một UnauthorizedException, không ký JWT',

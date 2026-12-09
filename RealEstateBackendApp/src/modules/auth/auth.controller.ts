@@ -73,7 +73,7 @@ export class AuthController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({
     summary:
-      'Đổi Agent token (rem_...) lấy JWT ngắn hạn của user dịch vụ (công khai, có throttle)',
+      'Đổi Agent token (rem_...) lấy JWT ngắn hạn mang danh tính chủ token (công khai, có throttle)',
   })
   async exchangeAgentToken(
     @Body() dto: ExchangeAgentTokenDto,

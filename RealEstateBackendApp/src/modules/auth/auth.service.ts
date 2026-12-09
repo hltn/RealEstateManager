@@ -144,8 +144,6 @@ export class AuthService implements OnModuleInit {
       .lean()
       .exec();
     if (!user) return null;
-    // User dịch vụ của AI không có mật khẩu dùng được: trả null như sai mật khẩu để không lộ loại tài khoản.
-    if (user.isServiceAccount) return null;
     const isValid = await argon2.verify(user.password, password);
     if (!isValid) return null;
     return user;
@@ -255,8 +253,7 @@ export class AuthService implements OnModuleInit {
       })
       .lean()
       .exec();
-    // Tài khoản dịch vụ cũ không bao giờ là chủ hợp lệ, dù có vai trò CRM.
-    if (!owner || owner.isServiceAccount || !hasCrmRole(rolesOf(owner))) {
+    if (!owner || !hasCrmRole(rolesOf(owner))) {
       throw rejected();
     }
 

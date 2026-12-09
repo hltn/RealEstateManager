@@ -23,7 +23,7 @@ export const RATE_LIMITS = {
   INVITEE_SEARCH: { limit: 60, windowMs: 60_000 },
   /** Tạo thẻ mới: 30 lần/phút/người (mọi vai trò được tạo thẻ, chống làm rác danh sách thẻ). */
   TAG_CREATE: { limit: 30, windowMs: 60_000 },
-  /** Tạo nhắc việc cho nhân viên bằng AI: 20 lần/giờ/credential (khóa theo `agentCredentialId`, không theo user dịch vụ dùng chung). */
+  /** Tạo nhắc việc cho nhân viên bằng AI: 20 lần/giờ/token (khóa theo `agentCredentialId`, không theo chủ token: mỗi token một hạn mức riêng). */
   AI_REMINDER_CREATE: { limit: 20, windowMs: 3_600_000 },
 } as const;
 

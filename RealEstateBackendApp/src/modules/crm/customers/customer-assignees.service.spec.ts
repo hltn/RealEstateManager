@@ -218,15 +218,13 @@ describe('CustomerAssigneesService: loại trừ và lọc (FR-18)', () => {
     expect(find.sort).toHaveBeenCalledWith({ displayName: 1, _id: 1 });
     expect(find.collation).toHaveBeenCalledWith({ locale: 'vi' });
     const selected = find.select.mock.calls[0][0] as string;
-    expect(selected).toBe(
-      'displayName role roles status teamId teamIds isServiceAccount',
-    );
+    expect(selected).toBe('displayName role roles status teamId teamIds');
     expect(selected).not.toMatch(/email|phone|nationalId|password/);
   });
 });
 
 describe('CustomerAssigneesService: response (FR-09, FR-18)', () => {
-  it('trả id, displayName, role, team, teams, isLocked, isServiceAccount (user dịch vụ AI vẫn có trong danh sách lọc); không có trường nhạy cảm; BLOCKED ⇒ isLocked true', async () => {
+  it('trả id, displayName, role, team, teams, isLocked; không có trường nhạy cảm; BLOCKED ⇒ isLocked true', async () => {
     const active = oid();
     const blocked = oid();
     const teamA = oid();
@@ -252,7 +250,6 @@ describe('CustomerAssigneesService: response (FR-09, FR-18)', () => {
           roles: [UserRole.STAFF],
           status: UserStatus.BLOCKED,
           teamIds: [],
-          isServiceAccount: true,
         },
       ],
       teams: [
@@ -273,7 +270,6 @@ describe('CustomerAssigneesService: response (FR-09, FR-18)', () => {
           { id: String(teamB), label: 'Nhóm B' },
         ],
         isLocked: false,
-        isServiceAccount: false,
       },
       {
         id: String(blocked),
@@ -282,7 +278,6 @@ describe('CustomerAssigneesService: response (FR-09, FR-18)', () => {
         team: null,
         teams: [],
         isLocked: true,
-        isServiceAccount: true,
       },
     ]);
     const json = JSON.stringify(result);

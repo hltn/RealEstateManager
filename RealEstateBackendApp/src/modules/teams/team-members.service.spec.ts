@@ -63,7 +63,6 @@ describe('TeamMembersService', () => {
             displayName: 'Bình',
             role: UserRole.STAFF,
             status: UserStatus.BLOCKED,
-            isServiceAccount: true,
           },
         ]),
       ),
@@ -103,14 +102,12 @@ describe('TeamMembersService', () => {
           roles: [UserRole.STAFF, UserRole.MANAGER],
           status: UserStatus.ACTIVE,
           isManager: true,
-          isServiceAccount: false,
         },
         expect.objectContaining({
           displayName: 'Bình',
           roles: [UserRole.STAFF],
           status: UserStatus.BLOCKED,
           isManager: false,
-          isServiceAccount: true,
         }),
       ]);
       expect(result.meta).toEqual({
@@ -167,7 +164,6 @@ describe('TeamMembersService', () => {
         status: UserStatus.ACTIVE,
         teamId: String(teamId),
         teamIds: [String(teamId)],
-        isServiceAccount: false,
       });
 
       const member = await service.add(jwt, String(teamId), String(memberId));
@@ -184,7 +180,6 @@ describe('TeamMembersService', () => {
         roles: [UserRole.STAFF],
         status: UserStatus.ACTIVE,
         isManager: true,
-        isServiceAccount: false,
       });
     });
 

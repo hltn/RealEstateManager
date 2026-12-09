@@ -28,7 +28,7 @@ export class CreateReminderDto {
 
   @ApiProperty({
     description:
-      'Nhân viên nhận nhắc: phải thuộc nhóm chăm sóc của khách (hoặc là Quản lý nhóm chủ), đang hoạt động, không phải tài khoản dịch vụ',
+      'Nhân viên nhận nhắc: phải thuộc nhóm chăm sóc của khách (hoặc là Quản lý nhóm chủ), đang hoạt động',
   })
   @IsMongoId()
   assigneeUserId: string;

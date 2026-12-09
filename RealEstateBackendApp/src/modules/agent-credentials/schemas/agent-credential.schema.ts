@@ -11,7 +11,7 @@ import {
  *
  * - `tokenHash` select:false + unique: token thô không bao giờ lưu, chỉ nạp khi đổi token.
  * - Bật/tắt đổi `status` (ACTIVE/DISABLED); xóa là xóa mềm (`deletedAt`) để giữ dấu vết audit.
- * - Tương thích ngược: bản ghi của mô hình cũ không có `ownerId` (null) và còn `serviceUserId`; chúng không bao giờ
+ * - Tương thích ngược: bản ghi của mô hình cũ không có `ownerId` (null) và còn trường `serviceUserId` (schema không khai nữa, Mongoose bỏ qua); chúng không bao giờ
  *   khớp truy vấn theo chủ nên tự ngưng dùng, script `007_retire_legacy_agent_credentials` đánh dấu xóa mềm chúng.
  */
 @Schema({ collection: 'agent_credentials', timestamps: true })
@@ -25,10 +25,6 @@ export class AgentCredential {
   /** Chủ token = danh tính khi AI chạy. Null chỉ ở bản ghi mô hình cũ. */
   @Prop({ type: Types.ObjectId, ref: 'User', default: null })
   ownerId: Types.ObjectId | null;
-
-  /** Lịch sử của mô hình "user dịch vụ riêng": không dùng nữa, bỏ ở bước dọn cuối (kế hoạch 02, D3). */
-  @Prop({ type: Types.ObjectId, ref: 'User', default: null })
-  serviceUserId: Types.ObjectId | null;
 
   @Prop({ type: String, required: true, unique: true, select: false })
   tokenHash: string;

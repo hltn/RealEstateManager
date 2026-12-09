@@ -41,7 +41,6 @@ const REJECT_MESSAGES: Record<Reject, string> = {
     'Người nhận không thuộc nhóm chăm sóc của khách (hoặc Quản lý nhóm chủ)',
   [Reject.NOT_ACTIVE]: 'Người nhận đã bị khóa hoặc đã xóa',
   [Reject.NOT_CRM_ROLE]: 'Người nhận không có vai trò CRM',
-  [Reject.SERVICE_ACCOUNT]: 'Không thể nhắc tài khoản dịch vụ (AI)',
 };
 
 /**
@@ -73,7 +72,7 @@ export class AiRemindersService {
     // Endpoint dành riêng cho AI; người dùng thường không có luồng này nên bị chặn thay vì nhận thêm một đường tạo nhắc.
     if (!jwt.agentCredentialId) throw insufficientRole();
     const ctx = await this.access.resolve(jwt);
-    // Hạn mức theo credential (không theo user dịch vụ, vì nhiều credential có thể dùng chung một user).
+    // Hạn mức theo token (không theo chủ token, vì một chủ có thể có nhiều token).
     await this.rateLimit.consume(jwt.agentCredentialId, 'AI_REMINDER_CREATE');
 
     const now = new Date();
@@ -184,14 +183,11 @@ export class AiRemindersService {
   ): Promise<void> {
     const user = await this.userModel
       .findById(assigneeId)
-      .select('roles status deletedAt isServiceAccount')
+      .select('roles status deletedAt')
       .session(session)
       .lean()
       .exec();
     if (!user) throw this.reject(Reject.NOT_FOUND, assigneeId);
-    if (user.isServiceAccount === true) {
-      throw this.reject(Reject.SERVICE_ACCOUNT, assigneeId);
-    }
     if (user.status !== UserStatus.ACTIVE || user.deletedAt) {
       throw this.reject(Reject.NOT_ACTIVE, assigneeId);
     }

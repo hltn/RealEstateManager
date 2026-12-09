@@ -170,7 +170,6 @@ describe('UsersService (contract mục 6.4/16.6)', () => {
             status: UserStatus.ACTIVE,
             teamId: null,
             teamIds: [],
-            isServiceAccount: false,
           },
         ],
         meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
@@ -399,7 +398,6 @@ describe('UsersService (contract mục 6.4/16.6)', () => {
         status: UserStatus.ACTIVE,
         teamId: null,
         teamIds: [],
-        isServiceAccount: false,
       });
       expect((result as any).password).toBeUndefined();
       expect((result as any).deletedAt).toBeUndefined();
@@ -819,7 +817,6 @@ describe('UsersService (contract mục 6.4/16.6)', () => {
         status: UserStatus.ACTIVE,
         teamId: null,
         teamIds: [],
-        isServiceAccount: false,
       });
     });
 
@@ -936,7 +933,6 @@ describe('UsersService (contract mục 6.4/16.6)', () => {
         status: UserStatus.ACTIVE,
         teamId: null,
         teamIds: [],
-        isServiceAccount: false,
       });
     });
 
