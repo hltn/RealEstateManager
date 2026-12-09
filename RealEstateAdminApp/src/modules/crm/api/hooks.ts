@@ -20,6 +20,9 @@ import { crmRoleOf } from '../../../utils/userRoles';
 import * as care from './http/careApi';
 import * as customerApi from './http/customerApi';
 import * as scheduling from './http/schedulingApi';
+import * as workflowApi from './http/workflowApi';
+import type { WorkflowGuideDto } from './http/workflowMappers';
+import type { CareWorkflow, CustomerWorkflowView, WorkflowDetail, WorkflowStatus } from '@crm/workflows/types';
 import { createHttpCrmApi, type CrmApi } from './httpCrmApi';
 import type {
   ApiError,
@@ -636,4 +639,75 @@ export const useNotificationActions = () => {
       },
     };
   }, [queryClient]);
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Workflow chăm sóc khách (W9/W10)
+// ---------------------------------------------------------------------------------------------------------------------
+
+const EMPTY_WORKFLOWS: CareWorkflow[] = [];
+const EMPTY_WORKFLOW_NAMES: ReadonlyMap<string, string> = new Map();
+/** Hướng dẫn (prompt + file mẫu) gần như bất biến trong một phiên. */
+const WORKFLOW_GUIDE_STALE_MS = 10 * 60 * 1000;
+
+/** `GET /crm/workflows` — workflow CỦA TÔI (mới cập nhật trước; mặc định ẩn đã lưu trữ). */
+export const useWorkflows = (status?: WorkflowStatus, isEnabled = true): QueryState<CareWorkflow[]> => {
+  const result = useQuery({
+    queryKey: [...crmKeys.data, 'workflows', status ?? 'visible'],
+    queryFn: async ({ signal }) => (await workflowApi.fetchWorkflows(status, signal)).data,
+    enabled: isEnabled,
+    staleTime: DATA_STALE_MS,
+    retry: retryTransient,
+  });
+  return stateOf(result, EMPTY_WORKFLOWS);
+};
+
+/** `GET /crm/workflows/:id` — thông tin + bản hiện hành + bản xem trước + danh sách bản. 404 khi không phải của tôi (`data` null). */
+export const useWorkflow = (workflowId: string | null | undefined): QueryState<WorkflowDetail | null> => {
+  const result = useQuery({
+    queryKey: [...crmKeys.data, 'workflow', workflowId],
+    queryFn: ({ signal }) => workflowApi.fetchWorkflow(workflowId as string, signal),
+    enabled: Boolean(workflowId),
+    staleTime: DATA_STALE_MS,
+    retry: retryTransient,
+  });
+  return stateOf(result, null);
+};
+
+/** `GET /crm/workflows/guide` — prompt chuyển đổi và danh sách file hướng dẫn. */
+export const useWorkflowGuide = (isEnabled = true): QueryState<WorkflowGuideDto | null> => {
+  const result = useQuery({
+    queryKey: [...crmKeys.catalogs, 'workflow-guide'],
+    queryFn: ({ signal }) => workflowApi.fetchWorkflowGuide(signal),
+    enabled: isEnabled,
+    staleTime: WORKFLOW_GUIDE_STALE_MS,
+    retry: retryTransient,
+    refetchOnWindowFocus: false,
+  });
+  return stateOf(result, null);
+};
+
+/**
+ * `GET /crm/customers/:id/workflow` — bản đang chạy, tiến độ, bước kế, `canEdit` (phụ trách chính), `canAct` (chủ workflow).
+ * Ai xem được khách cũng đọc được; `data` null khi đang tải hoặc lỗi (404 ngoài phạm vi).
+ */
+export const useCustomerWorkflow = (customerId: string | null | undefined): QueryState<CustomerWorkflowView | null> & { isNotFound: boolean } => {
+  const result = useQuery({
+    queryKey: [...crmKeys.data, 'customer-workflow', customerId],
+    queryFn: ({ signal }) => workflowApi.fetchCustomerWorkflow(customerId as string, signal),
+    enabled: Boolean(customerId),
+    staleTime: DATA_STALE_MS,
+    retry: retryTransient,
+  });
+  const state = stateOf(result, null);
+  return { ...state, isNotFound: Boolean(state.error && isNotFoundError(state.error)) };
+};
+
+/**
+ * Bảng id -> tên cho workflow CỦA TÔI. Danh sách khách chỉ mang `agentCare.workflowId` và backend không lộ tên workflow của người khác,
+ * nên workflow của người khác không có trong bảng: UI hiện nhãn chung thay vì đoán.
+ */
+export const useWorkflowNames = (): ReadonlyMap<string, string> => {
+  const { data } = useWorkflows();
+  return useMemo(() => (data.length === 0 ? EMPTY_WORKFLOW_NAMES : new Map(data.map((workflow) => [workflow.id, workflow.name]))), [data]);
 };

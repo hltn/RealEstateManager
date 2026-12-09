@@ -16,10 +16,12 @@
     "e2e:mock": "playwright test -c e2e/playwright.mock.config.ts"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
     "@hookform/resolvers": "^5.5.7",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-query": "^5.101.4",
+    "@xyflow/react": "^13.0.3",
     "axios": "^1.18.1",
     "clsx": "^2.1.1",
     "flatpickr": "^4.6.13",

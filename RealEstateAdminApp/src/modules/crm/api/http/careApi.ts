@@ -122,7 +122,11 @@ export const postBulkOperation = (operation: BulkOperation): Promise<BulkResult>
         ? { memberIds: operation.memberIds }
         : operation.type === 'DELETE'
           ? { reason: operation.reason }
-          : { tagIds: operation.tagIds };
+          : operation.type === 'ASSIGN_WORKFLOW'
+            ? { workflowId: operation.workflowId }
+            : operation.type === 'SET_AGENT_CARE'
+              ? { enabled: operation.enabled }
+              : { tagIds: operation.tagIds };
   return crmHttp.post<BulkResult>('/crm/customer-bulk-operations', { type, customerIds, payload }, { isIdempotent: true });
 };
 

@@ -68,4 +68,6 @@ export interface CustomerFilters {
   tagIds: string[];
   /** Lọc theo chân dung (FR-49): `fieldKey:value`; cùng trường là HOẶC, khác trường là VÀ. */
   personaFilters: string[];
+  /** Lọc theo chăm sóc bằng workflow: true = chỉ khách đang theo dõi, false = chỉ khách chưa; thiếu = không lọc (tham số `agentCare` của API). */
+  agentCare?: boolean;
 }

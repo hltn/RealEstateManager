@@ -3,6 +3,7 @@
  * UI chỉ làm việc với các kiểu này; mapper ở `api/http/*` đổi response thô của backend sang các kiểu này.
  */
 import type { CustomerFilters } from '@crm/types/app';
+import type { CareLogSource, CareLogWorkflowRef, CustomerAgentCare } from '@crm/workflows/types';
 import type {
   AppointmentStatus,
   AppointmentType,
@@ -91,6 +92,8 @@ export interface CustomerListItem {
   /** Chỉ có ở chi tiết; danh sách của backend không trả `createdAt`. */
   createdAt?: string;
   personaCompleteness: number;
+  /** Theo dõi bằng workflow (bản tóm tắt cho cột/lọc; chi tiết ở `useCustomerWorkflow`). Chỉ có `workflowId`, không có tên workflow. */
+  agentCare: CustomerAgentCare;
 }
 
 export interface CriterionView {
@@ -207,7 +210,11 @@ export type BulkOperation =
   | { type: 'REMOVE_TAGS'; customerIds: string[]; tagIds: string[] }
   | { type: 'ASSIGN'; customerIds: string[]; memberIds: string[] }
   /** Xóa mềm khách (Quản trị hoặc người tạo, mọi tình trạng - FR-31); một lý do chung (bắt buộc, ≤ 500 ký tự), tối đa 200 khách. */
-  | { type: 'DELETE'; customerIds: string[]; reason: string };
+  | { type: 'DELETE'; customerIds: string[]; reason: string }
+  /** Gán workflow CỦA TÔI (đã công bố) và bật theo dõi; khách không do tôi phụ trách chính vào `failed[]` (`NOT_PRIMARY_ASSIGNEE`). */
+  | { type: 'ASSIGN_WORKFLOW'; customerIds: string[]; workflowId: string }
+  /** Bật/tắt theo dõi; bật cho khách chưa có workflow -> `failed[]` với `NO_WORKFLOW`. */
+  | { type: 'SET_AGENT_CARE'; customerIds: string[]; enabled: boolean };
 
 /** Khách ĐÃ XÓA MỀM trong `GET /crm/deleted-customers` (chỉ Quản trị): `deleteReason` null khi đã ẩn danh hóa. */
 export interface DeletedCustomerItem extends CustomerListItem {
@@ -280,7 +287,9 @@ export interface CareLogView {
   contactChannel: ContactChannel;
   contactResult: Ref | null;
   nextAction: NextAction | null;
-  source: 'MANUAL' | 'IMPORT' | 'SYSTEM';
+  source: CareLogSource;
+  /** Chỉ có ở nhật ký `AGENT_NOTICE`: nút workflow dòng này nói tới (link sâu tới sơ đồ). */
+  workflowRef: CareLogWorkflowRef | null;
   /** Ảnh đính kèm: `src` là URL có chữ ký (hết hạn 15 phút), không phải dữ liệu nhúng. */
   images: GalleryImage[];
   attachmentIds: string[];

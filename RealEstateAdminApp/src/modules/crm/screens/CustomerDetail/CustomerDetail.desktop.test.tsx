@@ -55,6 +55,7 @@ const log: CareLogView = {
   contactResult: null,
   nextAction: null,
   source: 'MANUAL',
+  workflowRef: null,
   images: [],
   attachmentIds: [],
   editedAt: null,

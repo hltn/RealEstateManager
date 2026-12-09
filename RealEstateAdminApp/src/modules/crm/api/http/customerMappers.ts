@@ -3,6 +3,7 @@
  * Hàm thuần, không đọc mạng/store -> test được. Không log dữ liệu (có PII).
  */
 import type { PersonaFieldDefinition, PersonaValue, UserRef } from '@crm/types/crm';
+import { DEFAULT_AGENT_CARE } from '@crm/workflows/types';
 import type {
   AppointmentView,
   CareLogView,
@@ -60,6 +61,7 @@ export const toCustomerListItem = (dto: CustomerListItemDto): CustomerListItem =
   lastCareLogAt: dto.lastCareLogAt,
   lastUpdatedAt: dto.lastUpdatedAt,
   personaCompleteness: dto.personaCompleteness,
+  agentCare: dto.agentCare ?? DEFAULT_AGENT_CARE,
 });
 
 export const toDeletedCustomer = (dto: DeletedCustomerDto): DeletedCustomerItem => ({
@@ -138,6 +140,7 @@ export const toCareLog = (dto: CareLogDto, primaryUserId: string | null): CareLo
     ? { suggestion: dto.nextAction.suggestion ?? '', dueAt: dto.nextAction.dueAt, appointmentId: dto.nextAction.appointmentId }
     : null,
   source: dto.source,
+  workflowRef: dto.workflowRef ?? null,
   images: dto.attachments.map((attachment, index) => ({ src: attachment.url, caption: `Ảnh ${index + 1}` })),
   attachmentIds: dto.attachments.map((attachment) => attachment.id),
   editedAt: dto.editedAt,
