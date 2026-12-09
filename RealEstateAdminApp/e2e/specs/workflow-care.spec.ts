@@ -13,6 +13,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { URLS } from '../env';
 import { uid } from '../lib/api';
+import { todaySlot } from '../lib/ui';
 
 const SHOTS_DIR = 'D:/Jobs/workflow-ui-shots';
 mkdirSync(SHOTS_DIR, { recursive: true });
@@ -231,6 +232,97 @@ test.describe('workflow-care (chăm sóc khách theo workflow)', () => {
     // Tiến độ: nút hiện tại đã sang N02.
     const progress = await backstage.findOne('customer_workflow_progress', { customerId: customerDoc!._id, endedAt: null });
     expect(progress!.currentNode).toBe('N02');
+  });
+
+  test('WF-07 agent (scope WRITE_APPOINTMENT) tạo lịch hẹn ở nút MEETING: thẻ lịch hẹn có nhãn "Tạo bởi AI", thông báo "Agent tạo lịch hẹn", lịch tay không có nhãn', async ({ loginAs, api, backstage, seed }, testInfo) => {
+    test.setTimeout(180_000);
+    // Giờ hẹn tính từ bây giờ theo giờ VN (todaySlot chờ qua nửa đêm nếu cần) để lịch luôn nằm trong ngày hôm nay mà màn Lịch hẹn hiện.
+    const slot = await todaySlot(testInfo);
+    const finalShot = (page: Page, name: string) => page.screenshot({ path: `${SHOTS_DIR}/admin-final-${name}.png`, fullPage: true });
+    const marker = `WF7-${shared.stamp}`;
+    // Workflow nhỏ 4 nút (N03 là MEETING) tải bằng REST thật, công bố rồi gán cho khách mới của staff1.
+    const file = {
+      schemaVersion: 1,
+      name: `Workflow ${marker}`,
+      startNode: 'N01',
+      nodes: [
+        { code: 'N01', title: 'Gọi lần đầu', kind: 'CALL' },
+        { code: 'N02', title: 'Chờ phản hồi', kind: 'DECISION' },
+        { code: 'N03', title: 'Hẹn gặp', kind: 'MEETING' },
+        { code: 'N04', title: 'Xong', kind: 'END' },
+      ],
+      edges: [
+        { from: 'N01', to: 'N02', label: 'đã gọi' },
+        { from: 'N02', to: 'N03', label: 'đồng ý gặp' },
+        { from: 'N03', to: 'N04', label: 'đã gặp' },
+      ],
+    };
+    const form = new FormData();
+    form.append('file', new Blob([JSON.stringify(file)], { type: 'application/json' }), 'workflow.json');
+    const upload = await fetch(`${URLS.api}/crm/workflows`, { method: 'POST', headers: { authorization: `Bearer ${seed.users.staff1.accessToken}`, 'x-idempotency-key': `${marker}-up` }, body: form });
+    expect(upload.status).toBe(201);
+    const uploaded = (await upload.json()) as { data?: { id: string }; id?: string };
+    const workflowId = uploaded.data?.id ?? uploaded.id ?? '';
+    expect((await api.call('staff1', 'POST', `/crm/workflows/${workflowId}/publish`)).status).toBeLessThan(300);
+    const customer = await api.createCustomer({ label: `Khách-${marker}` });
+    expect((await api.call('staff1', 'PUT', `/crm/customers/${customer.id}/agent-care`, { enabled: true, workflowId })).status).toBeLessThan(300);
+
+    const created = await api.call('staff1', 'POST', '/me/agent-tokens', { name: `E2E Hẹn ${marker}`, scopes: ['READ', 'PROPOSE', 'WRITE_APPOINTMENT'] });
+    expect(created.status).toBeLessThan(300);
+    const exchange = await fetch(`${URLS.api}/auth/agent-tokens/exchange`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: created.data.token }) });
+    const exchanged = (await exchange.json()) as { data?: { accessToken?: string }; accessToken?: string };
+    const agentJwt = exchanged.data?.accessToken ?? exchanged.accessToken ?? '';
+    expect(agentJwt).not.toBe('');
+    const agentPost = async (path: string, body: unknown) => {
+      const res = await fetch(`${URLS.api}/crm/customers/${customer.id}/workflow/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${agentJwt}` }, body: JSON.stringify(body) });
+      return { status: res.status, body: (await res.json()) as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    // N01 -> N02 bằng một bước nhắn, rồi N03 là nút MEETING nằm trong nextNodes.
+    const step = await agentPost('steps', { nodeCode: 'N02', kind: 'CARE_MESSAGE', delivery: 'NOTIFY_STAFF', text: `Chào anh ${marker}` });
+    expect(step.status).toBe(201);
+    const startAt = slot.iso;
+    const appt = await agentPost('appointments', { nodeCode: 'N03', type: 'SITE_VISIT', startAt, location: `Văn phòng bán hàng ${marker}` });
+    expect(appt.status).toBe(201);
+    const apptData = (appt.body.data ?? appt.body) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const apptId = String(apptData.appointmentId);
+
+    // Backstage: lịch có aiSource (tên token, nút, bản), lịch tay thì không.
+    const customerDoc = await backstage.findOne('customers', { fullName: customer.fullName });
+    const aiRows = (await backstage.find('appointments', { customerId: customerDoc!._id })).filter((r) => String(r._id) === apptId);
+    expect(aiRows).toHaveLength(1);
+    expect(aiRows[0].aiSource).toMatchObject({ nodeCode: 'N03', version: 1, tokenName: `E2E Hẹn ${marker}` });
+    const manual = await api.createAppointment({ customerId: customer.id, slot, title: `Lịch tay ${marker}` });
+    expect(manual).toBeTruthy();
+    const manualRow = (await backstage.find('appointments', { customerId: customerDoc!._id })).find((r) => !r.aiSource);
+    expect(manualRow).toBeTruthy();
+
+    const page = await loginAs('staff1');
+    await page.goto('/crm/appointments');
+    const cards = page.getByTestId('appointment-card').filter({ hasText: customer.fullName });
+    await expect(cards).toHaveCount(2);
+    const aiCard = cards.filter({ has: page.getByTestId('appointment-ai-badge') });
+    await expect(aiCard).toHaveCount(1);
+    await expect(aiCard.getByTestId('appointment-ai-badge')).toContainText(`Tạo bởi AI: E2E Hẹn ${marker}`);
+    await expect(aiCard.getByTestId('appointment-ai-badge').getByRole('link')).toHaveAttribute('href', /\/workflow\?node=N03&version=1$/);
+    await expect(cards.filter({ hasNot: page.getByTestId('appointment-ai-badge') })).toHaveCount(1);
+    await finalShot(page, '01-appointment-ai-badge');
+
+    // Thông báo AGENT_APPOINTMENT_CREATED tới nhóm chăm sóc (staff1 là phụ trách chính) qua hàng đợi nên đợi bằng toPass.
+    await page.goto('/notifications');
+    const notice = page.getByText('Agent vừa tạo lịch hẹn').first();
+    await expect(async () => {
+      await page.reload();
+      await expect(notice).toBeVisible({ timeout: 5_000 });
+    }).toPass({ intervals: [3_000], timeout: 90_000 });
+    await expect(page.getByText('Agent tạo lịch hẹn').first()).toBeVisible();
+    await finalShot(page, '02-notification-agent-appointment');
+    expect(await backstage.count('notifications', { type: 'AGENT_APPOINTMENT_CREATED' })).toBeGreaterThanOrEqual(1);
+
+    // Đường lùi bảo mật (D2): token agent không với tới route quản trị/token/workflow của người dùng.
+    for (const [method, path] of [['GET', '/crm/workflows'], ['GET', '/me/agent-tokens'], ['POST', '/me/agent-tokens'], ['GET', '/admin/agent-tokens']] as const) {
+      const res = await fetch(`${URLS.api}${path}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${agentJwt}` }, body: method === 'POST' ? JSON.stringify({ name: 'x', scopes: ['READ'] }) : undefined });
+      expect([401, 403, 404], `${method} ${path} -> ${res.status}`).toContain(res.status);
+    }
   });
 
   test('WF-06 cài đặt thông báo liệt kê hai loại mới của agent', async ({ loginAs }) => {
