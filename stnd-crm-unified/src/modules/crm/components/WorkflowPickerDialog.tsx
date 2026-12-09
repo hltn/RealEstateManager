@@ -65,9 +65,8 @@ const PickerBody = ({ description, confirmLabel, initialWorkflowId, error, isSub
                   <input type="radio" name="workflow-picker" className="mt-1 accent-brand-500" checked={isPicked} onChange={() => setPickedId(workflow.id)} />
                   <span className="min-w-0">
                     <span className="block text-theme-sm font-medium text-gray-800 dark:text-white/90">{workflow.name}</span>
-                    <span className="block text-theme-xs text-gray-500 dark:text-gray-400">
-                      Bản mới nhất v{latest} · {workflow.nodeCount} nút · {workflow.watchingCount} khách đang theo dõi
-                    </span>
+                    {/* Backend không trả số nút / số khách đang theo dõi trong danh sách nên prototype cũng không hiện (khớp Admin App). */}
+                    <span className="block text-theme-xs text-gray-500 dark:text-gray-400">Bản mới nhất v{latest}</span>
                   </span>
                 </label>
               </li>

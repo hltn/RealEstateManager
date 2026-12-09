@@ -34,7 +34,7 @@ const chooseFile = (name: string, content: string, type = 'application/json') =>
 };
 
 describe('Cài đặt workflow (/account/workflows)', () => {
-  it('chỉ liệt kê workflow của tôi, kèm trạng thái, phiên bản và số khách đang chạy', () => {
+  it('chỉ liệt kê workflow của tôi, kèm trạng thái và phiên bản (không có số nút, số khách đang chạy)', () => {
     renderScreen('thao');
     const rows = screen.getAllByTestId('wf-row');
     expect(rows.length).toBeGreaterThan(0);
@@ -42,7 +42,9 @@ describe('Cài đặt workflow (/account/workflows)', () => {
     expect(simona).toBeDefined();
     expect(simona).toHaveTextContent(/Đang dùng/);
     expect(simona).toHaveTextContent(/Phiên bản hiện tại v\d+/);
-    expect(simona).toHaveTextContent(/khách đang chạy/);
+    // Backend không trả số nút / số khách đang chạy ở danh sách nên dòng không được hiện hai số này.
+    expect(simona).not.toHaveTextContent(/khách đang chạy/);
+    expect(simona).not.toHaveTextContent(/\d+ nút/);
     // Workflow riêng của Tuấn không lọt vào danh sách của Thảo.
     expect(screen.queryByText(/Tuấn/)).not.toBeInTheDocument();
   });

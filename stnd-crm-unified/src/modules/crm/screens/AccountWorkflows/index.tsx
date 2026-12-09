@@ -150,7 +150,7 @@ const AccountWorkflowsScreen = () => {
                         )}
                       </div>
                       <p className={`${MUTED_TEXT_CLASS} mt-1`}>
-                        {workflow.currentVersion > 0 ? `Phiên bản hiện tại v${workflow.currentVersion}` : 'Chưa công bố'} · {workflow.nodeCount} nút · {workflow.watchingCount} khách đang chạy · cập nhật {formatDate(workflow.updatedAt)}
+                        {workflow.currentVersion > 0 ? `Phiên bản hiện tại v${workflow.currentVersion}` : 'Chưa công bố'} · cập nhật {formatDate(workflow.updatedAt)}
                       </p>
                       {workflow.warnings.length > 0 && <p className="mt-1 text-theme-xs text-warning-700 dark:text-warning-500">{workflow.warnings.length} cảnh báo trong file</p>}
                     </div>
