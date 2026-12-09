@@ -13,9 +13,9 @@ const view = (overrides: Partial<CustomerWorkflowView> = {}) => ({ progress: run
 
 describe('readSelectionParams', () => {
   it('đọc p và v; v không phải số nguyên dương thì bỏ qua', () => {
-    expect(readSelectionParams(new URLSearchParams('p=P-1&v=2'))).toEqual({ progressId: 'P-1', version: 2 });
-    expect(readSelectionParams(new URLSearchParams('v=abc'))).toEqual({ progressId: null, version: null });
-    expect(readSelectionParams(new URLSearchParams('v=-1'))).toEqual({ progressId: null, version: null });
+    expect(readSelectionParams(new URLSearchParams('p=P-1&version=2'))).toEqual({ progressId: 'P-1', version: 2 });
+    expect(readSelectionParams(new URLSearchParams('version=abc'))).toEqual({ progressId: null, version: null });
+    expect(readSelectionParams(new URLSearchParams('version=-1'))).toEqual({ progressId: null, version: null });
   });
 });
 
@@ -30,11 +30,11 @@ describe('resolveShownProgress', () => {
     expect(shown?.isRunning).toBe(false);
   });
 
-  it('?v=1 (link từ nhật ký cũ): dẫn tới tiến độ của bản v1 dù khách đã chạy v2', () => {
+  it('?version=1 (link từ nhật ký cũ): dẫn tới tiến độ của bản v1 dù khách đã chạy v2', () => {
     expect(resolveShownProgress(view(), VERSIONS, { progressId: null, version: 1 })?.progress.id).toBe('P-1');
   });
 
-  it('?v= không khớp tiến độ nào: về tiến độ đang chạy', () => {
+  it('?version= không khớp tiến độ nào: về tiến độ đang chạy', () => {
     expect(resolveShownProgress(view(), VERSIONS, { progressId: null, version: 9 })?.progress.id).toBe('P-2');
   });
 

@@ -14,7 +14,7 @@ import { WorkflowPickerDialog } from '@crm/components/WorkflowPickerDialog';
 import { BUTTON_PRIMARY_CLASS } from '@crm/lib/uiClasses';
 import { useCrmActions } from '@crm/store';
 import { useWorkflowNames } from '@crm/workflows/useWorkflowNames';
-import { BULK_SKIP_REASON_LABELS } from '@crm/workflows/workflowLabels';
+import { describeBulkSkipReason } from '@crm/workflows/workflowLabels';
 
 export type BulkWorkflowMode = 'ASSIGN_WORKFLOW' | 'WATCH_ON' | 'WATCH_OFF';
 
@@ -66,7 +66,7 @@ const BulkReportDialog = ({ state, getCustomerName, onClose }: { state: ReportSt
                   <li key={item.customerId} className={ITEM_CLASS}>
                     <MinusCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-warning-500" />
                     <span className="min-w-0 break-words text-gray-700 dark:text-gray-300">
-                      <strong className="font-medium">{getCustomerName(item.customerId)}</strong>: bỏ qua vì {BULK_SKIP_REASON_LABELS[item.reason]}
+                      <strong className="font-medium">{getCustomerName(item.customerId)}</strong>: bỏ qua vì {describeBulkSkipReason(item.reason)}
                     </span>
                   </li>
                 ))}

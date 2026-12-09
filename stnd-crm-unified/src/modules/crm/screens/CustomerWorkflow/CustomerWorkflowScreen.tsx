@@ -1,6 +1,6 @@
 /**
  * Màn `/crm/customers/:id/workflow`: sơ đồ workflow của khách, đánh dấu đã qua / đang ở / bước kế, chi tiết nút (gồm nội dung agent đã gửi)
- * và lịch sử các bước. `?node=` chọn + cuộn tới nút, `?v=` chọn bản, `?p=` xem tiến độ đã đóng (xem `workflows/customerWorkflowSelection.ts`).
+ * và lịch sử các bước. `?node=` chọn + cuộn tới nút, `?version=` chọn bản, `?p=` xem tiến độ đã đóng (xem `workflows/customerWorkflowSelection.ts`).
  * Mọi người xem được khách đều xem được; chỉ người chăm chính có nút đổi workflow/chuyển bản (người khác thấy lời giải thích).
  * File này nằm trong chunk lười của route nên `@xyflow/react` không làm nặng hồ sơ khách.
  */
@@ -134,7 +134,7 @@ export const CustomerWorkflowScreen = ({ variant }: CustomerWorkflowScreenProps)
     updateParams((next) => {
       next.set('p', progressId);
       next.delete('node');
-      next.delete('v');
+      next.delete('version');
     });
 
   const customerPath = buildCrmPath('customer_detail', customer.id);

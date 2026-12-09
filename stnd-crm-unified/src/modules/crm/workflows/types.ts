@@ -342,7 +342,8 @@ export interface SetAgentCareInput {
   autoSend?: boolean;
 }
 
-export type BulkAgentCareSkipReason = 'NOT_PRIMARY_ASSIGNEE' | 'NO_WORKFLOW';
+/** Backend trả `failed[{customerId, errorCode}]` (mã lỗi tự do); prototype mô phỏng ba mã đã biết, mã lạ vẫn đọc được nhờ `describeBulkSkipReason`. */
+export type BulkAgentCareSkipReason = 'NOT_PRIMARY_ASSIGNEE' | 'NO_WORKFLOW' | 'CUSTOMER_NOT_FOUND';
 
 export interface BulkAgentCareReport {
   succeeded: string[];

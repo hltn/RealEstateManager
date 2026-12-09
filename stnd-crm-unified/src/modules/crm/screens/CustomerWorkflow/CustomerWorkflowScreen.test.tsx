@@ -55,9 +55,9 @@ describe.each(VARIANTS)('Màn workflow của khách ($name)', ({ Component }) =>
     expect(screen.getByTestId(`wf-node-${code}`)).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('?node=&v=1: link từ nhật ký cũ dẫn tới đúng bản v1 khách đang chạy', async () => {
+  it('?node=&version=1: link từ nhật ký cũ dẫn tới đúng bản v1 khách đang chạy', async () => {
     const code = firstVisited(runningOldVersion);
-    renderCrm(<Component />, { actAs: 'thao', route: `/crm/customers/${runningOldVersion}/workflow?node=${code}&v=1` });
+    renderCrm(<Component />, { actAs: 'thao', route: `/crm/customers/${runningOldVersion}/workflow?node=${code}&version=1` });
     expect(await screen.findByTestId('wf-node-detail')).toBeInTheDocument();
     expect(screen.getByText(/Khách đang chạy bản v1, có bản v2/)).toBeInTheDocument();
   });

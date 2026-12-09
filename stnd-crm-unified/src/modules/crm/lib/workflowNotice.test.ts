@@ -24,10 +24,20 @@ describe('thông báo WORKFLOW_NOTICE: định dạng giờ nhắn khách', () =
   });
 });
 
+describe('thông báo WORKFLOW_NOTICE nhắn ngay (backend bỏ trống scheduledAt)', () => {
+  const NOW = { customerName: 'Phan Thu Hà', nodeCode: 'N11', version: 2, text: 'Nội dung nhắn' };
+  it('không in "Lúc  ngày ": dòng chính bỏ phần giờ, nhãn thời gian là "Đến giờ nhắn"', () => {
+    expect(formatWorkflowNoticeWhen(undefined)).toBe('');
+    expect(formatWorkflowNoticeHeadline(NOW)).toBe('Nhắn khách Phan Thu Hà');
+    expect(getWorkflowNoticeTiming(NOW)).toBe('DUE');
+    expect(formatWorkflowNoticeTimingLabel(NOW)).toBe('Đến giờ nhắn');
+  });
+});
+
 describe('thông báo WORKFLOW_NOTICE: link tới nút', () => {
   const base = { type: 'WORKFLOW_NOTICE', deepLink: '/crm/customers/CUST-020', customerId: 'CUST-020', workflowNotice: { nodeCode: 'N11', version: 2 } };
   it('mở thẳng nút của khách kèm phiên bản', () => {
-    expect(resolveNotificationPath(base)).toBe('/crm/customers/CUST-020/workflow?node=N11&v=2');
+    expect(resolveNotificationPath(base)).toBe('/crm/customers/CUST-020/workflow?node=N11&version=2');
   });
   it('thông báo cũ thiếu cấu trúc workflow vẫn về hồ sơ khách', () => {
     expect(resolveNotificationPath({ ...base, workflowNotice: undefined })).toBe('/crm/customers/CUST-020');

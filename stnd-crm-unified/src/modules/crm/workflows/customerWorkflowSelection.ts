@@ -1,10 +1,10 @@
 /**
  * Chọn tiến độ nào của khách để vẽ trên màn `/crm/customers/:id/workflow` (hàm thuần, dễ test).
  *
- * Màn này mở được từ nhiều chỗ: nút "Mở sơ đồ" (không tham số), link ở nhật ký/thông báo (`?node=&v=`), và danh sách tiến độ đã đóng (`?p=`).
+ * Màn này mở được từ nhiều chỗ: nút "Mở sơ đồ" (không tham số), link ở nhật ký/thông báo (`?node=&version=`), và danh sách tiến độ đã đóng (`?p=`).
  * Ứng viên = tiến độ đang chạy + các tiến độ đã đóng. Thứ tự ưu tiên:
  *  1. `?p=<id>` khớp một ứng viên;
- *  2. `?v=<bản>` khớp: đang chạy bản đó thì chọn nó, không thì tiến độ đóng gần nhất của bản đó
+ *  2. `?version=<bản>` khớp: đang chạy bản đó thì chọn nó, không thì tiến độ đóng gần nhất của bản đó
  *     (link từ nhật ký cũ phải dẫn tới đúng bản nút đã được gửi, kể cả khi khách đã chuyển sang bản khác);
  *  3. còn lại: tiến độ đang chạy; khách không chạy gì thì KHÔNG chọn gì (màn hiện hướng dẫn bật theo dõi, tiến độ đã đóng chỉ xem khi bấm vào).
  */
@@ -22,9 +22,9 @@ export interface SelectionParams {
   version: number | null;
 }
 
-/** Đọc `?p=` và `?v=` từ query; `v` không phải số nguyên dương thì bỏ qua. */
+/** Đọc `?p=` và `?version=` từ query (đúng tên tham số của deep link backend); `version` không phải số nguyên dương thì bỏ qua. */
 export const readSelectionParams = (search: URLSearchParams): SelectionParams => {
-  const rawVersion = Number(search.get('v'));
+  const rawVersion = Number(search.get('version'));
   return { progressId: search.get('p'), version: Number.isInteger(rawVersion) && rawVersion > 0 ? rawVersion : null };
 };
 

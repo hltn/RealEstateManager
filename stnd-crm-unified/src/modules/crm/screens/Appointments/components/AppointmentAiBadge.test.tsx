@@ -31,7 +31,7 @@ describe.each([['desktop'], ['mobile']] as const)('Lịch hẹn do AI tạo (%s)
     const card = screen.getByTestId('appointment-card');
     const badge = within(card).getByTestId('appointment-ai-badge');
     expect(badge).toHaveTextContent('Tạo bởi AI: Agent Simona (Thảo)');
-    expect(within(badge).getByRole('link', { name: 'Nút G2' })).toHaveAttribute('href', '/crm/customers/CUST-021/workflow?node=G2&v=2');
+    expect(within(badge).getByRole('link', { name: 'Nút G2' })).toHaveAttribute('href', '/crm/customers/CUST-021/workflow?node=G2&version=2');
   });
 
   it('lịch nhân viên tự tạo không có nhãn AI', () => {

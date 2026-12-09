@@ -577,12 +577,12 @@ export interface NotificationItem {
   workflowNotice?: WorkflowNoticeInfo;
 }
 
-/** Nội dung có cấu trúc của thông báo `WORKFLOW_NOTICE`. `scheduledAt` là GIỜ NHẮN KHÁCH (khác lịch hẹn gặp khách). */
+/** Nội dung có cấu trúc của thông báo `WORKFLOW_NOTICE`. `scheduledAt` là GIỜ NHẮN KHÁCH (khác lịch hẹn gặp khách); backend BỎ TRỐNG khi agent báo nhắn ngay. */
 export interface WorkflowNoticeInfo {
   customerName: string;
   nodeCode: string;
   version: number;
-  scheduledAt: string;
+  scheduledAt?: string;
   /** Nội dung cần nhắn khách (nút "Sao chép" chép đúng chuỗi này). */
   text: string;
 }

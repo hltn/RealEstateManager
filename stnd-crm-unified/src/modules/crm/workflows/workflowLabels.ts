@@ -49,7 +49,11 @@ export const EFFECTIVE_MODE_LABELS: Record<EffectiveMode, string> = {
 export const BULK_SKIP_REASON_LABELS: Record<BulkAgentCareSkipReason, string> = {
   NOT_PRIMARY_ASSIGNEE: 'bạn không phải người chăm chính',
   NO_WORKFLOW: 'khách chưa có workflow',
+  CUSTOMER_NOT_FOUND: 'không tìm thấy khách hoặc ngoài phạm vi của bạn',
 };
+
+/** Mã lỗi lạ (backend thêm sau) vẫn đọc được thay vì để trống. */
+export const describeBulkSkipReason = (reason: string): string => (BULK_SKIP_REASON_LABELS as Record<string, string>)[reason] ?? `không thực hiện được (${reason})`;
 
 /** Lý do đặt cạnh phần bị khóa của người không phải phụ trách chính: nói rõ vì sao và agent nào đang (không) chăm khách. */
 export const NOT_PRIMARY_EXPLANATION = 'Chỉ người chăm chính của khách mới bật/đổi workflow; agent của bạn không chăm khách này.';

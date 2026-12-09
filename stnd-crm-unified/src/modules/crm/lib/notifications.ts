@@ -14,6 +14,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   STALE_CUSTOMER: 'Khách lâu chưa chăm sóc',
   CUSTOMER_OCCASION: 'Dịp đặc biệt',
   WORKFLOW_NOTICE: 'Agent nhắc nhắn khách',
+  // Backend có thêm loại này (agent đặt lịch hẹn gặp ở nút MEETING); deepLink của backend trỏ tới đúng nút trên sơ đồ nên đi qua nhánh CUSTOMER_WORKFLOW_PATH.
+  AGENT_APPOINTMENT_CREATED: 'Agent tạo lịch hẹn',
   CARE_TEAM_JOIN_REQUESTED: 'Đề nghị tham gia',
   CARE_TEAM_JOIN_RESOLVED: 'Kết quả đề nghị',
   IMPORT_COMPLETED: 'Nhập file xong',
@@ -31,6 +33,8 @@ export const getNotificationTypeLabel = (type: string): string => NOTIFICATION_T
 const LEGACY_JOIN_TYPES: ReadonlySet<string> = new Set(['CARE_TEAM_JOIN_REQUESTED', 'CARE_TEAM_JOIN_RESOLVED']);
 
 const CUSTOMER_PATH = /^\/crm\/customers\/([A-Za-z0-9]+)\/?$/;
+// Cho phép dấu gạch ngang vì dữ liệu mẫu của prototype dùng mã kiểu CUST-020 (backend thật dùng ObjectId, vẫn khớp).
+const CUSTOMER_WORKFLOW_PATH = /^\/crm\/customers\/([A-Za-z0-9-]+)\/workflow\/?$/;
 
 /**
  * `deepLink` của backend -> đường dẫn Web Admin (hoặc null nếu không có màn tương ứng):
@@ -44,7 +48,8 @@ export const resolveNotificationPath = (notification: { type?: string; deepLink:
   if (notification.type === 'WORKFLOW_NOTICE' && notification.workflowNotice && notification.customerId) {
     return buildCustomerWorkflowPath(notification.customerId, notification.workflowNotice.nodeCode, notification.workflowNotice.version);
   }
-  const link = notification.deepLink.split('?')[0];
+  const [link, query] = notification.deepLink.split('?');
+  if (CUSTOMER_WORKFLOW_PATH.test(link)) return query ? `${link}?${query}` : link;
   if (CUSTOMER_PATH.test(link)) return link;
   if (link.startsWith('/crm/appointments')) return '/crm/appointments';
   if (notification.customerId && link.startsWith('/crm/')) return `/crm/customers/${notification.customerId}`;

@@ -26,6 +26,6 @@ describe('CareTimeline: nhật ký do Agent tạo', () => {
     expect(within(item).getByText('Agent')).toBeInTheDocument();
     expect(within(item).getByTitle(`Bản v${ref.version}`)).toHaveTextContent(ref.nodeCode);
     const link = within(item).getByRole('link', { name: new RegExp(`Xem nút ${ref.nodeCode} trên sơ đồ`) });
-    expect(link).toHaveAttribute('href', `/crm/customers/${customerId}/workflow?node=${encodeURIComponent(ref.nodeCode)}&v=${ref.version}`);
+    expect(link).toHaveAttribute('href', `/crm/customers/${customerId}/workflow?node=${encodeURIComponent(ref.nodeCode)}&version=${ref.version}`);
   });
 });

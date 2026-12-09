@@ -3,11 +3,11 @@
  * menu cá nhân cùng tạo link mà không phụ thuộc nhau. Route thật do màn tương ứng đăng ký.
  */
 
-/** Màn workflow của một khách: `/crm/customers/:id/workflow?node=<mã nút>&v=<phiên bản>`. */
+/** Màn workflow của một khách: `/crm/customers/:id/workflow?node=<mã nút>&version=<phiên bản>`. */
 export const buildCustomerWorkflowPath = (customerId: string, node?: string | null, version?: number | null): string => {
   const params = new URLSearchParams();
   if (node) params.set('node', node);
-  if (version != null) params.set('v', String(version));
+  if (version != null) params.set('version', String(version));
   const query = params.toString();
   return `/crm/customers/${encodeURIComponent(customerId)}/workflow${query ? `?${query}` : ''}`;
 };
