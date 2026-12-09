@@ -85,6 +85,7 @@ const build = (customers: Array<Record<string, unknown>>) => {
     { dispatch: jest.fn().mockResolvedValue(undefined) } as never,
     { consume: jest.fn().mockResolvedValue(undefined) } as never,
     buildUserDirectory().ownerTeam,
+    {} as never,
   );
   const deletion = new CustomerDeletionService(
     fakeConnection() as never,
