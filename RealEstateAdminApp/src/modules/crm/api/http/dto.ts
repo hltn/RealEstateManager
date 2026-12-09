@@ -2,7 +2,7 @@
  * Kiểu response THÔ của backend CRM (đối chiếu DTO ở `RealEstateBackendApp/src/modules/crm/**` và tài liệu 05 §1.6).
  * Chỉ dùng trong lớp `api/http`; UI làm việc với view-type ở `../types.ts` (qua mapper).
  */
-import type { CareLogSource, CareLogWorkflowRef, CustomerAgentCare, WorkflowNoticeInfo } from '@crm/workflows/types';
+import type { CareLogSource, AppointmentAiSource, CareLogWorkflowRef, CustomerAgentCare, WorkflowNoticeInfo } from '@crm/workflows/types';
 import type { AppointmentStatus, AppointmentType, ContactChannel, DailyTaskGroup, DailyTaskKind, ListGroup, PersonaFieldType, TagCategory } from '@crm/types/crm';
 
 export interface RefDto {
@@ -337,6 +337,8 @@ export interface AppointmentDto {
   completedAt: string | null;
   outcome: string | null;
   createdBy: UserRefDto;
+  /** Có khi lịch do agent tạo ở nút MEETING của workflow; thiếu (backend cũ) hoặc null = nhân viên tự tạo. */
+  aiSource?: AppointmentAiSource | null;
   version: number;
   /** Thiếu thì mapper dùng `canDelete` (cùng luật, FR-32). */
   canEdit?: boolean;

@@ -189,6 +189,8 @@ export interface CareWorkflowVersion {
 export interface CustomerAgentCare {
   enabled: boolean;
   workflowId: string | null;
+  /** Tên workflow đang gán (backend trả cùng `agentCare`, kể cả workflow của người khác); thiếu = backend cũ. */
+  workflowName?: string | null;
   version: number | null;
   autoSend: boolean;
 }
@@ -373,8 +375,8 @@ export interface WorkflowNoticeInfo {
 }
 
 /**
- * Nguồn AI của một lịch hẹn (nút MEETING của workflow). Backend hiện chưa trả trường này trong response lịch hẹn,
- * nên ở Admin nó là trường TÙY CHỌN: có thì hiện nhãn "Tạo bởi AI", không có thì ẩn.
+ * Nguồn AI của một lịch hẹn (nút MEETING của workflow), do backend trả (`aiSource`, null khi nhân viên tự tạo).
+ * Ở Admin vẫn là trường TÙY CHỌN để chịu được backend cũ: có thì hiện nhãn "Tạo bởi AI", không có thì ẩn.
  */
 export interface AppointmentAiSource {
   tokenName: string;

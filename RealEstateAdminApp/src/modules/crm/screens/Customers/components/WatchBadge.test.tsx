@@ -45,6 +45,14 @@ describe('WatchBadge', () => {
     expect(badge).toHaveTextContent('Đang watch · Workflow');
     expect(badge).toHaveAttribute('title', 'Đang watch · Workflow (v2)');
   });
+
+  it('backend trả workflowName (workflow của người khác): hiện đúng tên và không gọi danh sách workflow', () => {
+    renderBadge(watching({ workflowId: 'w-of-someone-else', workflowName: 'Quy trình của Lan' }));
+    const badge = screen.getByTestId('watch-badge');
+    expect(badge).toHaveTextContent('Đang watch · Quy trình của Lan');
+    expect(badge).toHaveAttribute('title', 'Đang watch · Quy trình của Lan (v2)');
+    expect(fake.fetchWorkflows).not.toHaveBeenCalled();
+  });
 });
 
 describe('shortenWorkflowName', () => {

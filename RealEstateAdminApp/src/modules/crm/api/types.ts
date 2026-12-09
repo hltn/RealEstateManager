@@ -334,7 +334,7 @@ export interface AppointmentView {
   completedAt: string | null;
   outcome: string | null;
   createdBy: UserRef;
-  /** Có khi lịch do AI tạo ở bước hẹn gặp của workflow (nhãn "Tạo bởi AI"). Backend chưa trả trường này nên hiện chưa bao giờ có; thiếu/null = nhân viên tự tạo. */
+  /** Có khi lịch do AI tạo ở bước hẹn gặp của workflow (nhãn "Tạo bởi AI"); backend trả từ W12, thiếu/null = nhân viên tự tạo. */
   aiSource?: AppointmentAiSource | null;
   /** Khóa lạc quan, gửi kèm khi sửa/đổi trạng thái. */
   version: number;

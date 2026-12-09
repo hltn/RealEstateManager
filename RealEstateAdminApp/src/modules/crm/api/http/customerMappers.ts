@@ -164,6 +164,7 @@ export const toAppointment = (dto: AppointmentDto): AppointmentView => ({
   completedAt: dto.completedAt,
   outcome: dto.outcome,
   createdBy: toUserRef(dto.createdBy),
+  aiSource: dto.aiSource ?? null,
   version: dto.version,
   canEdit: dto.canEdit ?? dto.canDelete,
   canDelete: dto.canDelete,

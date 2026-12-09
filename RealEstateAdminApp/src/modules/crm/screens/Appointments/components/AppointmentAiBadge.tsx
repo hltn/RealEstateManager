@@ -2,8 +2,7 @@
  * Nhãn "Tạo bởi AI: <tên token>" của lịch hẹn do agent tạo ở bước hẹn gặp (nút MEETING) của workflow chăm sóc,
  * kèm mã nút và link mở đúng nút đó ở màn workflow của khách. Lịch nhân viên tự tạo (không có `aiSource`) không hiện gì.
  *
- * Lưu ý dữ liệu: backend hiện CHƯA trả `aiSource` trong response lịch hẹn (lịch chỉ có `createdBy`), nên trên dữ liệu thật
- * nhãn này đang ẩn. Component giữ sẵn để khi backend thêm trường (cộng thêm, tương thích ngược) thì hiện ngay không phải sửa giao diện.
+ * Dữ liệu: backend trả `aiSource` ở mọi response lịch hẹn (null khi nhân viên tự tạo); backend cũ không có trường này thì nhãn ẩn.
  */
 import { Bot } from 'lucide-react';
 import { Link } from 'react-router-dom';

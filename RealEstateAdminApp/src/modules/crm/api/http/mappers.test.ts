@@ -184,6 +184,31 @@ describe('toCareLog / toAppointment / toHistoryEntry', () => {
     expect(appointment.customer.phoneMasked).toBe('0912 ••• 678');
   });
 
+  it('aiSource của lịch do agent tạo đi nguyên qua mapper; thiếu (lịch nhân viên, backend cũ) thành null', () => {
+    const dto = {
+      id: 'p1',
+      customer: { id: 'c1', fullName: 'An', phoneMasked: null, status: STATUS },
+      type: 'SITE_VISIT' as const,
+      title: '',
+      startAt: 't',
+      endAt: null,
+      location: '',
+      note: '',
+      assignee: { id: 'u1', displayName: 'Hạnh' },
+      remindBeforeMinutes: [],
+      status: 'SCHEDULED' as const,
+      completedAt: null,
+      outcome: null,
+      createdBy: { id: 'u1', displayName: 'Hạnh' },
+      version: 0,
+      canDelete: true,
+    };
+    const aiSource = { tokenName: 'Dify chăm sóc', workflowId: 'w1', version: 2, nodeCode: 'N07' };
+    expect(toAppointment({ ...dto, aiSource }).aiSource).toEqual(aiSource);
+    expect(toAppointment({ ...dto, aiSource: null }).aiSource).toBeNull();
+    expect(toAppointment(dto).aiSource).toBeNull();
+  });
+
   describe('FR-30/FR-32: nhiều người thực hiện + cờ canEdit do backend trả', () => {
     const base = {
       id: 'p1',
