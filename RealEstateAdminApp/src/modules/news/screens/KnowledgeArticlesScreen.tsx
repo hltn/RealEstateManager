@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   FileText,
   Eye,
@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useFocusTrap } from '@crm/hooks/useFocusTrap';
 import { Pagination } from '../../../components/common/Pagination';
 import { TableSkeletonRows } from '../../../components/common/TableSkeletonRows';
 import {
@@ -149,15 +150,26 @@ const ArticleDetailModal = ({
     ? `${wpConfig.siteUrl.replace(/\/$/, '')}/?p=${article.wpPostId}`
     : null;
 
+  // Hộp thoại đúng chuẩn: giữ tiêu điểm trong hộp (Tab xoay vòng, đóng thì trả về nút đã mở) và Esc để đóng.
+  const dialogRef = useFocusTrap<HTMLDivElement>();
+  const titleId = useId();
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [onClose]);
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-gray-200 dark:border-gray-800" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-gray-200 dark:border-gray-800 outline-none" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between p-4 md:p-6 border-b border-gray-100 dark:border-gray-800 shrink-0">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white truncate pr-4">
+          <h2 id={titleId} className="text-xl font-bold text-gray-900 dark:text-white truncate pr-4">
             {isLoading ? 'Đang tải...' : article?.title ?? 'Không có tiêu đề'}
           </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors p-1 shrink-0">
-            <XCircle size={24} />
+          <button type="button" onClick={onClose} aria-label="Đóng bài viết" className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors p-1 shrink-0">
+            <XCircle size={24} aria-hidden="true" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 md:p-6">

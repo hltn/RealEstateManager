@@ -47,7 +47,17 @@ export const TaskListTable = ({ tasks }: { tasks: DailyTask[] }) => {
                   <TaskDueChip task={task} />
                 </td>
                 <td className="px-5 py-4">
-                  <p className="text-theme-sm font-medium text-gray-800 dark:text-white/90">{task.customer.fullName}</p>
+                  {/* Cả hàng bấm được bằng chuột, nhưng `<tr onClick>` không có tiêu điểm bàn phím; tên khách là nút thật để Tab + Enter mở chi tiết (cùng mẫu CustomerTableRow). */}
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      selectCustomer(task.customer.id);
+                    }}
+                    className="text-left text-theme-sm font-medium text-gray-800 transition-colors hover:text-brand-500 dark:text-white/90 dark:hover:text-brand-400"
+                  >
+                    {task.customer.fullName}
+                  </button>
                   {task.customer.phoneMasked && <p className="text-theme-xs text-gray-500 dark:text-gray-400">{task.customer.phoneMasked}</p>}
                 </td>
                 <td className="px-5 py-4">
