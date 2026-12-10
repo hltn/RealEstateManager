@@ -958,6 +958,27 @@ describe('Workflow trên một khách: bật/tắt theo dõi, lọc, đổi ph�
       });
       expect(String(logs[0]._id)).toBe(res.body.data.careLogId);
       expect(String(logs[0].authorId)).toBe(ids.lan);
+
+      // Dấu vết bất biến: chủ token sửa và Quản trị xóa đều 403, nhật ký vẫn còn, canEdit false.
+      // Gắn vào test này (không tách test riêng) để không vượt hạn mức 100 req/phút của API chung.
+      const logUrl = `/api/v1/crm/customers/${customerId}/care-logs/${res.body.data.careLogId}`;
+      const edited = await app.inject({
+        method: 'PATCH',
+        url: logUrl,
+        headers: { authorization: `Bearer ${tokens.lan}` },
+        payload: { content: 'Sửa lại nội dung' },
+      });
+      expect(edited.statusCode).toBe(403);
+      const removed = await app.inject({
+        method: 'DELETE',
+        url: logUrl,
+        headers: { authorization: `Bearer ${tokens.admin}` },
+      });
+      expect(removed.statusCode).toBe(403);
+      const [kept] = await careLogs(customerId);
+      expect(kept.content).toBe('Nhắn khách ở N02\nXin chào anh/chị');
+      expect(kept.deletedAt ?? null).toBeNull();
+
       // Tin của AI không phải lần chăm sóc của nhân viên.
       expect((await rawCustomer(customerId)).lastCareLogAt ?? null).toBeNull();
 

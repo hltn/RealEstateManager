@@ -260,6 +260,6 @@ Checklist theo đầu việc (mã commit ở nhánh `claude-code`):
 - [x] Lỗi tsc của spec do W5/W6 thêm tham số `progressModel` cho `CareTeamService` (8 lỗi) đã sửa: `0b8d4fc`; `tsc -p tsconfig.json` về đúng 12 lỗi đã có từ trước `ef6286c` (3 `crm-m2.integration.spec.ts`, 1 `reminder-dispatch.custom.spec.ts`, 7 `reminder-dispatch.notifications.spec.ts`, 1 `reminders-writer.service.spec.ts`).
 - [ ] W13 (Zalo, chế độ tự gửi): hoãn, chờ kết nối Zalo; `AGENT_AUTO_CARE_AVAILABLE=false`.
 
-Quyết định còn mở cho Oniichan: nút "Sửa" trên nhật ký `AGENT_NOTICE`. Tài liệu này không nói nhật ký agent là không sửa được, nên giữ nguyên (backend trả `canEdit` cho chủ token, theo luật sửa nhật ký của mình). Muốn ẩn nút phải đổi cả Admin App lẫn prototype.
+Đã chốt (Oniichan duyệt 2026-12-10): nhật ký `AGENT_NOTICE` bất biến với mọi người, kể cả chủ token và Quản trị. Backend `canModifyCareLog` trả `false` khi `source = AGENT_NOTICE` (sửa, xóa, gỡ tệp đều 403, `canEdit = false`), nên nút "Sửa" tự ẩn ở Admin App. Prototype vốn đã chỉ cho sửa nhật ký `MANUAL`.
 
 Chưa kiểm được: push thật tới thiết bị (cờ push tắt ở stack e2e); production và staging (cấm, và việc deploy chờ Oniichan).
