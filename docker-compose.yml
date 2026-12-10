@@ -247,6 +247,8 @@ services:
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       # Thời hạn JWT ngắn cho Agent credential (AI); thu hồi credential có hiệu lực sau tối đa chừng này.
       - AGENT_ACCESS_EXPIRES_IN=${AGENT_ACCESS_EXPIRES_IN:-10m}
+      # Cờ chế độ AUTO của chăm sóc bằng AI (chưa khả dụng ở v1, cần kết nối Zalo): mặc định tắt, chế độ hiệu lực luôn là NOTIFY.
+      - AGENT_AUTO_CARE_AVAILABLE=${AGENT_AUTO_CARE_AVAILABLE:-false}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       # URL công khai của web admin (https://<domain-admin>, KHÔNG dấu `/` cuối): CORS origin duy nhất + chuyển hướng sau Google Drive OAuth.
       - FRONTEND_URL=${FRONTEND_URL:?Thiếu FRONTEND_URL (xem .env.example)}
