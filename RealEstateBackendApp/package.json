@@ -27,7 +27,7 @@
     "@fastify/cookie": "^11.1.2",
     "@fastify/helmet": "^13.2.0",
     "@fastify/multipart": "^10.1.6",
-    "@fastify/static": "^9.3.0",
+    "@fastify/static": "^10.1.12",
     "@google/genai": "^2.13.0",
     "@mendable/firecrawl-js": "^4.30.1",
     "@mozilla/readability": "^0.6.0",
@@ -139,5 +139,10 @@
     "argon2@0.45.1": true,
     "protobufjs@7.6.5": true,
     "unrs-resolver@1.11.1": true
+  },
+  "overrides": {
+    "@nestjs/serve-static": {
+      "@fastify/static": "$@fastify/static"
+    }
   }
 }
