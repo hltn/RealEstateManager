@@ -827,3 +827,9 @@ span.flatpickr-weekday,
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Khóa zoom trên mobile: chỉ cho cuộn, không cho chụm hai ngón hay chạm đúp phóng to (tránh màn hình bị xô lệch).
+   Kết hợp với viewport `user-scalable=no` (Android) và src/utils/lockZoom.ts (iOS). */
+html {
+  touch-action: pan-x pan-y;
+}
