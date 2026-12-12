@@ -15,6 +15,7 @@ vi.mock('./components/UpcomingAppointmentsSection', () => ({ UpcomingAppointment
 vi.mock('./components/PersonaCards', () => ({ PersonaCard: () => null, RealEstateNeedsCard: () => null }));
 vi.mock('./components/CriteriaBoard', () => ({ CriteriaBoard: () => null }));
 vi.mock('./components/CareTeamCard', () => ({ CareTeamCard: () => null }));
+vi.mock('./components/WorkflowCareCard', () => ({ WorkflowCareCard: () => null }));
 
 /** Hồ sơ khách do từng test đổi quyền xóa (khai báo bằng hoisted để vi.mock đọc được). */
 const state = vi.hoisted(() => ({ canDelete: true }));

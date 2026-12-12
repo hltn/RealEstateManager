@@ -96,9 +96,18 @@ export default defineConfig({
     },
   },
   server: {
+    // Vite 8 trả 403 cho Host lạ. Domain dev qua tunnel lấy từ env DEV_TUNNEL_HOST (do script dev riêng đặt, không ghi vào mã nguồn);
+    // không đặt thì chỉ `localhost`/IP được phép. `/api` đi qua proxy dưới đây nên trình duyệt chỉ gọi cùng origin (không cần CORS).
+    allowedHosts: process.env.DEV_TUNNEL_HOST ? [process.env.DEV_TUNNEL_HOST] : [],
     proxy: {
       '/api': {
         target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+      // MCP server cho AI harness (RealEstateMcp `npm run start:http`, cổng 3200): cùng dạng /mcp với production (nginx).
+      // Chỉ khớp đúng `/mcp` (không khớp `/mcp-xyz`).
+      '^/mcp$': {
+        target: 'http://localhost:3200',
         changeOrigin: true,
       }
     }

@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 import {
   REMINDER_TTL_SECONDS,
+  ReminderSource,
   ReminderStatus,
   ReminderType,
 } from '../reminder.constants';
@@ -21,6 +22,21 @@ export class ReminderPayload {
   leadDays: number | null;
 }
 const ReminderPayloadSchema = SchemaFactory.createForClass(ReminderPayload);
+
+/** Nút workflow mà thông báo hẹn giờ (`WORKFLOW_NOTICE`) nói tới; `refId` của nhắc là id tiến độ đang mở của khách. */
+@Schema({ _id: false })
+export class ReminderWorkflowRef {
+  @Prop({ type: Types.ObjectId, required: true })
+  workflowId: Types.ObjectId;
+
+  @Prop({ type: Number, required: true })
+  version: number;
+
+  @Prop({ type: String, required: true })
+  nodeCode: string;
+}
+const ReminderWorkflowRefSchema =
+  SchemaFactory.createForClass(ReminderWorkflowRef);
 
 /**
  * Nhắc việc (`reminders`, tài liệu 04 mục 3.5) — dữ liệu KỸ THUẬT, là nguồn sự thật để nhắc đúng hạn và không trùng:
@@ -81,6 +97,33 @@ export class Reminder {
   @Prop({ type: ReminderPayloadSchema, default: null })
   payload: ReminderPayload | null;
 
+  /** Nguồn tạo. Mặc định SYSTEM nên mọi bản ghi cũ vẫn đúng nghĩa (thêm trường, không đổi nghĩa trường cũ). */
+  @Prop({
+    type: String,
+    enum: Object.values(ReminderSource),
+    default: ReminderSource.SYSTEM,
+  })
+  source: ReminderSource;
+
+  /** Nội dung nhắc (loại CUSTOM của AI: văn bản thuần đã cắt độ dài; loại WORKFLOW_NOTICE: nội dung cần nhắn khách). */
+  @Prop({ type: String, default: null })
+  message: string | null;
+
+  /** Người nhận được chỉ định (loại CUSTOM); lúc gửi vẫn kiểm lại còn thuộc nhóm chăm sóc hay không. */
+  @Prop({ type: Types.ObjectId, default: null })
+  assigneeId: Types.ObjectId | null;
+
+  /** Người tạo (chủ token khi nhắc do AI tạo) và tên chép lại lúc tạo để thông báo/audit không phụ thuộc đổi tên. */
+  @Prop({ type: Types.ObjectId, default: null })
+  createdById: Types.ObjectId | null;
+
+  @Prop({ type: String, default: null })
+  createdByName: string | null;
+
+  /** Chỉ nhắc `WORKFLOW_NOTICE`; thêm trường mặc định `null` nên mọi nhắc cũ vẫn đúng nghĩa. */
+  @Prop({ type: ReminderWorkflowRefSchema, default: null })
+  workflow: ReminderWorkflowRef | null;
+
   createdAt: Date;
   updatedAt: Date;
 }
@@ -93,6 +136,8 @@ ReminderSchema.index({ dedupeKey: 1 }, { unique: true });
 // Nhận nhắc đến hạn (PENDING) và nhận lại nhắc kẹt (PROCESSING quá hạn khóa).
 ReminderSchema.index({ status: 1, fireAt: 1 });
 ReminderSchema.index({ status: 1, lockedAt: 1 });
+// Đếm nhắc AI đang chờ theo (khách, người nhận) để chặn spam.
+ReminderSchema.index({ customerId: 1, assigneeId: 1, source: 1, status: 1 });
 // Hủy/đồng bộ theo lịch hẹn, nhật ký, khách.
 ReminderSchema.index({ type: 1, refId: 1, status: 1 });
 ReminderSchema.index({ customerId: 1, status: 1 });

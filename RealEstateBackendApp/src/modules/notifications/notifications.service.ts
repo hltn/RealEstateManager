@@ -42,6 +42,17 @@ export const toNotificationResponse = (
       appointmentId: String(row.data.appointmentId),
     }),
     ...(row.data.requestId && { requestId: String(row.data.requestId) }),
+    ...(row.data.workflow && {
+      workflowNotice: {
+        customerName: row.data.workflow.customerName,
+        nodeCode: row.data.workflow.nodeCode,
+        version: row.data.workflow.version,
+        ...(row.data.workflow.scheduledAt && {
+          scheduledAt: row.data.workflow.scheduledAt.toISOString(),
+        }),
+        text: row.data.workflow.text,
+      },
+    }),
     deepLink: row.data.deepLink,
   },
   priority: row.priority,

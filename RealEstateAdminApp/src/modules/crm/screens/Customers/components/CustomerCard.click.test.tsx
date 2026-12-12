@@ -2,6 +2,7 @@
  * `CustomerCard` - cả thẻ bấm được để mở chi tiết khách (như hàng bảng desktop), dùng ContactActionGrid THẬT:
  * chạm vùng trống / nút tên = đúng 1 lần `selectCustomer`; nút liên hệ không kích hoạt thẻ (chặn nổi bọt).
  */
+import { DEFAULT_AGENT_CARE } from '@crm/workflows/types';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,6 +45,7 @@ const customer = (overrides: Partial<CustomerListItem> = {}): CustomerListItem =
   lastCareLogAt: null,
   lastUpdatedAt: '2026-10-24T01:00:00.000Z',
   personaCompleteness: 0,
+  agentCare: DEFAULT_AGENT_CARE,
   ...overrides,
 });
 

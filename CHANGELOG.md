@@ -4,21 +4,27 @@ Bản tóm tắt thay đổi theo phiên bản, theo kiểu [Keep a Changelog](h
 
 Nguồn chính và đầy đủ: [`docs/08_Quan_Ly_Phien_Ban/README.md`](docs/08_Quan_Ly_Phien_Ban/README.md). Mã `PT-NNN` là mã mục trong file kế hoạch v1.0.3.
 
-## [1.0.7] - dự kiến (đang lên kế hoạch, chưa triển khai)
+## [1.0.7] - 2026-12-11 (chuẩn bị phát hành; chưa đặt thẻ git, chưa lên production)
 
-Chuyển từ v1.0.6 sang (Oniichan quyết 2026-11-16). Danh sách dưới đây là dự kiến, có thể đổi khi bắt đầu v1.0.7.
+Số phiên bản do Oniichan chốt 2026-12-11. Backend và Web admin nâng lên 1.0.7 (mobile `RealEstateApp/` không đổi).
 
-### CI/CD (GitHub Actions)
-- CI (FR-24): kiểm thử, lint, build thử Docker khi có Pull Request; không dùng secret.
-- CD (FR-25): deploy staging tự động khi merge vào `main`, deploy production cần người duyệt; dùng runner tự dựng `staging-runner` (đã cài ngoài repo, chưa có workflow dùng).
-- Gỡ staging local (FR-26): xóa `docker-compose.staging.yml`, `ops/staging.sh`, `.env.staging.example` và test của chúng, sau khi CD staging chạy đạt.
-- Quét bảo mật (FR-29): Trivy, `npm audit`, Gitleaks, Dependabot; ban đầu chỉ báo cáo (trừ Gitleaks chặn trên diff), bật chặn theo ngưỡng sau khi dọn baseline.
-- Dọn ESLint backend (~1079 lỗi tồn đọng) và biến thành cổng chặn.
+### Tính năng
+- Workflow chăm sóc khách (W0 đến W11): JSON Schema và validator file workflow, engine đồ thị, API upload/xem trước/công bố/lưu trữ, gán workflow và bật/tắt theo dõi hàng loạt, agent ghi bước nhắn khách và tạo lịch hẹn ở nút MEETING; màn Cài đặt workflow, sơ đồ workflow, khu chăm sóc theo workflow ở hồ sơ khách (Admin App và prototype `stnd-crm-unified`).
+- Token AI theo tài khoản (A1 đến A8, B1 đến B7): token thuộc về tài khoản, đổi lấy JWT của chủ token, chính sách agent theo danh sách cho phép, audit ghi token AI đã làm thay chủ, menu Token AI trên Admin App; gỡ mô hình user dịch vụ và màn "Tài khoản AI" cũ.
+- MCP `RealEstateMcp`: tool đọc, `create_care_log`, `create_reminder`, `get_customer_workflow`, `send_care_notice`, `create_care_appointment`; địa chỉ `/mcp` qua nginx. Gỡ tính năng "Đề xuất của AI".
+- Lịch hẹn trả `aiSource`, khách trả `agentCare`/`workflowName`; thông báo Agent (WORKFLOW_NOTICE, AGENT_APPOINTMENT_CREATED).
+- Admin App: skip link, phím tắt hàng việc trong ngày, đóng bài viết bằng Escape; khóa zoom bằng cử chỉ trên mobile.
 
-### Backlog đã có
-- Cải thiện cấu trúc Backend/Frontend (gồm luật biên ESLint), hoãn từ v1.0.6.
+### CI/CD và bảo mật (FR-24, FR-25, FR-29)
+- GitHub Actions: `ci.yml`, `_tests.yml`, `cd.yml` (deploy staging khi push vào `claude-code`; job production cho `main` có công tắc `PROD_DEPLOY_ENABLED` và chờ duyệt), `dependabot.yml`; lint Admin (oxlint) và Backend (ESLint) thành cổng chặn.
+- Vá lỗ hổng phụ thuộc bằng `npm audit fix` (Backend 69 xuống 30, Admin 21 xuống 6, prototype 5 xuống 2; không còn mức high); `@fastify/static` nâng lên 10.x kèm `overrides` cho `@nestjs/serve-static`.
+- Backend: token Google Drive mặc định `select: false`; đổi 136 biến boolean theo quy ước tiền tố.
 
-Chi tiết thiết kế dự kiến: `docs/01_Infrastructure/06_Production_Deploy.md` mục 17 và `docs/01_Infrastructure/07_Thong_Nhat_Moi_Truong_Plan.md` (tài liệu nội bộ).
+### Sửa
+- Nhật ký `AGENT_NOTICE` bất biến; bản sao dữ liệu CRM hỏng không còn tự xóa nhầm bản mới nhất; "Dẫn khách xem" chọn sẵn dự án; khai `AGENT_AUTO_CARE_AVAILABLE` trong compose và `ops/verify-env.sh`.
+
+### Còn lại của kế hoạch v1.0.7 (chưa làm)
+- Gỡ staging local (FR-26); bật chặn quét bảo mật theo ngưỡng; cải thiện cấu trúc Backend/Frontend (hoãn từ v1.0.6).
 
 ## [1.0.6] - chưa phát hành (đã nghiệm thu staging, chưa lên production)
 

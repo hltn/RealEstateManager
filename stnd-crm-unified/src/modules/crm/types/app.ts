@@ -7,6 +7,7 @@ export type MainTab = (typeof MAIN_TABS)[number];
 /** Màn hình con của module CRM (cần khách hàng đang chọn hoặc là form). */
 export const CRM_SUB_VIEWS = [
   'customer_detail',
+  'customer_workflow',
   'create_customer',
   'edit_persona',
   'edit_investment',
@@ -66,4 +67,6 @@ export interface CustomerFilters {
   updatedTo: string;
   occupation: string;
   tagIds: string[];
+  /** Lọc theo chăm sóc theo workflow: true = chỉ khách đang theo dõi, false = chỉ khách chưa. Thiếu = không lọc. (Tham số `agentCare` của API, spec 03 §3.3.) */
+  agentCare?: boolean;
 }

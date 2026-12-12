@@ -88,6 +88,7 @@ const build = (statusRows: Row[] = [statusNew, statusOff]) => {
     projectModel as never,
     fakeModel([]) as never,
     fakeModel([]) as never,
+    fakeModel([]) as never,
   );
   return { service, statusModel, catalogModel, areaModel, projectModel };
 };

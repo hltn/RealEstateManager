@@ -370,6 +370,12 @@ export class CustomerListService {
     if (query.hasNationalId !== undefined) {
       conditions.push({ hasNationalId: query.hasNationalId });
     }
+    if (query.agentCare !== undefined) {
+      // Khách cũ không có `agentCare`: `$ne: true` gom cả khách thiếu trường vào nhóm "chưa theo dõi".
+      conditions.push({
+        'agentCare.enabled': query.agentCare ? true : { $ne: true },
+      });
+    }
     if (query.q) {
       conditions.push(buildKeywordCondition(parseKeyword(query.q)));
     }

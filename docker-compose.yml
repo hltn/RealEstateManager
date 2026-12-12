@@ -245,6 +245,10 @@ services:
       - JWT_SECRET=${JWT_SECRET:?Thiếu JWT_SECRET (xem .env.example)}
       - COOKIE_SECRET=${COOKIE_SECRET:?Thiếu COOKIE_SECRET (xem .env.example)}
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
+      # Thời hạn JWT ngắn cho Agent credential (AI); thu hồi credential có hiệu lực sau tối đa chừng này.
+      - AGENT_ACCESS_EXPIRES_IN=${AGENT_ACCESS_EXPIRES_IN:-10m}
+      # Cờ chế độ AUTO của chăm sóc bằng AI (chưa khả dụng ở v1, cần kết nối Zalo): mặc định tắt, chế độ hiệu lực luôn là NOTIFY.
+      - AGENT_AUTO_CARE_AVAILABLE=${AGENT_AUTO_CARE_AVAILABLE:-false}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       # URL công khai của web admin (https://<domain-admin>, KHÔNG dấu `/` cuối): CORS origin duy nhất + chuyển hướng sau Google Drive OAuth.
       - FRONTEND_URL=${FRONTEND_URL:?Thiếu FRONTEND_URL (xem .env.example)}
@@ -365,7 +369,41 @@ services:
     networks:
       - realestate_net
 
-  # ── React Admin (Nginx) ───────────────────────────────────────────────────────
+  # ── MCP server cho AI harness (TÙY CHỌN: compose profile `mcp`, mặc định KHÔNG chạy) ─────────────────────────
+  # Cổng vào duy nhất của AI (Dify, Claude Code) tới CRM: chỉ gọi REST của backend, không chạm Mongo. Không publish cổng:
+  # nginx của `frontend` chuyển `/mcp` sang đây (MCP_UPSTREAM), nên URL công khai là https://<domain>/mcp. Token `rem_...` đi
+  # trong header của từng request (Admin cấp bằng POST /api/v1/agent-credentials), server này không giữ bí mật nào.
+  # Bật:  docker compose --profile mcp up -d mcp   (cần image `realestatemanager-mcp`, dựng từ RealEstateMcp/Dockerfile).
+  mcp:
+    image: ${MCP_IMAGE:-realestatemanager-mcp:current}
+    container_name: realestate_mcp
+    profiles: ["mcp"]
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - TZ=Asia/Ho_Chi_Minh
+      # Gọi backend qua mạng nội bộ (không đi vòng ra Cloudflare); lỗi/timeout 10 giây, GET tự thử lại (xem RealEstateMcp/README.md).
+      - BACKEND_URL=http://backend:3000/api/v1
+      # Trong container phải nghe mọi địa chỉ để nginx gọi tới được; cổng không publish ra host nên vẫn chỉ nội bộ.
+      - MCP_HTTP_HOST=0.0.0.0
+      - MCP_HTTP_PORT=3200
+    healthcheck:
+      test:
+        - "CMD"
+        - "node"
+        - "-e"
+        - "fetch('http://127.0.0.1:3200/healthz', { signal: AbortSignal.timeout(4000) }).then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - realestate_net
+
+  # ── React Admin (Nginx)───────────────────────────────────────────────────────
   frontend:
     image: ${FRONTEND_IMAGE:-realestatemanager-frontend:current}
     container_name: realestate_frontend
@@ -373,11 +411,13 @@ services:
     ports:
       # Cổng host của web admin (mặc định 80). Dev đụng cổng thì đặt FRONTEND_PORT khác trong `.env`; cổng trong container luôn 80.
       - "${FRONTEND_PORT:-80}:80"
-    # nginx.conf của FE là template envsubst (FR-16): chỉ ba biến BACKEND_UPSTREAM/TRUSTED_PROXY_IP/CLIENT_MAX_BODY được thay lúc container
+    # nginx.conf của FE là template envsubst (FR-16): chỉ bốn biến BACKEND_UPSTREAM/TRUSTED_PROXY_IP/CLIENT_MAX_BODY/MCP_UPSTREAM được thay lúc container
     # khởi động. Dockerfile cũng có mặc định; truyền ở đây để đổi bằng `.env` (rồi `up -d` tạo lại container), không cần build lại.
     environment:
       # Origin backend trong network nội bộ (không dấu `/` cuối, không path).
       - BACKEND_UPSTREAM=${BACKEND_UPSTREAM:-http://backend:3000}
+      # Origin MCP server cho `/mcp` (service `mcp`, profile tùy chọn). Phân giải lúc có request: vắng service thì /mcp trả 502, web vẫn chạy.
+      - MCP_UPSTREAM=${MCP_UPSTREAM:-http://mcp:3200}
       # IP duy nhất được tin CF-Connecting-IP: PHẢI trùng ipv4_address của cloudflared (dưới đây dùng cùng biến) và nằm trong subnet realestate_net.
       - TRUSTED_PROXY_IP=${TRUSTED_PROXY_IP:-10.213.77.250}
       # Giới hạn body của /api/ (upload ảnh CRM tối đa 5 MB/file + dư multipart); phải >= giới hạn upload của backend.

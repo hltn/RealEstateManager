@@ -20,6 +20,10 @@ import {
 } from '../catalogs/schemas/customer-status.schema';
 import { Project, ProjectDocument } from '../projects/schemas/project.schema';
 import { Tag, TagDocument } from '../tags/schemas/tag.schema';
+import {
+  CareWorkflow,
+  CareWorkflowDocument,
+} from '../workflows/schemas/care-workflow.schema';
 import { StatusRefDto } from './dtos/customer-response.dto';
 
 /** Các tham chiếu danh mục mà một thao tác muốn GÁN mới cho khách. */
@@ -44,6 +48,8 @@ export interface RefIds {
   /** Thẻ (M4): thẻ đã xóa mềm không có nhãn, mapper bỏ qua. */
   tagIds?: Array<Types.ObjectId | null | undefined>;
   userIds?: Array<Types.ObjectId | null | undefined>;
+  /** Workflow chăm sóc đang gán cho khách của trang (chỉ để lấy TÊN, xem `RefMaps.workflows`). */
+  workflowIds?: Array<Types.ObjectId | null | undefined>;
 }
 
 /** Mã bất biến (`code`) theo id danh mục, để mapper/audit dựng `CatalogRefDto` khi bản ghi chưa lưu `…Code` (FR-40). */
@@ -77,6 +83,13 @@ export interface RefMaps {
    * (test, mapper khác) không bị ép khai báo; thiếu thì `toUserRef` không gắn `isLocked`.
    */
   userStates?: Map<string, UserRefState>;
+  /**
+   * Tên workflow theo id, nạp bằng MỘT truy vấn `$in` cho cả trang. Tùy chọn như `userStates`. Quy tắc quyền (tài liệu
+   * 03, mục 3.5): ai xem được khách thì đã đọc được workflow đang gán cho khách đó qua `GET /crm/customers/:id/workflow`
+   * (kể cả khi workflow thuộc người khác), nên tên đi cùng `agentCare` của khách và KHÔNG mở rộng quyền. Chỉ trả TÊN,
+   * không bao giờ nút, bước hay nội dung; id không thuộc khách nào của trang thì không bao giờ được nạp.
+   */
+  workflows?: Map<string, string>;
 }
 
 /** Loại danh mục có mã tham chiếu `code` (FR-40). */
@@ -166,6 +179,8 @@ export class CustomerRefsService {
     private readonly projectModel: Model<ProjectDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(Tag.name) private readonly tagModel: Model<TagDocument>,
+    @InjectModel(CareWorkflow.name)
+    private readonly workflowModel: Model<CareWorkflowDocument>,
   ) {}
 
   /** Tình trạng mặc định (isDefault, đang hoạt động) — dùng khi tạo khách không chọn tình trạng. */
@@ -505,59 +520,75 @@ export class CustomerRefsService {
     const contactResultIds = unique(ids.contactResultIds);
     const tagIds = unique(ids.tagIds);
     const userIds = unique(ids.userIds);
+    const workflowIds = unique(ids.workflowIds);
 
-    const [statuses, sources, areas, projects, contactResults, tags, users] =
-      await Promise.all([
-        statusIds.length
-          ? this.statusModel
-              .find({ _id: { $in: statusIds } })
-              .select('code label listGroup color')
-              .lean()
-              .exec()
-          : [],
-        sourceIds.length
-          ? this.catalogModel
-              .find({ _id: { $in: sourceIds } })
-              .select('label code')
-              .lean()
-              .exec()
-          : [],
-        areaIds.length
-          ? this.areaModel
-              .find({ _id: { $in: areaIds } })
-              .select('name code')
-              .lean()
-              .exec()
-          : [],
-        projectIds.length
-          ? this.projectModel
-              .find({ _id: { $in: projectIds } })
-              .select('name codeNormalized')
-              .lean()
-              .exec()
-          : [],
-        contactResultIds.length
-          ? this.catalogModel
-              .find({ _id: { $in: contactResultIds } })
-              .select('label code')
-              .lean()
-              .exec()
-          : [],
-        tagIds.length
-          ? this.tagModel
-              .find({ _id: { $in: tagIds }, deletedAt: null })
-              .select('name')
-              .lean()
-              .exec()
-          : [],
-        userIds.length
-          ? this.userModel
-              .find({ _id: { $in: userIds } })
-              .select('displayName status role roles')
-              .lean()
-              .exec()
-          : [],
-      ]);
+    const [
+      statuses,
+      sources,
+      areas,
+      projects,
+      contactResults,
+      tags,
+      users,
+      workflows,
+    ] = await Promise.all([
+      statusIds.length
+        ? this.statusModel
+            .find({ _id: { $in: statusIds } })
+            .select('code label listGroup color')
+            .lean()
+            .exec()
+        : [],
+      sourceIds.length
+        ? this.catalogModel
+            .find({ _id: { $in: sourceIds } })
+            .select('label code')
+            .lean()
+            .exec()
+        : [],
+      areaIds.length
+        ? this.areaModel
+            .find({ _id: { $in: areaIds } })
+            .select('name code')
+            .lean()
+            .exec()
+        : [],
+      projectIds.length
+        ? this.projectModel
+            .find({ _id: { $in: projectIds } })
+            .select('name codeNormalized')
+            .lean()
+            .exec()
+        : [],
+      contactResultIds.length
+        ? this.catalogModel
+            .find({ _id: { $in: contactResultIds } })
+            .select('label code')
+            .lean()
+            .exec()
+        : [],
+      tagIds.length
+        ? this.tagModel
+            .find({ _id: { $in: tagIds }, deletedAt: null })
+            .select('name')
+            .lean()
+            .exec()
+        : [],
+      userIds.length
+        ? this.userModel
+            .find({ _id: { $in: userIds } })
+            .select('displayName status role roles')
+            .lean()
+            .exec()
+        : [],
+      workflowIds.length
+        ? this.workflowModel
+            .find({ _id: { $in: workflowIds } })
+            .select('name')
+            .lean()
+            .exec()
+        : [],
+    ]);
 
     return {
       statuses: new Map<string, StatusRefDto>(
@@ -599,6 +630,11 @@ export class CustomerRefsService {
       users: toLabelMap(
         users.map(
           (item) => [item._id, item.displayName] as [Types.ObjectId, string],
+        ),
+      ),
+      workflows: toLabelMap(
+        workflows.map(
+          (item) => [item._id, item.name] as [Types.ObjectId, string],
         ),
       ),
       userStates: new Map<string, UserRefState>(

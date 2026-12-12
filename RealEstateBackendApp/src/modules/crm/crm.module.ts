@@ -9,6 +9,7 @@ import { CrmSettingsModule } from './crm-settings/crm-settings.module';
 import { CustomersModule } from './customers/customers.module';
 import { PersonaModule } from './persona/persona.module';
 import { ProjectsModule } from './projects/projects.module';
+import { WorkflowsModule } from './workflows/workflows.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { CrmSeedModule } from './seed/crm-seed.module';
 import { TagsModule } from './tags/tags.module';
@@ -37,6 +38,7 @@ import { TagsModule } from './tags/tags.module';
     RemindersModule,
     NotificationsModule,
     CrmSeedModule,
+    WorkflowsModule,
   ],
 })
 export class CrmModule {}

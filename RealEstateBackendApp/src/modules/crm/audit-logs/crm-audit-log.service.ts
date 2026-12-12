@@ -53,6 +53,7 @@ export class CrmAuditLogService {
 
   async record(entry: CrmAuditEntry, session: ClientSession): Promise<void> {
     const actorId = new Types.ObjectId(entry.actor.sub);
+    const agentId = requestContextStorage.getStore()?.agentCredentialId;
     const actor = await this.userModel
       .findById(actorId)
       .select('displayName role')
@@ -79,6 +80,10 @@ export class CrmAuditLogService {
           requestId: requestContextStorage.getStore()?.requestId ?? 'unknown',
           ip: requestContextStorage.getStore()?.ip ?? null,
           userAgent: requestContextStorage.getStore()?.userAgent ?? null,
+          agentCredentialId: agentId ? new Types.ObjectId(agentId) : null,
+          agentCredentialName: agentId
+            ? (requestContextStorage.getStore()?.agentCredentialName ?? null)
+            : null,
         },
       ],
       { session },

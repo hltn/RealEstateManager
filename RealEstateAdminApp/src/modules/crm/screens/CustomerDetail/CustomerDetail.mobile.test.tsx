@@ -17,6 +17,7 @@ vi.mock('./components/UpcomingAppointmentsSection', () => ({ UpcomingAppointment
 vi.mock('./components/PersonaCards', () => ({ PersonaCard: () => null, RealEstateNeedsCard: () => null }));
 vi.mock('./components/CriteriaBoard', () => ({ CriteriaBoard: () => null }));
 vi.mock('./components/CareTeamCard', () => ({ CareTeamCard: () => null }));
+vi.mock('./components/WorkflowCareCard', () => ({ WorkflowCareCard: () => null }));
 
 const useCustomerHistories = vi.fn();
 const customer = {
@@ -54,6 +55,7 @@ const log: CareLogView = {
   contactResult: null,
   nextAction: null,
   source: 'MANUAL',
+  workflowRef: null,
   images: [],
   attachmentIds: [],
   editedAt: null,

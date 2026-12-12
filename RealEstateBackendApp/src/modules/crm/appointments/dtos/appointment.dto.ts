@@ -351,6 +351,15 @@ export class AppointmentCustomerDto {
   @ApiProperty({ type: StatusRefDto }) status: StatusRefDto;
 }
 
+export class AppointmentAiSourceDto {
+  @ApiProperty({ description: 'Tên token AI lúc tạo lịch' }) tokenName: string;
+  @ApiProperty() workflowId: string;
+  @ApiProperty({ description: 'Version workflow lúc tạo lịch' })
+  version: number;
+  @ApiProperty({ example: 'N07', description: 'Nút MEETING đã tạo ra lịch' })
+  nodeCode: string;
+}
+
 export class AppointmentResponseDto {
   @ApiProperty() id: string;
   @ApiProperty({ type: AppointmentCustomerDto })
@@ -384,6 +393,13 @@ export class AppointmentResponseDto {
   @ApiProperty({ nullable: true, type: String }) completedAt: string | null;
   @ApiProperty({ nullable: true, type: String }) outcome: string | null;
   @ApiProperty({ type: UserRefDto }) createdBy: UserRefDto;
+  @ApiProperty({
+    type: AppointmentAiSourceDto,
+    nullable: true,
+    description:
+      'Có khi lịch do agent tạo ở nút MEETING của workflow (nhãn "Tạo bởi AI"); null = nhân viên tự tạo',
+  })
+  aiSource: AppointmentAiSourceDto | null;
   @ApiProperty({ description: 'Dùng làm `version` khi sửa (khóa lạc quan)' })
   version: number;
   @ApiProperty({

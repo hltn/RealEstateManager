@@ -33,6 +33,7 @@ const makeLog = (canEdit: boolean): CareLogView => ({
   contactResult: null,
   nextAction: null,
   source: 'MANUAL',
+  workflowRef: null,
   images: [
     { src: 'https://s3.test/a.jpg', caption: 'Ảnh 1' },
     { src: 'https://s3.test/b.jpg', caption: 'Ảnh 2' },

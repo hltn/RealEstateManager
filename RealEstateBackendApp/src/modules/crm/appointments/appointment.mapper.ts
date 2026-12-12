@@ -80,6 +80,15 @@ export const toAppointmentResponse = (
   completedAt: row.completedAt ? row.completedAt.toISOString() : null,
   outcome: row.outcome ?? null,
   createdBy: toUserRef(row.createdBy, maps.users)!,
+  // Không lộ `credentialId` (chỉ để truy vết nội bộ); thiếu trường (lịch cũ) = null = nhân viên tự tạo.
+  aiSource: row.aiSource
+    ? {
+        tokenName: row.aiSource.tokenName,
+        workflowId: String(row.aiSource.workflowId),
+        version: row.aiSource.version,
+        nodeCode: row.aiSource.nodeCode,
+      }
+    : null,
   version: row.__v,
   // Hai cờ đọc CÙNG hàm với kiểm quyền sửa, đổi trạng thái và xóa (FR-32).
   canEdit: canModifyAppointment(actor, row),

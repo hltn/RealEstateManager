@@ -70,7 +70,7 @@ env_items() { service_block "$1" | grep -E '^      - [A-Z][A-Z0-9_]*=' | sed -E 
 env_item() { env_items "$1" | grep -E "^$2=" | head -n 1; }
 env_keys() { env_items "$1" | sed -E 's/=.*$//' | sort -u; }
 
-SERVICES="mongo redis minio minio-init nine-router backend frontend cloudflared"
+SERVICES="mongo redis minio minio-init nine-router backend frontend cloudflared mcp"
 
 echo "== 1) hình dạng chung =="
 expect_eq "[1] name project" "name: realestatemanager" "$(grep -E '^name:' "$COMPOSE_LF")"

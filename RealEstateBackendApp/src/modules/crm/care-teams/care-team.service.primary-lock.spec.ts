@@ -72,6 +72,7 @@ const build = (
     { consume: jest.fn().mockResolvedValue(undefined) } as never,
     // Manager người gọi là Manager nhóm chủ của khách (hàm quyền thuần THẬT).
     fakeOwnerTeam(role === UserRole.MANAGER ? [userId] : []) as never,
+    {} as never,
   );
   return { service, repo };
 };

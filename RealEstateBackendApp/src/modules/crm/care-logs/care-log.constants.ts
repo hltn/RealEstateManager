@@ -12,6 +12,8 @@ export enum CareLogSource {
   MANUAL = 'MANUAL',
   IMPORT = 'IMPORT',
   SYSTEM = 'SYSTEM',
+  /** Thêm ở workflow CSKH (W1): nhật ký do AI ghi kèm một lần đi qua nút workflow (hành vi ghi thuộc W5 trở đi). */
+  AGENT_NOTICE = 'AGENT_NOTICE',
 }
 
 /**

@@ -132,3 +132,25 @@ describe('HistoryList: đổi tình trạng tự động theo tiến độ (PT-0
     expect(screen.queryByText('Tự động theo tiến độ')).toBeNull();
   });
 });
+
+describe('HistoryList: thao tác do agent AI làm (kế hoạch token theo tài khoản, B6)', () => {
+  it('nguồn AI có tên token hiện "qua AI: tên token" cạnh tên chủ token', async () => {
+    fetchHistories.mockResolvedValue({
+      data: [{ ...ENTRY, source: 'AI', agentCredentialName: 'Dify chăm sóc' }],
+      meta: { total: 1, page: 1, limit: 50, totalPages: 1 },
+    });
+    renderList(<HistoryList customerId="c1" />);
+    expect(await screen.findByText('qua AI: Dify chăm sóc')).toBeInTheDocument();
+    expect(screen.getByText('Trần B')).toBeInTheDocument();
+  });
+
+  it('bản ghi AI cũ chưa có tên token chỉ hiện "qua AI"; thao tác của người dùng không có chip AI', async () => {
+    fetchHistories.mockResolvedValue({
+      data: [{ ...ENTRY, id: 'h-old', source: 'AI' }, { ...ENTRY, id: 'h-web', source: 'WEB' }],
+      meta: { total: 2, page: 1, limit: 50, totalPages: 1 },
+    });
+    renderList(<HistoryList customerId="c1" />);
+    expect(await screen.findByText('qua AI')).toBeInTheDocument();
+    expect(screen.getAllByText(/qua AI/)).toHaveLength(1);
+  });
+});

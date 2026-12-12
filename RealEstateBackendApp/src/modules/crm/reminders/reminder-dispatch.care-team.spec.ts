@@ -76,6 +76,7 @@ const build = ({ customer, activeIds }: Setup) => {
     { dispatch: jest.fn() } as never,
     userModel as never,
     ownerTeam as never,
+    {} as never,
   );
   return { service, userModel, ownerTeam };
 };

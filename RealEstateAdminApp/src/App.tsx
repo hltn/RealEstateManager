@@ -14,6 +14,8 @@ import KnowledgeCronScreen from '@news/screens/KnowledgeCronScreen';
 import NewsDetailScreen from '@news/screens/NewsDetailScreen';
 import LoginScreen from './screens/LoginScreen';
 import UserManagementScreen from './screens/UserManagementScreen';
+import AiTokensScreen from './screens/AiTokensScreen';
+import UserAiTokensScreen from './screens/UserAiTokensScreen';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import RoleGuard from './components/auth/RoleGuard';
 import AuthInitializer from './components/auth/AuthInitializer';
@@ -22,6 +24,7 @@ import HomeIndex from './components/auth/HomeIndex';
 // [Prototype] Module Quản lý khách hàng (CRM) — xem src/modules/crm
 import { CRM_FEATURE_FLAGS } from '@crm/config/featureFlags';
 import { buildCrmRoute, buildNotificationSettingsRoute, buildNotificationsRoute } from '@crm/crmRoute';
+import { buildAccountWorkflowsRoute } from '@crm/accountRoutes';
 
 /** Chặn route tin tức theo vai trò (EDITOR/ADMIN); vai trò CRM chuyển về /crm/today. */
 const NewsGuard = ({ children }: { children: ReactNode }) => (
@@ -55,6 +58,23 @@ function App() {
             {buildCrmRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
             {buildNotificationsRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
             {buildNotificationSettingsRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
+            {buildAccountWorkflowsRoute(CRM_FEATURE_FLAGS.isPrototypeEnabled)}
+            {/* Token AI của chính tôi: mọi vai trò CRM (Admin/Manager/Staff); EDITOR thuần bị chặn */}
+            <Route
+              path="account/ai-tokens"
+              element={
+                <RoleGuard
+                  allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF]}
+                  fallback={
+                    <div className="flex min-h-[60vh] items-center justify-center text-gray-500">
+                      Bạn không có quyền truy cập trang này.
+                    </div>
+                  }
+                >
+                  <AiTokensScreen />
+                </RoleGuard>
+              }
+            />
 
             {/* Nhóm tin tức: ADMIN/EDITOR; MANAGER/STAFF bị chuyển về CRM (RoleGuard) */}
             <Route path="manage-wp" element={<NewsGuard><ManageWpScreen /></NewsGuard>} />
@@ -182,6 +202,22 @@ function App() {
                   }
                 >
                   <UserManagementScreen />
+                </RoleGuard>
+              }
+            />
+            {/* ADMIN only — xem/quản lý token AI của một tài khoản khác */}
+            <Route
+              path="users/:id/ai-tokens"
+              element={
+                <RoleGuard
+                  allowedRoles={[UserRole.ADMIN]}
+                  fallback={
+                    <div className="flex min-h-[60vh] items-center justify-center text-gray-500">
+                      Bạn không có quyền truy cập trang này.
+                    </div>
+                  }
+                >
+                  <UserAiTokensScreen />
                 </RoleGuard>
               }
             />

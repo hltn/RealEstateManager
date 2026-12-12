@@ -6,6 +6,12 @@ export interface RequestContext {
   /** IP kết nối trực tiếp và User-Agent (đã cắt ngắn) — chỉ để ghi audit, không dùng để ra quyết định. */
   ip?: string;
   userAgent?: string;
+  /**
+   * Chỉ có khi request mang JWT đổi từ token AI: `JwtAuthGuard` gán sau khi xác thực để `CrmAuditLogService` ghi
+   * "AI nào làm" mà không phải truyền qua từng service. Chỉ để audit, không dùng để ra quyết định.
+   */
+  agentCredentialId?: string;
+  agentCredentialName?: string;
 }
 
 /**

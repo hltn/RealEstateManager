@@ -58,3 +58,45 @@ describe('UserDropdown: liên kết "Cài đặt thông báo" (T-41, FR-09)', ()
     expect(screen.queryByTestId('user-menu-notification-settings')).not.toBeInTheDocument();
   });
 });
+
+describe('UserDropdown: liên kết "Token AI"', () => {
+  it.each(['ADMIN', 'MANAGER', 'STAFF'])('%s có liên kết tới /account/ai-tokens', (role) => {
+    setUser(role);
+    renderDropdown();
+    expect(screen.getByTestId('user-menu-ai-tokens')).toHaveAttribute('href', '/account/ai-tokens');
+  });
+
+  it('EDITOR thuần không có liên kết (không có vai trò CRM)', () => {
+    setUser('EDITOR');
+    renderDropdown();
+    expect(screen.queryByTestId('user-menu-ai-tokens')).not.toBeInTheDocument();
+  });
+
+  it('cờ CRM tắt vẫn có liên kết: token AI chỉ gọi API token riêng, không phụ thuộc module CRM', () => {
+    crmFlag.isPrototypeEnabled = false;
+    setUser('STAFF');
+    renderDropdown();
+    expect(screen.getByTestId('user-menu-ai-tokens')).toBeInTheDocument();
+  });
+});
+
+describe('UserDropdown: liên kết "Cài đặt workflow"', () => {
+  it.each(['ADMIN', 'MANAGER', 'STAFF'])('%s có liên kết tới /account/workflows', (role) => {
+    setUser(role);
+    renderDropdown();
+    expect(screen.getByTestId('user-menu-workflows')).toHaveAttribute('href', '/account/workflows');
+  });
+
+  it('EDITOR thuần không có liên kết (không có vai trò CRM)', () => {
+    setUser('EDITOR');
+    renderDropdown();
+    expect(screen.queryByTestId('user-menu-workflows')).not.toBeInTheDocument();
+  });
+
+  it('cờ CRM tắt thì không có route nên cũng không có liên kết', () => {
+    crmFlag.isPrototypeEnabled = false;
+    setUser('STAFF');
+    renderDropdown();
+    expect(screen.queryByTestId('user-menu-workflows')).not.toBeInTheDocument();
+  });
+});

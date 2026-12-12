@@ -32,6 +32,7 @@ export const buildCustomerFilterParams = (query: CustomerListQuery): QueryParams
   tagIds: query.tagIds,
   // FR-49: `fieldKey:value` đã đúng định dạng backend; mảng rỗng bị `cleanParams` bỏ.
   personaFilters: query.personaFilters,
+  agentCare: query.agentCare,
 });
 
 /** `GET /crm/customers`: `listGroup` = ALL là mặc định nên không gửi. */

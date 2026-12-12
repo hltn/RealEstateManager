@@ -34,6 +34,19 @@ has_fix_flag()     { code "$1" | grep -qE '(^|[[:space:]])--fix([[:space:]]|$)';
 mapfile -t FILES < <(find "$WF_DIR" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) | sort)
 [[ "${#FILES[@]}" -gt 0 ]] && ok || fail "không thấy workflow nào trong .github/workflows"
 
+echo "== 0) mọi workflow là YAML hợp lệ (YAML hỏng thì GitHub không chạy gì, kể cả cổng kiểm tra) =="
+PY=""
+for cand in python3 python; do
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import yaml' 2>/dev/null; then PY="$cand"; break; fi
+done
+if [[ -n "$PY" ]]; then
+  for f in "${FILES[@]}"; do
+    "$PY" -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding="utf-8"))' "$f" 2>/dev/null && ok || fail "[0] $(basename "$f") không phải YAML hợp lệ"
+  done
+else
+  echo "(bỏ qua: không có python3 + PyYAML)"
+fi
+
 echo "== 1) không pull_request_target =="
 for f in "${FILES[@]}"; do has_prt "$f" && fail "[1] $(basename "$f") dùng pull_request_target" || ok; done
 
@@ -81,7 +94,27 @@ fi
 echo "== 7) không --fix =="
 for f in "${FILES[@]}"; do has_fix_flag "$f" && fail "[7] $(basename "$f") có --fix (tự sửa file)" || ok; done
 
-echo "== 8) đối chứng đột biến: kiểm tra phải bắt được mẫu xấu =="
+echo "== 8) cd.yml: deploy.sh gọi bằng đường dẫn tuyệt đối (systemd-run tìm file theo cwd của runner) =="
+if [[ -f "$CD" ]]; then
+  if code "$CD" | grep -qE '^[[:space:]]*\./deploy\.sh'; then fail "[8] cd.yml gọi ./deploy.sh (systemd-run sẽ chạy nhầm bản trong checkout)"; else ok; fi
+  code "$CD" | grep -qF '"$DEPLOY_PATH/deploy.sh"' && ok || fail '[8] cd.yml thiếu "$DEPLOY_PATH/deploy.sh"'
+fi
+
+echo "== 8b) cd.yml: production chỉ qua Environment production (phê duyệt), secret production không lọt sang job khác =="
+if [[ -f "$CD" ]]; then
+  # Trích khối của một job (từ dòng `  <job>:` đến job kế tiếp hoặc hết file), bỏ chú thích.
+  job_block() { code "$CD" | awk -v j="$1" '$0 ~ "^  " j ":[[:space:]]*$" {on=1; next} on && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {on=0} on'; }
+  PROD="$(job_block deploy-production)"
+  if [[ -n "$PROD" ]]; then
+    grep -qE '^    environment:[[:space:]]*production[[:space:]]*$' <<<"$PROD" && ok || fail "[8b] deploy-production thiếu environment: production (mất cổng phê duyệt)"
+    grep -qE "github\.ref == 'refs/heads/main'" <<<"$PROD" && ok || fail "[8b] deploy-production không giới hạn ở main"
+    grep -qE '^    needs:[[:space:]]*tests' <<<"$PROD" && ok || fail "[8b] deploy-production không needs: tests"
+  fi
+  OTHERS="$(code "$CD" | awk '/^  deploy-production:[[:space:]]*$/ {skip=1; next} skip && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {skip=0} !skip')"
+  grep -qE 'secrets\.PROD_|environment:[[:space:]]*production' <<<"$OTHERS" && fail "[8b] secret/environment production xuất hiện ngoài job deploy-production" || ok
+fi
+
+echo "== 9) đối chứng đột biến: kiểm tra phải bắt được mẫu xấu =="
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 printf 'on:\n  pull_request_target:\n' > "$T/a.yml";                    has_prt "$T/a.yml" && ok || fail "[8] has_prt không bắt được"
 printf 'jobs:\n  x:\n    runs-on: [self-hosted]\n' > "$T/b.yml";       has_self_hosted "$T/b.yml" && ok || fail "[8] has_self_hosted không bắt được"

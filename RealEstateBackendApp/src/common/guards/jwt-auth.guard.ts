@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -8,6 +9,10 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { FastifyRequest } from 'fastify';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { ErrorCode } from '../exceptions/error-codes';
+import { BusinessException } from '../exceptions/business.exception';
+import { requestContextStorage } from '../services/request-context.service';
+import { isAgentRequestAllowed } from './agent-scope-policy';
 
 /**
  * FastifyRequest không có sẵn field `user` — mở rộng bằng type riêng để gắn
@@ -65,6 +70,34 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     request.user = payload;
+
+    // Chống giả nguồn: `X-Client-Type: ai` chỉ hợp lệ với JWT đổi từ Agent credential. Client thường gửi `ai`
+    // thì bị hạ về `web`; JWT của AI thì luôn bị ép thành `ai` dù header gửi gì. Mọi controller CRM đọc nguồn từ header này.
+    const headers = request.headers as Record<string, unknown>;
+    if (payload.agentCredentialId) {
+      headers['x-client-type'] = 'ai';
+      // Backend tự chặn theo scope trong JWT (không dựa vào MCP server). JWT cũ không có claim = không scope nào.
+      if (
+        !isAgentRequestAllowed(payload.agentScopes, request.method, request.url)
+      ) {
+        throw new BusinessException(
+          ErrorCode.AGENT_SCOPE_DENIED,
+          'Agent credential không có scope cho thao tác này',
+          HttpStatus.FORBIDDEN,
+        );
+      }
+      // Audit/nhật ký ghi được "AI nào (tên token nào) làm thay chủ" mà không phải truyền qua từng service.
+      const context = requestContextStorage.getStore();
+      if (context && typeof payload.agentCredentialId === 'string') {
+        context.agentCredentialId = payload.agentCredentialId;
+        context.agentCredentialName =
+          typeof payload.agentCredentialName === 'string'
+            ? payload.agentCredentialName
+            : undefined;
+      }
+    } else if (String(headers['x-client-type']).toLowerCase() === 'ai') {
+      headers['x-client-type'] = 'web';
+    }
     return true;
   }
 }

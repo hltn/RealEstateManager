@@ -7,6 +7,10 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { Team, TeamSchema } from '../teams/schemas/team.schema';
 import {
+  AgentCredential,
+  AgentCredentialSchema,
+} from '../agent-credentials/schemas/agent-credential.schema';
+import {
   RefreshToken,
   RefreshTokenSchema,
 } from './schemas/refresh-token.schema';
@@ -23,6 +27,8 @@ import { CustomLogger } from '../../common/logger/custom-logger.service';
       { name: User.name, schema: UserSchema },
       { name: Team.name, schema: TeamSchema },
       { name: RefreshToken.name, schema: RefreshTokenSchema },
+      // Đổi Agent token lấy JWT (POST /auth/agent-tokens/exchange).
+      { name: AgentCredential.name, schema: AgentCredentialSchema },
     ]),
     JwtModule.registerAsync({
       imports: [ConfigModule],

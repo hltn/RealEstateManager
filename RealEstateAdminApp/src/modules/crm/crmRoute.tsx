@@ -15,6 +15,7 @@ const DailyTasksScreen = lazy(() => import('./screens/DailyTasks'));
 const CustomersScreen = lazy(() => import('./screens/Customers'));
 const CreateCustomerScreen = lazy(() => import('./screens/CreateCustomer'));
 const CustomerDetailScreen = lazy(() => import('./screens/CustomerDetail'));
+const CustomerWorkflowScreen = lazy(() => import('./screens/CustomerWorkflow'));
 const EditPersonaScreen = lazy(() => import('./screens/EditPersona'));
 const EditInvestmentScreen = lazy(() => import('./screens/EditInvestment'));
 const AppointmentsScreen = lazy(() => import('./screens/Appointments'));
@@ -44,6 +45,7 @@ export const buildCrmRoute = (isEnabled: boolean): ReactElement | null =>
       <Route path={CRM_CHILD_ROUTES.customers} element={<CustomersScreen />} />
       <Route path={CRM_CHILD_ROUTES.createCustomer} element={<CreateCustomerScreen />} />
       <Route path={CRM_CHILD_ROUTES.customerDetail} element={<CustomerDetailScreen />} />
+      <Route path={CRM_CHILD_ROUTES.customerWorkflow} element={<CustomerWorkflowScreen />} />
       <Route path={CRM_CHILD_ROUTES.editPersona} element={<EditPersonaScreen />} />
       <Route path={CRM_CHILD_ROUTES.editInvestment} element={<EditInvestmentScreen />} />
       <Route path={CRM_CHILD_ROUTES.appointments} element={<AppointmentsScreen />} />

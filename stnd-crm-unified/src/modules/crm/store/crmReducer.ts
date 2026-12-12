@@ -16,6 +16,7 @@ import {
   getPrimaryUserId,
   isCareTeamValid,
 } from '@crm/lib/customerRules';
+import { isContactLog } from '@crm/lib/careLogs';
 import { normalizePhone } from '@crm/lib/phone';
 import type { ActiveModal, CustomerFilters } from '@crm/types/app';
 import type {
@@ -42,6 +43,15 @@ import type {
   Tag,
   Team,
 } from '@crm/types/crm';
+import {
+  DEFAULT_AGENT_CARE,
+  type CareWorkflow,
+  type CareWorkflowVersion,
+  type CustomerAgentCare,
+  type CustomerWorkflowProgress,
+  type ProgressEndedReason,
+  type VisitedEntry,
+} from '@crm/workflows/types';
 
 /** Phần dữ liệu nghiệp vụ được lưu localStorage (mô phỏng database). */
 export interface CrmDataState {
@@ -60,6 +70,11 @@ export interface CrmDataState {
   auditLogs: AuditLog[];
   /** [Prototype] Hộp thông báo trong app (backend `notifications` của TỪNG người; ở đây lọc theo `userId` khi đọc). */
   notifications: StoredNotification[];
+  /** [Prototype] Workflow chăm sóc (riêng từng chủ, `ownerId`). Mỗi workflow có nhiều bản ở `workflowVersions`. */
+  workflows: CareWorkflow[];
+  workflowVersions: CareWorkflowVersion[];
+  /** [Prototype] Tiến độ chạy workflow của từng khách. Mỗi khách tối đa MỘT dòng đang chạy (`endedAt` = null); dòng đã đóng giữ để tra cứu. */
+  workflowProgress: CustomerWorkflowProgress[];
 }
 
 export interface CrmSession {
@@ -100,6 +115,23 @@ export type CrmAction =
   | { type: 'customers/create'; customer: Customer; meta: MutationMeta; action?: ChangeAction }
   | { type: 'customers/update'; customerId: string; patch: CustomerPatch; action: ChangeAction; meta: MutationMeta }
   | { type: 'careLogs/add'; careLog: CareLog; meta: MutationMeta }
+  /** [Prototype] Lưu workflow (+ 1 bản). Thêm mới hoặc ghi đè theo `id`; bản nháp được upload lại thì ghi đè đúng id bản nháp. */
+  | { type: 'workflows/save'; workflow: CareWorkflow; version?: CareWorkflowVersion }
+  /** [Prototype] Đóng mọi tiến độ đang chạy của khách (kèm lý do) rồi mở tiến độ mới nếu có (`open`). */
+  | { type: 'workflowProgress/restart'; customerId: string; reason: ProgressEndedReason; at: string; open: CustomerWorkflowProgress | null }
+  /**
+   * [Prototype] Đổi cấu hình theo dõi workflow của khách (`customer.agentCare`) KÈM đóng/mở tiến độ trong cùng một lần ghi.
+   * Không đi qua `customers/update` vì cấu hình này không nằm trong hồ sơ (không đổi `version`, không vào lịch sử thay đổi): nếu đi qua đó thì
+   * mỗi lần bật/tắt theo dõi sẽ làm form hồ sơ đang mở của người khác bị `VERSION_CONFLICT`, và diff không thấy thay đổi nên bị bỏ qua.
+   */
+  | {
+      type: 'agentCare/set';
+      customerId: string;
+      agentCare: CustomerAgentCare;
+      progress?: { reason: ProgressEndedReason; at: string; open: CustomerWorkflowProgress | null };
+    }
+  /** [Prototype] Ghi 1 lần đi qua nút: đổi `currentNode` và thêm vào `visited` của tiến độ. */
+  | { type: 'workflowProgress/advance'; progressId: string; currentNode: string; entry: VisitedEntry }
   | { type: 'followUps/complete'; careLogId: string; meta: MutationMeta }
   | { type: 'appointments/add'; appointment: Appointment; meta: MutationMeta }
   | { type: 'appointments/setStatus'; appointmentId: string; status: AppointmentStatus; outcome?: string | null; meta: MutationMeta }
@@ -200,13 +232,29 @@ const getNextAppointmentAt = (appointments: readonly Appointment[], customerId: 
     .map((appointment) => appointment.startAt)
     .sort()[0] ?? null;
 
-/** Mốc nhật ký mới nhất của khách (null nếu không còn nhật ký) — `lastCareLogAt` phi chuẩn hoá. */
+/** Mốc nhật ký mới nhất của khách (null nếu không còn nhật ký) — `lastCareLogAt` phi chuẩn hoá. Nhật ký `AGENT_NOTICE` không tính (không phải lần liên hệ). */
 const getLastCareLogAt = (careLogs: readonly CareLog[], customerId: string): string | null =>
   careLogs
-    .filter((log) => log.customerId === customerId)
+    .filter((log) => log.customerId === customerId && isContactLog(log))
     .map((log) => log.occurredAt)
     .sort()
     .at(-1) ?? null;
+
+/**
+ * Người chăm chính đổi thì workflow (của người cũ) hết hiệu lực với khách (spec 03 §3.3): tắt theo dõi, tắt tự gửi, bỏ gắn workflow
+ * và đóng tiến độ đang chạy với lý do `PRIMARY_CHANGED`. Người mới tự gán workflow của mình. Trả null nếu khách chưa có gì để reset.
+ * Làm CHUNG với việc đổi nhóm chăm sóc (cùng một lần ghi) để không có lúc workflow của người cũ vẫn chạy cho người mới.
+ */
+const resetAgentCareForPrimaryChange = (state: CrmDataState, before: Customer, now: string): { agentCare: CustomerAgentCare; progress: CustomerWorkflowProgress[]; change: FieldChange } | null => {
+  const hasRunning = state.workflowProgress.some((item) => item.customerId === before.id && item.endedAt === null);
+  const care = before.agentCare;
+  if (!hasRunning && !care.enabled && !care.autoSend && care.workflowId === null) return null;
+  return {
+    agentCare: { ...DEFAULT_AGENT_CARE },
+    progress: state.workflowProgress.map((item) => (item.customerId === before.id && item.endedAt === null ? { ...item, endedAt: now, endedReason: 'PRIMARY_CHANGED' as const } : item)),
+    change: { field: 'Chăm sóc theo workflow', from: care.enabled ? 'Đang theo dõi' : 'Đã gắn workflow', to: 'Tắt (đổi người chăm chính)' },
+  };
+};
 
 interface WorkHandover {
   appointments: Appointment[];
@@ -264,8 +312,10 @@ const applyCustomerUpdate = (
   }
 
   const statusChangedAt = patch.statusId !== undefined && patch.statusId !== before.statusId ? meta.now : before.statusChangedAt;
-  const merged = withDerivedFields({ ...before, ...patch, id: before.id, statusChangedAt });
-  const changes = [...diffCustomer(before, merged, state.catalogs, state.users), ...extraChanges];
+  const primaryReset =
+    patch.careTeam !== undefined && getPrimaryUserId(patch.careTeam) !== getPrimaryUserId(before.careTeam) ? resetAgentCareForPrimaryChange(state, before, meta.now) : null;
+  const merged = withDerivedFields({ ...before, ...patch, ...(primaryReset ? { agentCare: primaryReset.agentCare } : {}), id: before.id, statusChangedAt });
+  const changes = [...diffCustomer(before, merged, state.catalogs, state.users), ...extraChanges, ...(primaryReset ? [primaryReset.change] : [])];
   // Đổi số CCCD mà 4 số cuối trùng số cũ: diff không thấy -> ghi nhận bằng dấu thời gian đổi CCCD.
   if (patch.nationalIdUpdatedAt && patch.nationalIdUpdatedAt !== before.nationalIdUpdatedAt && !changes.some((change) => change.field === 'CCCD')) {
     const masked = before.nationalIdLast4 ? `••••${before.nationalIdLast4}` : '';
@@ -282,6 +332,7 @@ const applyCustomerUpdate = (
     ...state,
     appointments: handover?.appointments ?? state.appointments,
     careLogs: handover?.careLogs ?? state.careLogs,
+    workflowProgress: primaryReset?.progress ?? state.workflowProgress,
     customers: state.customers.map((customer) => (customer.id === customerId ? after : customer)),
     changeLogs: allChanges.length > 0 ? [createChangeLog(state, customerId, action, allChanges, meta), ...state.changeLogs] : state.changeLogs,
   };
@@ -291,6 +342,23 @@ const applyCustomerUpdate = (
 const capPhoneViewLogs = (changeLogs: ChangeLog[]): ChangeLog[] => {
   let remaining = MAX_PHONE_VIEW_LOGS;
   return changeLogs.filter((log) => log.action !== 'PHONE_VIEWED' || (remaining-- > 0));
+};
+
+/**
+ * Đóng mọi tiến độ đang chạy của khách (kèm lý do) rồi mở tiến độ mới nếu có. Trả CHÍNH mảng cũ khi không có gì đổi để store không render lại.
+ * Mỗi khách chỉ có tối đa một dòng đang chạy (`endedAt` = null) — bất biến này được giữ ở đây, không để nơi gọi tự đóng/mở rời rạc.
+ */
+const restartProgress = (
+  list: CustomerWorkflowProgress[],
+  customerId: string,
+  reason: ProgressEndedReason,
+  at: string,
+  open: CustomerWorkflowProgress | null,
+): CustomerWorkflowProgress[] => {
+  const hasRunning = list.some((item) => item.customerId === customerId && item.endedAt === null);
+  if (!hasRunning && !open) return list;
+  const closed = list.map((item) => (item.customerId === customerId && item.endedAt === null ? { ...item, endedAt: at, endedReason: reason } : item));
+  return open ? [...closed, open] : closed;
 };
 
 const upsertById = <T extends { id: string }>(items: readonly T[], item: T): T[] =>
@@ -357,10 +425,46 @@ export const crmReducer = (state: CrmState, action: CrmAction): CrmState => {
       const customer = state.customers.find((item) => item.id === careLog.customerId);
       if (!customer || !careLog.content.trim()) return state;
       const withLog = { ...state, careLogs: [careLog, ...state.careLogs] };
+      // AGENT_NOTICE là dòng vết của agent: chỉ thêm vào nhật ký, KHÔNG đổi hồ sơ khách (lastCareLogAt, version, lịch sử thay đổi) để không
+      // làm khách trông như vừa được chăm sóc.
+      if (!isContactLog(careLog)) return withLog;
       const lastCareLogAt = customer.lastCareLogAt && customer.lastCareLogAt > careLog.occurredAt ? customer.lastCareLogAt : careLog.occurredAt;
       return applyCustomerUpdate(withLog, customer.id, { lastCareLogAt }, 'CARE_LOG_CREATED', meta, [
         { field: 'Nhật ký chăm sóc', from: '', to: careLog.content.length > 80 ? `${careLog.content.slice(0, 80)}…` : careLog.content },
       ]);
+    }
+
+    case 'workflows/save': {
+      const workflows = upsertById(state.workflows, action.workflow);
+      const workflowVersions = action.version ? upsertById(state.workflowVersions, action.version) : state.workflowVersions;
+      return { ...state, workflows, workflowVersions };
+    }
+
+    case 'workflowProgress/restart': {
+      const workflowProgress = restartProgress(state.workflowProgress, action.customerId, action.reason, action.at, action.open);
+      return workflowProgress === state.workflowProgress ? state : { ...state, workflowProgress };
+    }
+
+    case 'agentCare/set': {
+      if (!state.customers.some((customer) => customer.id === action.customerId)) return state;
+      const workflowProgress = action.progress
+        ? restartProgress(state.workflowProgress, action.customerId, action.progress.reason, action.progress.at, action.progress.open)
+        : state.workflowProgress;
+      return {
+        ...state,
+        workflowProgress,
+        customers: state.customers.map((customer) => (customer.id === action.customerId ? { ...customer, agentCare: action.agentCare } : customer)),
+      };
+    }
+
+    case 'workflowProgress/advance': {
+      if (!state.workflowProgress.some((item) => item.id === action.progressId && item.endedAt === null)) return state;
+      return {
+        ...state,
+        workflowProgress: state.workflowProgress.map((item) =>
+          item.id === action.progressId ? { ...item, currentNode: action.currentNode, visited: [...item.visited, action.entry] } : item,
+        ),
+      };
     }
 
     case 'followUps/complete': {
@@ -519,6 +623,7 @@ export const crmReducer = (state: CrmState, action: CrmAction): CrmState => {
         ...state,
         customers: state.customers.filter((customer) => customer.id !== customerId),
         careLogs: state.careLogs.filter((log) => log.customerId !== customerId),
+        workflowProgress: state.workflowProgress.filter((item) => item.customerId !== customerId),
         appointments: state.appointments.filter((appointment) => appointment.customerId !== customerId),
         careTeamRequests: state.careTeamRequests.filter((request) => request.customerId !== customerId),
         changeLogs: state.changeLogs.filter((log) => log.customerId !== customerId),

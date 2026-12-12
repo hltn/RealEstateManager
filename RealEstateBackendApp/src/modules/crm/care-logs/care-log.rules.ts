@@ -6,24 +6,30 @@ import { ErrorCode } from '../../../common/exceptions/error-codes';
 import { CrmActor } from '../common/access/crm-actor';
 import { insufficientRole } from '../customers/customer.errors';
 import {
+  CareLogSource,
   MAX_ATTACHMENTS_PER_CARE_LOG,
   OCCURRED_AT_FUTURE_TOLERANCE_MS,
 } from './care-log.constants';
 
 export interface CareLogOwnership {
   authorId: Types.ObjectId;
+  source: CareLogSource;
 }
 
 /**
  * Bản ghi chỉ của mình (FR-32): chỉ Quản trị hoặc chính tác giả nhật ký sửa/xóa (không giới hạn thời gian, PT-022).
  * Quản lý (kể cả nhóm chủ), người tạo khách, phụ trách chính và người được mời KHÔNG sửa/xóa nhật ký người khác.
  * Chỉ xét người gọi và tác giả nên chữ ký không nhận thêm quan hệ với khách.
+ *
+ * Ngoại lệ: nhật ký `AGENT_NOTICE` là dấu vết "agent đã làm gì ở nút nào" nên bất biến với MỌI người, kể cả Quản trị.
+ * Tác giả của nó là chủ token (AI chạy với tư cách chủ token); nếu cho sửa thì nhật ký không còn phản ánh đúng việc AI đã làm.
  */
 export const canModifyCareLog = (
   actor: CrmActor,
   log: CareLogOwnership,
 ): boolean =>
-  actor.role === UserRole.ADMIN || log.authorId.equals(actor.userId);
+  log.source !== CareLogSource.AGENT_NOTICE &&
+  (actor.role === UserRole.ADMIN || log.authorId.equals(actor.userId));
 
 /** Như `canModifyCareLog` nhưng ném lỗi: không phải tác giả (và không phải Quản trị) => 403 `INSUFFICIENT_ROLE`. */
 export const assertCanModifyCareLog = (

@@ -1,4 +1,7 @@
+import { HttpStatus } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { BusinessException } from '../../../common/exceptions/business.exception';
+import { ErrorCode } from '../../../common/exceptions/error-codes';
 import { BulkOperationsService } from './bulk-operations.service';
 import { BulkOperationType } from './dtos/bulk-operation.dto';
 
@@ -23,6 +26,10 @@ const build = (role = 'ADMIN') => {
   };
   const careTeam = { applyInSession: jest.fn().mockResolvedValue(undefined) };
   const rateLimit = { consume: jest.fn().mockResolvedValue(undefined) };
+  const customerWorkflow = {
+    applyAgentCareInSession: jest.fn().mockResolvedValue(undefined),
+    assertOwnAssignableWorkflow: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new BulkOperationsService(
     connection as never,
     access as never,
@@ -32,8 +39,9 @@ const build = (role = 'ADMIN') => {
     {} as never,
     rateLimit as never,
     { hasOwnerRights: jest.fn().mockResolvedValue(true) } as never,
+    customerWorkflow as never,
   );
-  return { service, careTeam, session };
+  return { service, careTeam, session, customerWorkflow };
 };
 
 describe('BulkOperationsService.ASSIGN (T-34)', () => {
@@ -135,5 +143,105 @@ describe('BulkOperationsService.ASSIGN (T-34)', () => {
     expect(result.failed).toHaveLength(1);
     expect(result.succeeded).toEqual([CUSTOMER_B]);
     expect(careTeam.applyInSession.mock.calls[1][2].origin).toBe('BULK_ADD');
+  });
+});
+
+describe('BulkOperationsService ASSIGN_WORKFLOW / SET_AGENT_CARE (W6)', () => {
+  const WORKFLOW = '65a0000000000000000000cc';
+  const run = (
+    service: BulkOperationsService,
+    type: BulkOperationType,
+    payload: Record<string, unknown>,
+    role = 'STAFF',
+  ) =>
+    service.run(
+      { sub: String(ACTOR), email: 'a@test.vn', role },
+      { type, customerIds: [CUSTOMER_A, CUSTOMER_B], payload },
+    );
+
+  it('ASSIGN_WORKFLOW: kiểm workflow MỘT lần cho cả lô rồi gán + bật từng khách trong transaction riêng', async () => {
+    const { service, customerWorkflow, session } = build('STAFF');
+    const result = await run(service, BulkOperationType.ASSIGN_WORKFLOW, {
+      workflowId: WORKFLOW,
+    });
+    expect(result.succeeded).toEqual([CUSTOMER_A, CUSTOMER_B]);
+    expect(customerWorkflow.assertOwnAssignableWorkflow).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(customerWorkflow.applyAgentCareInSession).toHaveBeenCalledTimes(2);
+    const call = customerWorkflow.applyAgentCareInSession.mock.calls[0];
+    expect(call[2]).toEqual({ workflowId: WORKFLOW, enabled: true });
+    expect(call[4]).toBe(session);
+  });
+
+  it('ASSIGN_WORKFLOW thiếu workflowId: 400 cho cả lô; workflow không hợp lệ: lỗi cả lô, không khách nào bị đụng', async () => {
+    const { service, customerWorkflow } = build('STAFF');
+    await expect(
+      run(service, BulkOperationType.ASSIGN_WORKFLOW, {}),
+    ).rejects.toMatchObject({ errorCode: 'VALIDATION_FAILED' });
+    customerWorkflow.assertOwnAssignableWorkflow.mockRejectedValueOnce(
+      new BusinessException(
+        ErrorCode.WORKFLOW_NOT_FOUND,
+        'x',
+        HttpStatus.NOT_FOUND,
+      ),
+    );
+    await expect(
+      run(service, BulkOperationType.ASSIGN_WORKFLOW, { workflowId: WORKFLOW }),
+    ).rejects.toMatchObject({ errorCode: 'WORKFLOW_NOT_FOUND' });
+    expect(customerWorkflow.applyAgentCareInSession).not.toHaveBeenCalled();
+  });
+
+  it('SET_AGENT_CARE cần payload.enabled kiểu boolean (400 cho cả lô)', async () => {
+    const { service, customerWorkflow } = build('STAFF');
+    await expect(
+      run(service, BulkOperationType.SET_AGENT_CARE, {}),
+    ).rejects.toMatchObject({ errorCode: 'VALIDATION_FAILED' });
+    expect(customerWorkflow.applyAgentCareInSession).not.toHaveBeenCalled();
+  });
+
+  it('khách không phải chăm chính: AGENT_CARE_NOT_PRIMARY được dịch thành NOT_PRIMARY_ASSIGNEE; khách chưa có workflow: NO_WORKFLOW; khách khác vẫn thành công', async () => {
+    const { service, customerWorkflow } = build('STAFF');
+    customerWorkflow.applyAgentCareInSession
+      .mockRejectedValueOnce(
+        new BusinessException(
+          ErrorCode.AGENT_CARE_NOT_PRIMARY,
+          'x',
+          HttpStatus.FORBIDDEN,
+        ),
+      )
+      .mockRejectedValueOnce(
+        new BusinessException(
+          ErrorCode.WORKFLOW_REQUIRED,
+          'x',
+          HttpStatus.CONFLICT,
+        ),
+      );
+    const result = await run(service, BulkOperationType.SET_AGENT_CARE, {
+      enabled: true,
+    });
+    expect(result.succeeded).toEqual([]);
+    expect(result.failed).toEqual([
+      { customerId: CUSTOMER_A, errorCode: 'NOT_PRIMARY_ASSIGNEE' },
+      { customerId: CUSTOMER_B, errorCode: 'NO_WORKFLOW' },
+    ]);
+  });
+
+  it('lỗi khác (vd khách ngoài phạm vi) giữ nguyên mã', async () => {
+    const { service, customerWorkflow } = build('STAFF');
+    customerWorkflow.applyAgentCareInSession.mockRejectedValueOnce(
+      new BusinessException(
+        ErrorCode.CUSTOMER_NOT_FOUND,
+        'x',
+        HttpStatus.NOT_FOUND,
+      ),
+    );
+    const result = await run(service, BulkOperationType.SET_AGENT_CARE, {
+      enabled: false,
+    });
+    expect(result.failed).toEqual([
+      { customerId: CUSTOMER_A, errorCode: 'CUSTOMER_NOT_FOUND' },
+    ]);
+    expect(result.succeeded).toEqual([CUSTOMER_B]);
   });
 });

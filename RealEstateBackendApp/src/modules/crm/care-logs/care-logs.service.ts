@@ -687,7 +687,12 @@ export class CareLogsService {
     session: ClientSession,
   ): Promise<void> {
     const latest = await this.careLogModel
-      .findOne({ customerId: oid(customerId), deletedAt: null })
+      .findOne({
+        customerId: oid(customerId),
+        deletedAt: null,
+        // Thông báo do agent gửi không phải lần chăm sóc của nhân viên nên không được làm mới "lần chăm sóc cuối".
+        source: { $ne: CareLogSource.AGENT_NOTICE },
+      })
       .sort({ occurredAt: -1 })
       .select('occurredAt')
       .session(session)

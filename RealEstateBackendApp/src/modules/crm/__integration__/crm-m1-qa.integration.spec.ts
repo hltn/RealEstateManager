@@ -289,9 +289,9 @@ describe('CRM M1 — QA đối kháng (HTTP + Replica Set)', () => {
       );
       // Route khách hàng lõi thuộc M2 (crm-m2.integration.spec.ts), chăm sóc/hàng loạt thuộc M3
       // (crm-m3.integration.spec.ts), chân dung/thẻ thuộc M4 (crm-m4.integration.spec.ts), lịch hẹn/việc hôm nay thuộc M5
-      // (crm-m5.integration.spec.ts): không tính vào bộ đếm M1.
+      // (crm-m5.integration.spec.ts), nhắc việc AI (reminders) có spec riêng (crm-ai-reminders.integration.spec.ts), workflow CSKH có spec riêng (workflows.integration.spec.ts): không tính vào bộ đếm M1.
       const isM2Route = (op: string) =>
-        /\/crm\/(customers|deleted-customers|customer-restorations|customer-anonymizations|customer-bulk-operations|care-team-invitees|customer-assignees|audit-logs|persona-fields|tags|appointments|daily-tasks)/.test(
+        /\/crm\/(customers|deleted-customers|customer-restorations|customer-anonymizations|customer-bulk-operations|care-team-invitees|customer-assignees|audit-logs|persona-fields|tags|appointments|daily-tasks|reminders|workflows)/.test(
           op,
         );
       const crmOps = ops.filter(

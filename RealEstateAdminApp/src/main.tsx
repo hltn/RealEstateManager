@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Toaster } from 'react-hot-toast'
 import App from './App.tsx'
 import './index.css'
+import { lockZoom } from './utils/lockZoom'
 import { AppWrapper } from './components/common/PageMeta.tsx'
 import { ThemeProvider } from './context/ThemeContext.tsx'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -13,6 +14,9 @@ import { startInstallPromptCapture } from './pwa/installPromptCapture'
 
 // Bắt `beforeinstallprompt` TRƯỚC khi React render: sự kiện chỉ bắn một lần và có thể tới trước màn đăng nhập (FR-27)
 startInstallPromptCapture()
+
+// Khóa zoom bằng cử chỉ trên mobile (iOS bỏ qua user-scalable=no)
+lockZoom()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

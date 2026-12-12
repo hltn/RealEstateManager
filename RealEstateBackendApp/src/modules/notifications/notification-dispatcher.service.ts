@@ -58,6 +58,14 @@ export interface NotificationRequest {
     customerId?: Types.ObjectId;
     appointmentId?: Types.ObjectId;
     requestId?: Types.ObjectId;
+    /** Chỉ `WORKFLOW_NOTICE`: nút, bản, giờ nhắn khách và nội dung cần nhắn (chỉ ở hộp thông báo, không vào push). */
+    workflow?: {
+      customerName: string;
+      nodeCode: string;
+      version: number;
+      scheduledAt?: Date | null;
+      text: string;
+    };
     deepLink: string;
   };
   /** Dữ liệu để `pushWhen` quyết có push hay không; `groupKey` được lưu vào `pushGroupKey`. */
@@ -311,6 +319,12 @@ export class NotificationDispatcher {
         customerId: request.data.customerId ?? null,
         appointmentId: request.data.appointmentId ?? null,
         requestId: request.data.requestId ?? null,
+        workflow: request.data.workflow
+          ? {
+              ...request.data.workflow,
+              scheduledAt: request.data.workflow.scheduledAt ?? null,
+            }
+          : null,
         deepLink: request.data.deepLink,
       },
       priority: request.inApp.priority ?? NotificationPriority.NORMAL,

@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { UserRole } from '../../../common/enums/user-role.enum';
 import { CrmActor } from '../common/access/crm-actor';
+import { CareLogSource } from './care-log.constants';
 import {
   CareLogLean,
   ContactResultRefs,
@@ -213,6 +214,13 @@ describe('toCareLogResponse: canEdit theo canModifyCareLog (FR-32)', () => {
     expect(render(log, asActor(UserRole.STAFF, authorId)).canEdit).toBe(true);
     expect(render(log, asActor(UserRole.MANAGER, authorId)).canEdit).toBe(true);
     expect(render(log, asActor(UserRole.ADMIN)).canEdit).toBe(true);
+  });
+
+  it('AGENT_NOTICE: canEdit false cả với tác giả (chủ token) lẫn Quản trị', () => {
+    const authorId = new Types.ObjectId();
+    const log = logWith({ authorId, source: CareLogSource.AGENT_NOTICE });
+    expect(render(log, asActor(UserRole.STAFF, authorId)).canEdit).toBe(false);
+    expect(render(log, asActor(UserRole.ADMIN)).canEdit).toBe(false);
   });
 
   it('Manager hoặc Staff không phải tác giả: canEdit false (Manager không còn đặc quyền)', () => {

@@ -74,6 +74,7 @@ const CLEAN: Record<PushVarName, string> = {
   appointmentTypeLabel: 'Xem nhà',
   appointmentTimeLabel: '09:30 07/11',
   newStatusLabel: 'Đã đặt cọc',
+  noticeTimeLabel: 'lúc 09:30 07/11',
 };
 
 /** Ngữ cảnh để `pushWhen` của từng loại cho phép push. */

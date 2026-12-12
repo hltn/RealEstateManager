@@ -23,6 +23,12 @@ export const RATE_LIMITS = {
   INVITEE_SEARCH: { limit: 60, windowMs: 60_000 },
   /** Tạo thẻ mới: 30 lần/phút/người (mọi vai trò được tạo thẻ, chống làm rác danh sách thẻ). */
   TAG_CREATE: { limit: 30, windowMs: 60_000 },
+  /** Tạo nhắc việc cho nhân viên bằng AI: 20 lần/giờ/token (khóa theo `agentCredentialId`, không theo chủ token: mỗi token một hạn mức riêng). */
+  AI_REMINDER_CREATE: { limit: 20, windowMs: 3_600_000 },
+  /** Ghi nhận bước chăm workflow bằng AI (`workflow/steps`): 60 lần/giờ/token (mỗi token một hạn mức riêng). */
+  AI_WORKFLOW_STEP: { limit: 60, windowMs: 3_600_000 },
+  /** Tạo lịch hẹn qua workflow bằng AI (`workflow/appointments`): 20 lần/giờ/token (ghi dữ liệu thật nên chặt hơn `steps`). */
+  AI_WORKFLOW_APPOINTMENT: { limit: 20, windowMs: 3_600_000 },
 } as const;
 
 /** Cửa sổ gộp lượt tìm kiếm trùng từ khóa (list + list-counts + đổi trang). */

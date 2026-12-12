@@ -9,6 +9,7 @@ import { hasPhone } from '@crm/lib/phone';
 import { useCrmState } from '@crm/store';
 import { CareLogComposer } from './components/CareLogComposer';
 import { CareTeamCard } from './components/CareTeamCard';
+import { WorkflowCareCard } from './components/WorkflowCareCard';
 import { CareTimeline } from './components/CareTimeline';
 import { CriteriaBoard } from './components/CriteriaBoard';
 import { CustomerHeader } from './components/CustomerHeader';
@@ -106,6 +107,7 @@ export const CustomerDetailMobile = () => {
       {activeTab === 'progress' && (
         <>
           <CriteriaBoard customer={customer} />
+          <WorkflowCareCard customerId={customer.id} />
           <CareTeamCard customer={customer} />
           <NextStepNotice suggestions={customer.nextActionSuggestions} />
         </>

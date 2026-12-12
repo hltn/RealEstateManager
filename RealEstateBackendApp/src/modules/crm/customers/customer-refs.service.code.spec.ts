@@ -71,6 +71,7 @@ const build = () => {
     fakeModel([projectA]) as never,
     {} as never,
     {} as never,
+    fakeModel([]) as never,
   );
   return { service, statusModel, catalogModel };
 };
