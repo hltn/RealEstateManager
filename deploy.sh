@@ -566,7 +566,7 @@ promote_release_images() {
 # Chỉ đụng thẻ `<ver>-<commit>` và `pre-<TS>` của đúng hai repo BE/FE; không bao giờ đụng `current`, `latest` hay image mà container nào (kể cả đã dừng) đang dùng.
 # Image mới nhất (theo ngày tạo) được giữ N cái; xóa bằng `docker rmi <repo>:<thẻ>` KHÔNG ép (-f), nên image còn thẻ khác thì Docker không xóa. Lỗi chỉ cảnh báo, không làm deploy chết.
 prune_old_images() {
-  local keep="$KEEP_IMAGES" repo id tag protect seen n cids
+  local keep="${KEEP_IMAGES:-0}" repo id tag protect seen n cids
   (( keep > 0 )) || return 0
   cids="$(docker ps -aq 2>/dev/null || true)"
   protect=" "
@@ -1066,7 +1066,7 @@ main() {
   [[ "$ALLOW_DOWNGRADE" =~ ^[01]$ ]] || die "DEPLOY_ALLOW_DOWNGRADE phải là 0 hoặc 1 (nhận '$ALLOW_DOWNGRADE')."
   [[ "$ENFORCE_IMAGE_ID" =~ ^[01]$ ]] || die "DEPLOY_ENFORCE_IMAGE_ID phải là 0 hoặc 1 (nhận '$ENFORCE_IMAGE_ID')."
   [[ "$ALLOW_NEW_MONGO_VOLUME" =~ ^[01]$ ]] || die "DEPLOY_ALLOW_NEW_MONGO_VOLUME phải là 0 hoặc 1 (nhận '$ALLOW_NEW_MONGO_VOLUME')."
-  [[ "$KEEP_IMAGES" =~ ^[0-9]+$ ]] || die "DEPLOY_KEEP_IMAGES phải là số nguyên không âm (nhận '$KEEP_IMAGES')."
+  [[ "${KEEP_IMAGES:-0}" =~ ^[0-9]+$ ]] || die "DEPLOY_KEEP_IMAGES phải là số nguyên không âm (nhận '${KEEP_IMAGES:-}')."
   [[ "$MONGO_TIMEOUT" =~ ^[0-9]+$ ]]  || die "MONGO_TIMEOUT phải là số nguyên (giây)."
   [[ "$HEALTH_TIMEOUT" =~ ^[0-9]+$ ]] || die "HEALTH_TIMEOUT phải là số nguyên (giây)."
   [[ "$DUMP_TIMEOUT" =~ ^[0-9]+$ && "$OPS_EXEC_TIMEOUT" =~ ^[0-9]+$ ]] || die "DUMP_TIMEOUT/OPS_EXEC_TIMEOUT phải là số nguyên (giây)."
