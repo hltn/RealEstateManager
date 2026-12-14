@@ -5,7 +5,9 @@
 #   - push vào `main` (hoặc chạy tay trên nhánh này): test (runner GitHub, không secret) -> DỪNG chờ Oniichan duyệt
 #     (Environment `production`, required reviewer) -> build + `release.sh send` tới VPS production + smoke test.
 #     Trước khi duyệt, KHÔNG có gì chạm production và job không đọc được secret của Environment production.
-#   - Job production chỉ xuất hiện khi biến repo PROD_DEPLOY_ENABLED = 'true' (công tắc; bật sau khi khóa SSH production đã cài).
+#   - Job production chỉ xuất hiện khi biến repo PROD_DEPLOY_ENABLED = 'true' (công tắc; bật sau khi đã thử ssh runner -> production).
+#   - Đăng nhập SSH production là Tailscale SSH: xác thực bằng danh tính máy runner theo ACL của tailnet (rule `accept`, user vboxuser),
+#     KHÔNG dùng khóa SSH riêng nên không có secret khóa nào cần giữ. Host key production vẫn được ghim bằng secret PROD_SSH_KNOWN_HOSTS.
 # ─────────────────────────────────────────────────────────────────────────────
 name: CD
 
@@ -99,14 +101,12 @@ jobs:
     env:
       PUBLIC_URL: ${{ vars.PUBLIC_URL }}
       PROD_SSH_TARGET: ${{ vars.PROD_SSH_TARGET }}
-      PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
       PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
     steps:
       - name: Kiểm cấu hình Environment production
         run: |
           : "${PUBLIC_URL:?Thiếu variable PUBLIC_URL trong Environment production}"
           : "${PROD_SSH_TARGET:?Thiếu variable PROD_SSH_TARGET (dạng user@host) trong Environment production}"
-          : "${PROD_SSH_KEY:?Thiếu secret PROD_SSH_KEY trong Environment production}"
           : "${PROD_SSH_KNOWN_HOSTS:?Thiếu secret PROD_SSH_KNOWN_HOSTS trong Environment production}"
 
       - name: Checkout
@@ -117,22 +117,22 @@ jobs:
       - name: release.sh build
         run: ./release.sh build
 
-      # Khóa SSH chỉ nằm trong $RUNNER_TEMP (mode 600) và bị xóa ở bước cuối dù lượt chạy thành công hay lỗi.
-      - name: Chuẩn bị khóa SSH production
+      # known_hosts nằm trong $RUNNER_TEMP và bị xóa ở bước cuối dù lượt chạy thành công hay lỗi.
+      - name: Chuẩn bị known_hosts production
         run: |
           set -euo pipefail
           umask 077
           mkdir -p "$RUNNER_TEMP/prod-ssh"
-          printf '%s\n' "$PROD_SSH_KEY" > "$RUNNER_TEMP/prod-ssh/id"
           printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/prod-ssh/known_hosts"
 
       # Qua systemd --user để restart runner giữa chừng không giết ssh/deploy.sh (Architecture Q-36). Đường dẫn TUYỆT ĐỐI (xem ghi chú ở job staging).
-      # StrictHostKeyChecking=yes + known_hosts cố định: không tin khóa máy lạ. send: cài gói, nạp image (docker save | ssh docker load), chạy deploy.sh trên VPS.
+      # StrictHostKeyChecking=yes + known_hosts cố định: không tin khóa máy lạ. BatchMode=yes: nếu ACL Tailscale đòi `check` (cần người
+      # bấm duyệt trên trình duyệt) thì lỗi ngay thay vì treo. send: cài gói, nạp image (docker save | ssh docker load), chạy deploy.sh trên VPS.
       - name: release.sh send tới production (cài gói, nạp image, deploy.sh)
         run: |
           systemd-run --user --wait --collect --pipe \
             --working-directory="$GITHUB_WORKSPACE" \
-            --setenv=RELEASE_SSH_OPTS="-i $RUNNER_TEMP/prod-ssh/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/prod-ssh/known_hosts -o StrictHostKeyChecking=yes" \
+            --setenv=RELEASE_SSH_OPTS="-o BatchMode=yes -o UserKnownHostsFile=$RUNNER_TEMP/prod-ssh/known_hosts -o StrictHostKeyChecking=yes" \
             "$GITHUB_WORKSPACE/release.sh" send --to "$PROD_SSH_TARGET"
 
       - name: Smoke test production (liveness, readiness, /env.js, trang chủ)
@@ -149,6 +149,6 @@ jobs:
           check /env.js "__APP_CONFIG__"
           check / "<div id=\"root\""
 
-      - name: Xóa khóa SSH production
+      - name: Xóa known_hosts production
         if: always()
         run: rm -rf "$RUNNER_TEMP/prod-ssh"
