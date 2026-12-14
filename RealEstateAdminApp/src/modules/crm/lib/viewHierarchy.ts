@@ -5,6 +5,7 @@ export const DEFAULT_VIEW: ViewId = 'today';
 /** Màn "cha" dùng khi goBack() mà không có lịch sử trình duyệt trong app (vd mở thẳng URL). */
 export const PARENT_VIEW_BY_VIEW: Partial<Record<ViewId, ViewId>> = {
   customer_detail: 'customers',
+  customer_workflow: 'customer_detail',
   create_customer: 'customers',
   edit_persona: 'customer_detail',
   edit_investment: 'customer_detail',

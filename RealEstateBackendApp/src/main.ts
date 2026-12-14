@@ -16,6 +16,7 @@ import {
 import fastifyCookie from '@fastify/cookie';
 import fastifyHelmet from '@fastify/helmet';
 import fastifyMultipart from '@fastify/multipart';
+import { buildCorsOptions } from './common/security/cors.config';
 import { buildHelmetOptions } from './common/security/helmet.config';
 import { resolveTrustProxy } from './common/security/trust-proxy.config';
 import {
@@ -59,12 +60,7 @@ async function bootstrap() {
   });
 
   // CORS: credentials=true cho httpOnly cookie cross-origin (dev).
-  app.enableCors({
-    origin:
-      configService.get<string>('FRONTEND_URL') || 'http://localhost:5173',
-    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    credentials: true,
-  });
+  app.enableCors(buildCorsOptions(configService));
 
   // Setup Global Validation Pipe
   app.useGlobalPipes(

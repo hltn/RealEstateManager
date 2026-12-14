@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import UserManagementScreen from './UserManagementScreen';
 import toast from 'react-hot-toast';
 import { createUser, fetchUsers, resetUserPassword, updateUser, updateUserRoles } from '../api/users.api';
@@ -43,11 +44,22 @@ async function openSelfEditModal() {
   await screen.findByRole('heading', { name: 'Sửa tài khoản của bạn' });
 }
 
+/** Màn đích giả: in ra state điều hướng để kiểm tên/email chủ token được gửi sang. */
+function TokenScreenProbe() {
+  const state = useLocation().state as { owner?: { displayName: string; email: string } } | null;
+  return <p>Màn token AI của tài khoản: {state?.owner?.displayName} / {state?.owner?.email}</p>;
+}
+
 function renderScreen() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <UserManagementScreen />
+      <MemoryRouter initialEntries={['/users']}>
+        <Routes>
+          <Route path="/users" element={<UserManagementScreen />} />
+          <Route path="/users/:id/ai-tokens" element={<TokenScreenProbe />} />
+        </Routes>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -294,5 +306,34 @@ describe('UserManagementScreen - nhiều vai trò', () => {
 
     await waitFor(() => expect(createUser).toHaveBeenCalledTimes(1));
     expect(vi.mocked(createUser).mock.calls[0][0]).toEqual({ email: 'new@example.com', password: 'Matkhau@123', displayName: 'Người Mới', roles: ['MANAGER', 'EDITOR'] });
+  });
+});
+
+describe('UserManagementScreen - Token AI (Admin xem hộ)', () => {
+  const crmUser: UserListItem = { _id: 'u-staff', email: 'staff@example.com', displayName: 'Staff One', role: 'STAFF', roles: ['STAFF'], status: 'ACTIVE' };
+
+  beforeEach(() => {
+    vi.mocked(fetchUsers).mockReset();
+  });
+
+  it('tài khoản có vai trò CRM có nút "Token AI" dẫn tới /users/:id/ai-tokens', async () => {
+    vi.mocked(fetchUsers).mockResolvedValue({ data: [crmUser], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+    renderScreen();
+    fireEvent.click(await screen.findByRole('button', { name: 'Token AI của Staff One' }));
+    expect(await screen.findByText('Màn token AI của tài khoản: Staff One / staff@example.com')).toBeInTheDocument();
+  });
+
+  it('EDITOR thuần không có nút (backend từ chối cấp token cho tài khoản không có vai trò CRM)', async () => {
+    vi.mocked(fetchUsers).mockResolvedValue({ data: [editor], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+    renderScreen();
+    await screen.findByRole('button', { name: 'Sửa tài khoản Editor One' });
+    expect(screen.queryByRole('button', { name: /Token AI của/ })).not.toBeInTheDocument();
+  });
+
+  it('không còn nhãn "AI" kiểu tài khoản dịch vụ trong danh sách', async () => {
+    vi.mocked(fetchUsers).mockResolvedValue({ data: [crmUser], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+    renderScreen();
+    await screen.findByRole('button', { name: 'Sửa tài khoản Staff One' });
+    expect(screen.queryByText('AI', { exact: true })).not.toBeInTheDocument();
   });
 });

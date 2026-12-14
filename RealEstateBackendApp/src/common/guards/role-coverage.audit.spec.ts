@@ -139,6 +139,15 @@ describe('RolesGuard default-deny — vai trò MANAGER/STAFF không lọt vào r
       'ProjectsController.getById',
       'ProjectsController.list',
       'TagsController.list',
+      // Workflow CSKH (tài liệu 03): mọi route kiểm lại status/role trong DB vì ghi người thực hiện vào audit.
+      'WorkflowsController.archive',
+      'WorkflowsController.create',
+      'WorkflowsController.getById',
+      'WorkflowsController.getGuide',
+      'WorkflowsController.getGuideFile',
+      'WorkflowsController.list',
+      'WorkflowsController.publish',
+      'WorkflowsController.uploadVersion',
     ];
     const actual = handlers
       .filter((handler) => handler.hasActiveCrmUser)

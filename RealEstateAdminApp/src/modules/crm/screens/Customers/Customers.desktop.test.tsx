@@ -12,6 +12,9 @@ const customers = ['c1', 'c2', 'c3'].map(
   (id) => ({ id, fullName: `Khách ${id}`, status: { id: 'DROPPED', listGroup: 'DROPPED' }, primaryAssignee: null }) as unknown as CustomerListItem,
 );
 
+// Luồng workflow hàng loạt cần QueryClient; test này không chạm tới nó (đã có test riêng ở BulkActionBar.workflow.test.tsx).
+vi.mock('./components/BulkWorkflowFlow', () => ({ BulkWorkflowFlow: () => null }));
+
 vi.mock('@crm/api', async () => {
   const actual = await vi.importActual<typeof import('@crm/api')>('@crm/api');
   return {

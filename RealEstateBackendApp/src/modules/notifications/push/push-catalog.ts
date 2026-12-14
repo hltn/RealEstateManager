@@ -3,7 +3,7 @@ import { NotificationType } from '../notification.constants';
 /**
  * Danh mục loại thông báo push (FR-43, Plan 2.1.1; Architecture 5.2).
  *
- * Danh sách ĐÓNG đúng 4 loại. Thêm loại = thêm một dòng vào `PUSH_CATALOG`, không sửa bộ gửi.
+ * Danh sách ĐÓNG đúng 6 loại (loại thứ 5 `WORKFLOW_NOTICE` thêm ở W7, loại thứ 6 `AGENT_APPOINTMENT_CREATED` thêm ở W7b). Thêm loại = thêm một dòng vào `PUSH_CATALOG`, không sửa bộ gửi.
  * Không có mẫu gộp (`groupedBodyTemplate`): Q5 mặc định là giới hạn 3 push/người/đợt, không thêm mẫu.
  * Chỉ chứa cấu hình thuần: việc điền mẫu, cắt độ dài, quét PII thuộc `push-content.renderer.ts` (FR-06).
  */
@@ -15,6 +15,8 @@ export const PUSH_ALLOWED_VARS = [
   'appointmentTypeLabel',
   'appointmentTimeLabel',
   'newStatusLabel',
+  /** Giờ nhắn khách của thông báo workflow ("lúc 09:00 ngày 12/12" hoặc "ngay bây giờ"); không chứa nội dung tin nhắn. */
+  'noticeTimeLabel',
 ] as const;
 export type PushVarName = (typeof PUSH_ALLOWED_VARS)[number];
 
@@ -127,6 +129,42 @@ export const PUSH_CATALOG: readonly PushCatalogEntry[] = Object.freeze([
     bodyTemplate:
       'Khách {customerName} đã chuyển sang "{newStatusLabel}" theo tiến độ.',
     allowedVars: ['customerName', 'newStatusLabel'],
+    deepLinkTemplate: DEEP_LINK_CUSTOMER,
+    defaultEnabled: true,
+    canDisable: true,
+    urgency: 'normal',
+    ttlSeconds: 24 * HOUR_SECONDS,
+    pushWhen: always,
+  },
+  {
+    type: NotificationType.WORKFLOW_NOTICE,
+    label: 'Agent nhắc nhắn khách',
+    description:
+      'Khi trợ lý AI nhắc nhóm chăm sóc nhắn một khách theo workflow (giờ nhắn và nội dung xem trong hộp thông báo).',
+    titleTemplate: 'Đến lượt chăm khách theo workflow',
+    // Cố ý KHÔNG đẩy nội dung cần nhắn lên push: đó là văn bản tự do do AI viết, có thể lẫn PII.
+    bodyTemplate: 'Nhắn khách {customerName} {noticeTimeLabel}.',
+    allowedVars: ['customerName', 'noticeTimeLabel'],
+    deepLinkTemplate: DEEP_LINK_CUSTOMER,
+    defaultEnabled: true,
+    canDisable: true,
+    urgency: 'normal',
+    ttlSeconds: 24 * HOUR_SECONDS,
+    pushWhen: always,
+  },
+  {
+    type: NotificationType.AGENT_APPOINTMENT_CREATED,
+    label: 'Agent tạo lịch hẹn',
+    description:
+      'Khi trợ lý AI đặt một lịch hẹn gặp khách theo workflow cho nhóm chăm sóc của bạn.',
+    titleTemplate: 'Agent vừa tạo lịch hẹn',
+    bodyTemplate:
+      'Agent đã đặt lịch {appointmentTypeLabel} với khách {customerName} lúc {appointmentTimeLabel}.',
+    allowedVars: [
+      'appointmentTypeLabel',
+      'customerName',
+      'appointmentTimeLabel',
+    ],
     deepLinkTemplate: DEEP_LINK_CUSTOMER,
     defaultEnabled: true,
     canDisable: true,

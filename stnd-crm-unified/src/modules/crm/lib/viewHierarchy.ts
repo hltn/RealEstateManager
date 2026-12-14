@@ -6,6 +6,7 @@ export const DEFAULT_VIEW: ViewId = 'today';
 export const PARENT_VIEW_BY_VIEW: Partial<Record<ViewId, ViewId>> = {
   customer_detail: 'customers',
   create_customer: 'customers',
+  customer_workflow: 'customer_detail',
   edit_persona: 'customer_detail',
   edit_investment: 'customer_detail',
   create_appointment: 'appointments',

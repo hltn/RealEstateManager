@@ -45,6 +45,14 @@ export class HistoryEntryDto {
   changes: CrmAuditChange[];
   @ApiProperty({ nullable: true, type: String }) reason: string | null;
   @ApiProperty() source: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Token AI đã thực hiện thao tác (null nếu người dùng tự làm)',
+  })
+  agentCredentialId: string | null;
+  @ApiProperty({ nullable: true, type: String })
+  agentCredentialName: string | null;
   @ApiProperty() createdAt: string;
 }
 
@@ -66,6 +74,10 @@ const toHistoryEntry = (row: AuditRow): HistoryEntryDto => ({
   changes: row.changes ?? [],
   reason: row.reason ?? null,
   source: row.source,
+  agentCredentialId: row.agentCredentialId
+    ? String(row.agentCredentialId)
+    : null,
+  agentCredentialName: row.agentCredentialName ?? null,
   createdAt: row.createdAt.toISOString(),
 });
 

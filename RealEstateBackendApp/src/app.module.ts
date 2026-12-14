@@ -21,6 +21,7 @@ import { FeatureFlagModule } from './shared/feature-flags/feature-flag.module';
 import { PiiCryptoModule } from './modules/crm/common/crypto/pii-crypto.module';
 import { CrmModule } from './modules/crm/crm.module';
 import { TeamsModule } from './modules/teams/teams.module';
+import { AgentCredentialsModule } from './modules/agent-credentials/agent-credentials.module';
 import { MigrationsWarningModule } from './migrations/migrations-warning.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { NoSqlOperatorInterceptor } from './common/security/nosql-operator.interceptor';
@@ -64,6 +65,8 @@ import { ENV_FILE_PATHS } from './common/config/env-files.config';
     // CRM: nhóm làm việc + danh mục + dự án (M1). Route CRM nằm sau cờ CRM_ENABLED.
     TeamsModule,
     CrmModule,
+    // Agent credential cho AI harness (MCP): quản lý bởi Admin.
+    AgentCredentialsModule,
     // Google Drive Export (OAuth2 flow + Export).
     GoogleDriveExportModule,
     // Knowledge Articles (auto-write, auto-publish pipeline).

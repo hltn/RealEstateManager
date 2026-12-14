@@ -257,6 +257,15 @@ export class CustomerFilterQueryDto {
   @ToBoolean()
   @IsBoolean()
   hasNationalId?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'true: chỉ khách đang được theo dõi bằng workflow; false: chỉ khách chưa theo dõi. Bỏ trống: tất cả',
+  })
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  agentCare?: boolean;
 }
 
 /** Danh sách khách: bộ lọc + phân trang + tab + sắp xếp. */

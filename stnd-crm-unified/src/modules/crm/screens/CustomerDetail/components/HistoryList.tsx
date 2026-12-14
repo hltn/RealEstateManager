@@ -62,6 +62,10 @@ export const HistoryList = ({ customerId, isFramed = true }: HistoryListProps) =
                 {formatVnDateTime(entry.createdAt)}
               </time>
               {entry.source === 'IMPORT' && <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.gray}`}>Nhập file</span>}
+              {/* Thao tác do agent AI làm bằng token của người này: tên token cho biết "AI nào" đã làm (bản ghi AI cũ chưa có tên thì chỉ hiện "qua AI"). */}
+              {entry.source === 'AI' && (
+                <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.brand}`}>{entry.agentCredentialName ? `qua AI: ${entry.agentCredentialName}` : 'qua AI'}</span>
+              )}
             </div>
             {(entry.changes ?? []).length > 0 && (
               <ul className="space-y-0.5 text-theme-xs text-gray-600 dark:text-gray-400">

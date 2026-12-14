@@ -17,6 +17,10 @@ export enum NotificationType {
   SECURITY_ALERT = 'SECURITY_ALERT',
   /** Thêm ở PT-023 (v1.0.3): tình trạng khách bị TỰ đổi theo tiến độ 3/4 tiêu chí; gửi người cùng chăm sóc (trừ người tick). */
   CUSTOMER_STATUS_AUTO_CHANGED = 'CUSTOMER_STATUS_AUTO_CHANGED',
+  /** Thêm ở workflow CSKH (W1): AI nhắc nhân viên làm việc theo nút workflow của khách (luồng gửi thuộc W7). */
+  WORKFLOW_NOTICE = 'WORKFLOW_NOTICE',
+  /** Thêm ở W7b: AI vừa tạo lịch hẹn cho khách ở nút MEETING của workflow; gửi cả nhóm chăm sóc. */
+  AGENT_APPOINTMENT_CREATED = 'AGENT_APPOINTMENT_CREATED',
 }
 
 export enum NotificationPriority {

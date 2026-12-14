@@ -9,6 +9,8 @@
  * tham chiếu danh mục/người dùng luôn bằng id (không lưu tên).
  */
 
+import type { CustomerAgentCare } from '@crm/workflows/types';
+
 // ---------------------------------------------------------------------------
 // Người dùng, nhóm, phân quyền (04 §4.1)
 // ---------------------------------------------------------------------------
@@ -312,8 +314,11 @@ export interface Customer {
   shouldRemindOccasions: boolean;
   /** Ghi chú chung. */
   notes: string;
+  /** Lần cuối có người liên hệ khách. KHÔNG tính nhật ký `AGENT_NOTICE` (agent ghi vết, không phải lần chăm sóc thật). */
   lastCareLogAt: string | null;
   nextAppointmentAt: string | null;
+  /** Chăm sóc theo workflow (watch + workflow + bản + tự gửi). Chỉ người chăm chính đổi được; mặc định tắt. */
+  agentCare: CustomerAgentCare;
   /** Chuỗi bỏ dấu + biến thể SĐT để tìm kiếm (không hiển thị, backend không trả ra API). */
   searchText: string;
   createdAt: string;
@@ -360,6 +365,15 @@ export interface GalleryImage {
   caption: string;
 }
 
+export type CareLogSource = 'MANUAL' | 'IMPORT' | 'SYSTEM' | 'AGENT_NOTICE';
+
+/** Nút workflow mà một dòng nhật ký `AGENT_NOTICE` nói tới (để link sâu tới nút). */
+export interface CareLogWorkflowRef {
+  workflowId: string;
+  version: number;
+  nodeCode: string;
+}
+
 export interface CareLog {
   id: string;
   customerId: string;
@@ -371,7 +385,10 @@ export interface CareLog {
   contactChannel: ContactChannel;
   contactResultId: string | null;
   nextAction: NextAction | null;
-  source: 'MANUAL' | 'IMPORT' | 'SYSTEM';
+  /** `AGENT_NOTICE`: dòng vết do agent ghi khi đi qua một nút workflow; không tính là lần liên hệ khách và không sửa/xóa được. */
+  source: CareLogSource;
+  /** Chỉ có ở nhật ký `AGENT_NOTICE`. */
+  workflowRef?: CareLogWorkflowRef;
   images?: GalleryImage[];
   /** [Prototype] Lần sửa cuối (ISO); null/thiếu = chưa sửa. */
   editedAt?: string | null;
@@ -410,6 +427,16 @@ export interface Appointment {
   outcome?: string | null;
   /** [Prototype] Khóa lạc quan của lịch (backend `__v`); thiếu coi như 1. */
   version?: number;
+  /** [Prototype] Lịch do AI tạo ở bước hẹn gặp (nút MEETING) của workflow chăm sóc (spec 03 mục 3.7, nguồn `ai`); thiếu = nhân viên tự tạo. */
+  aiSource?: AppointmentAiSource;
+}
+
+/** Nguồn AI của một lịch hẹn: token đã tạo + nút MEETING của workflow (để hiện nhãn và link tới nút). */
+export interface AppointmentAiSource {
+  tokenName: string;
+  workflowId: string;
+  version: number;
+  nodeCode: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -497,7 +524,9 @@ export interface ChangeLog {
   actorRole: UserRole;
   changes: FieldChange[];
   reason?: string;
-  source: 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM';
+  source: 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM' | 'AI';
+  /** Tên token AI đã làm thao tác (chỉ khi source = 'AI'). */
+  agentCredentialName?: string;
   createdAt: string;
 }
 
@@ -516,6 +545,8 @@ export interface CrmSettings {
   careLogEditWindowHours: number;
   careLogNotifyDebounceMinutes: number;
   phoneViewAlertPerHour: number;
+  /** [Prototype] Bật loại thông báo `WORKFLOW_NOTICE` (agent nhắc nhắn khách theo workflow). Thiếu (dữ liệu cũ) = bật. */
+  workflowNoticeEnabled?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -542,6 +573,18 @@ export interface NotificationItem {
   priority: string;
   isRead: boolean;
   createdAt: string;
+  /** [Prototype] Chỉ có ở loại `WORKFLOW_NOTICE`: nút workflow + giờ nhắn khách + nội dung cần nhắn (spec 03 mục 3.7). */
+  workflowNotice?: WorkflowNoticeInfo;
+}
+
+/** Nội dung có cấu trúc của thông báo `WORKFLOW_NOTICE`. `scheduledAt` là GIỜ NHẮN KHÁCH (khác lịch hẹn gặp khách); backend BỎ TRỐNG khi agent báo nhắn ngay. */
+export interface WorkflowNoticeInfo {
+  customerName: string;
+  nodeCode: string;
+  version: number;
+  scheduledAt?: string;
+  /** Nội dung cần nhắn khách (nút "Sao chép" chép đúng chuỗi này). */
+  text: string;
 }
 
 /** Thông báo trong store mock: gắn người nhận (`GET /notifications` chỉ trả của người đang đăng nhập). */

@@ -52,6 +52,7 @@ const savedLog: CareLogView = {
   contactResult: { id: 'r1', label: 'Quan tâm' },
   nextAction: { suggestion: 'Gọi lại', dueAt: '2026-10-28T02:00:00.000Z', appointmentId: null },
   source: 'MANUAL',
+  workflowRef: null,
   images: [
     { src: 'https://s3.test/a.jpg', caption: 'Ảnh 1' },
     { src: 'https://s3.test/b.jpg', caption: 'Ảnh 2' },

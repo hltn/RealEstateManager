@@ -1,6 +1,7 @@
 /**
  * `CustomerCard` (thẻ khách trên điện thoại): dòng "Mục đích mua" nằm ngay sau SĐT; không có mục đích thì không render dòng.
  */
+import { DEFAULT_AGENT_CARE } from '@crm/workflows/types';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CustomerListItem } from '@crm/api';
@@ -29,6 +30,7 @@ const customer = (overrides: Partial<CustomerListItem> = {}): CustomerListItem =
   lastCareLogAt: null,
   lastUpdatedAt: '2026-10-24T01:00:00.000Z',
   personaCompleteness: 0,
+  agentCare: DEFAULT_AGENT_CARE,
   ...overrides,
 });
 

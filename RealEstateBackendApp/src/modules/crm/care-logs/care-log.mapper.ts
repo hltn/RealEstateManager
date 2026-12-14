@@ -83,6 +83,13 @@ export const toCareLogResponse = (
       }
     : null,
   source: log.source,
+  workflowRef: log.workflowRef
+    ? {
+        workflowId: String(log.workflowRef.workflowId),
+        version: log.workflowRef.version,
+        nodeCode: log.workflowRef.nodeCode,
+      }
+    : null,
   editedAt: log.editedAt ? log.editedAt.toISOString() : null,
   canEdit: canModifyCareLog(actor, log),
 });

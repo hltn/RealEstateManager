@@ -11,10 +11,11 @@ export const CRM_BASE_PATH = '/crm';
 export const CRM_DEFAULT_PATH = `${CRM_BASE_PATH}/today`;
 
 /** Màn cần id khách trong URL. */
-type CustomerScopedView = 'customer_detail' | 'edit_persona' | 'edit_investment';
+type CustomerScopedView = 'customer_detail' | 'customer_workflow' | 'edit_persona' | 'edit_investment';
 
 const CUSTOMER_SCOPED_SUFFIX: Record<CustomerScopedView, string> = {
   customer_detail: '',
+  customer_workflow: '/workflow',
   edit_persona: '/persona',
   edit_investment: '/investment',
 };
@@ -102,6 +103,7 @@ export interface CrmRouteMatch {
 /** Mẫu route theo thứ tự ưu tiên (route tĩnh như `/customers/new` phải đứng trước `/customers/:id`). */
 const ROUTE_PATTERNS: { pattern: string; view: ViewId }[] = [
   ...(Object.entries(STATIC_PATH_BY_VIEW) as [ViewId, string][]).map(([view, pattern]) => ({ view, pattern })),
+  { pattern: `${CRM_BASE_PATH}/customers/:customerId/workflow`, view: 'customer_workflow' },
   { pattern: `${CRM_BASE_PATH}/customers/:customerId/persona`, view: 'edit_persona' },
   { pattern: `${CRM_BASE_PATH}/customers/:customerId/investment`, view: 'edit_investment' },
   { pattern: `${CRM_BASE_PATH}/customers/:customerId`, view: 'customer_detail' },
@@ -125,6 +127,7 @@ export const CRM_CHILD_ROUTES = {
   customers: 'customers',
   createCustomer: 'customers/new',
   customerDetail: 'customers/:customerId',
+  customerWorkflow: 'customers/:customerId/workflow',
   editPersona: 'customers/:customerId/persona',
   editInvestment: 'customers/:customerId/investment',
   appointments: 'appointments',

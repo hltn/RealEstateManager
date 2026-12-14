@@ -19,7 +19,20 @@ import {
 } from './schemas/refresh-token.schema';
 import { UserStatus } from '../../common/enums/user-status.enum';
 import { UserRole } from '../../common/enums/user-role.enum';
-import { highestRole, rolesOf } from '../../common/utils/user-roles.util';
+import {
+  AgentCredentialStatus,
+  AgentScope,
+  hashAgentToken,
+} from '../agent-credentials/agent-credential.constants';
+import {
+  AgentCredential,
+  AgentCredentialDocument,
+} from '../agent-credentials/schemas/agent-credential.schema';
+import {
+  hasCrmRole,
+  highestRole,
+  rolesOf,
+} from '../../common/utils/user-roles.util';
 import { teamIdsOf } from '../users/user-public-profile';
 import type { UserPublicDto } from './dtos/auth-response.dto';
 import { LoginDto } from './dtos/login.dto';
@@ -29,6 +42,12 @@ export interface LoginResult {
   accessToken: string;
   user: UserPublicDto;
   refreshToken: string;
+}
+export interface AgentExchangeResult {
+  accessToken: string;
+  /** Thời hạn access token, tính bằng giây. */
+  expiresIn: number;
+  scopes: AgentScope[];
 }
 export interface RefreshResult {
   accessToken: string;
@@ -58,6 +77,8 @@ export class AuthService implements OnModuleInit {
     @InjectModel(RefreshToken.name)
     private readonly refreshTokenModel: Model<RefreshTokenDocument>,
     @InjectModel(Team.name) private readonly teamModel: Model<TeamDocument>,
+    @InjectModel(AgentCredential.name)
+    private readonly agentCredentialModel: Model<AgentCredentialDocument>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly logger: CustomLogger,
@@ -166,15 +187,101 @@ export class AuthService implements OnModuleInit {
    * Payload access token: `roles` đủ bộ + `role` = role cao nhất (token cũ chỉ có `role` vẫn được RolesGuard chấp nhận).
    * Bản ghi chưa migrate (chỉ có `role`) được coi như `roles = [role]`.
    */
-  private async signAccessToken(user: UserDocument): Promise<string> {
+  private async signAccessToken(
+    user: UserDocument,
+    agent?: {
+      credentialId: string;
+      credentialName: string;
+      scopes: AgentScope[];
+      expiresIn: string;
+    },
+  ): Promise<string> {
     const roles = rolesOf(user);
     const payload = {
       sub: String(user._id),
       email: user.email,
       role: highestRole(roles) ?? user.role,
       roles,
+      // Claim này là căn cứ để JwtAuthGuard gán nguồn `AI` (không tin header của client);
+      // `agentScopes` để chính backend chặn route ngoài scope (agent-scope-policy.ts).
+      ...(agent
+        ? {
+            agentCredentialId: agent.credentialId,
+            // Tên token chỉ để audit/nhật ký hiện "AI (tên token)"; đổi tên sau đó lệch tối đa một đời JWT (10 phút).
+            agentCredentialName: agent.credentialName,
+            agentScopes: agent.scopes,
+          }
+        : {}),
     };
-    return this.jwtService.signAsync(payload);
+    return agent
+      ? this.jwtService.signAsync(payload, {
+          expiresIn: agent.expiresIn as never,
+        })
+      : this.jwtService.signAsync(payload);
+  }
+
+  /**
+   * Đổi Agent token (`rem_...`) lấy JWT ngắn hạn mang DANH TÍNH VÀ ROLE HIỆN TẠI CỦA CHỦ token (kế hoạch 02): AI làm
+   * được đúng những gì chủ làm được, rồi `agentScopes` + chính sách agent thu hẹp thêm. Role đọc lại từ DB mỗi lần đổi
+   * nên chủ bị hạ quyền/khóa/xóa/mất vai trò CRM thì token ngừng đổi được ngay lần sau. Mọi lý do từ chối (không có,
+   * tắt, đã xóa, hết hạn, chủ không hợp lệ, token mô hình cũ không có chủ) trả CÙNG một thông báo để không cho dò
+   * trạng thái credential. Token thô không được ghi log. Tắt/xóa chỉ có hiệu lực với JWT đã cấp sau tối đa
+   * `AGENT_ACCESS_EXPIRES_IN` (không tra DB mỗi request).
+   */
+  async exchangeAgentToken(
+    token: string,
+    ip: string | null,
+  ): Promise<AgentExchangeResult> {
+    const rejected = () => new UnauthorizedException('Invalid agent token');
+    const credential = await this.agentCredentialModel
+      .findOne({
+        tokenHash: hashAgentToken(token),
+        status: AgentCredentialStatus.ACTIVE,
+        deletedAt: null,
+      })
+      .lean()
+      .exec();
+    if (!credential?.ownerId) throw rejected();
+    if (credential.expiresAt && credential.expiresAt.getTime() <= Date.now()) {
+      throw rejected();
+    }
+    const owner = await this.userModel
+      .findOne({
+        _id: credential.ownerId,
+        status: UserStatus.ACTIVE,
+        deletedAt: null,
+      })
+      .lean()
+      .exec();
+    if (!owner || !hasCrmRole(rolesOf(owner))) {
+      throw rejected();
+    }
+
+    const expiresIn =
+      this.configService.get<string>('AGENT_ACCESS_EXPIRES_IN') || '10m';
+    const accessToken = await this.signAccessToken(owner, {
+      credentialId: String(credential._id),
+      credentialName: credential.name,
+      scopes: credential.scopes ?? [],
+      expiresIn,
+    });
+
+    // Ghi dấu lần dùng (fire-and-forget như lastLoginAt, không chặn response).
+    this.agentCredentialModel
+      .updateOne(
+        { _id: credential._id },
+        { $set: { lastUsedAt: new Date(), lastUsedIp: ip } },
+      )
+      .exec()
+      .catch((err) =>
+        this.logger.error(`Failed to update agent lastUsedAt: ${String(err)}`),
+      );
+
+    return {
+      accessToken,
+      expiresIn: Math.floor(this.parseDurationToMs(expiresIn, 600_000) / 1000),
+      scopes: credential.scopes,
+    };
   }
 
   /**

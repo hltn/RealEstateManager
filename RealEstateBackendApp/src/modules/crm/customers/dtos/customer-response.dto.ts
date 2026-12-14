@@ -6,6 +6,7 @@ import {
 } from '../../../../common/dto/ref.dto';
 import { UserRole } from '../../../../common/enums/user-role.enum';
 import { ListGroup } from '../../catalogs/catalog.enums';
+import { CustomerAgentCareDto } from '../../workflows/dtos/customer-workflow.dto';
 import {
   CareRole,
   ConsentMethod,
@@ -127,6 +128,12 @@ export class CustomerListItemDto {
   @ApiProperty({ nullable: true, type: String }) lastCareLogAt: string | null;
   @ApiProperty() lastUpdatedAt: string;
   @ApiProperty() personaCompleteness: number;
+  @ApiProperty({
+    type: CustomerAgentCareDto,
+    description:
+      'Theo dõi bằng workflow (khách cũ trả giá trị mặc định: tắt, không workflow)',
+  })
+  agentCare: CustomerAgentCareDto;
 }
 
 export class CustomerPermissionsDto {

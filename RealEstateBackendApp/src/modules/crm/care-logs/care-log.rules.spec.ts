@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { UserRole } from '../../../common/enums/user-role.enum';
 import { CrmActor } from '../common/access/crm-actor';
+import { CareLogSource } from './care-log.constants';
 import {
   assertAttachmentCount,
   assertCanModifyCareLog,
@@ -22,8 +23,13 @@ const actorOf = (role: UserRole, userId = new Types.ObjectId()): CrmActor => ({
   teamIds: [],
   managedTeamIds: [],
 });
-const logBy = (authorId: Types.ObjectId, daysAgo: number) => ({
+const logBy = (
+  authorId: Types.ObjectId,
+  daysAgo: number,
+  source: CareLogSource = CareLogSource.MANUAL,
+) => ({
   authorId,
+  source,
   createdAt: new Date(NOW.getTime() - daysAgo * DAY),
 });
 
@@ -46,6 +52,19 @@ describe('care-log.rules', () => {
         const log = logBy(new Types.ObjectId(), daysAgo);
         expect(canModifyCareLog(staff, log)).toBe(false);
         expect(() => assertCanModifyCareLog(staff, log)).toThrow(
+          expect.objectContaining({ status: 403 }),
+        );
+      }
+    });
+
+    it('AGENT_NOTICE bất biến với mọi người: chủ token (tác giả) và Quản trị đều bị 403, canEdit false', () => {
+      const owner = actorOf(UserRole.STAFF);
+      const admin = actorOf(UserRole.ADMIN);
+      const notice = logBy(owner.userId, 1, CareLogSource.AGENT_NOTICE);
+
+      for (const who of [owner, admin]) {
+        expect(canModifyCareLog(who, notice)).toBe(false);
+        expect(() => assertCanModifyCareLog(who, notice)).toThrow(
           expect.objectContaining({ status: 403 }),
         );
       }

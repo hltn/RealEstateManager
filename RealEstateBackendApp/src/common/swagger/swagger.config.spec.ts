@@ -12,6 +12,24 @@ import {
   SWAGGER_PATH,
 } from './swagger.config';
 
+// @fastify/static v10 (qua content-disposition) và @fastify/middie 9 (qua path-to-regexp 9) phụ thuộc gói ESM thuần.
+// Jest không nạp được ESM khi chưa bật --experimental-vm-modules, dù Node 24 khi chạy thật nạp bình thường
+// (đã kiểm: bỏ mock và bật cờ thì spec này đạt 52/52). Spec chỉ cần Nest đăng ký được plugin, không dùng
+// tệp tĩnh hay middleware, nên thay bằng plugin rỗng.
+// (Factory nằm trong từng jest.mock vì jest.mock được hoist lên trước mọi khai báo.)
+jest.mock('@fastify/static', () => {
+  const plugin = async () => undefined;
+  (plugin as unknown as Record<symbol, boolean>)[Symbol.for('skip-override')] =
+    true;
+  return plugin;
+});
+jest.mock('@fastify/middie', () => {
+  const plugin = async () => undefined;
+  (plugin as unknown as Record<symbol, boolean>)[Symbol.for('skip-override')] =
+    true;
+  return plugin;
+});
+
 @Controller('ping')
 class PingController {
   @Get()

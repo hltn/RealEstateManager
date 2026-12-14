@@ -23,6 +23,7 @@ export const VIEW_TITLES: Record<ViewId, string> = {
   appointments: 'Lịch hẹn & Nhắc việc',
   reports: 'Báo cáo & Thống kê',
   customer_detail: 'Chi tiết khách hàng',
+  customer_workflow: 'Workflow chăm sóc của khách',
   create_customer: 'Thêm khách hàng mới',
   edit_persona: 'Cập nhật Chân dung khách hàng',
   edit_investment: 'Cập nhật Nhu cầu BĐS',

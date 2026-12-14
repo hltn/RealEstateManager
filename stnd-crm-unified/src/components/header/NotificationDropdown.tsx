@@ -4,6 +4,7 @@ import { CRM_FEATURE_FLAGS } from "@crm/config/featureFlags";
 import { useNotificationActions, useNotifications, useUnreadNotificationCount, type NotificationItem } from "@crm/api";
 import { formatVnRelative } from "@crm/lib/dateTime";
 import { getNotificationTypeLabel, resolveNotificationPath } from "@crm/lib/notifications";
+import { hasWorkflowNotice, WorkflowNoticeBody, WorkflowNoticeCopyButton, WorkflowNoticeIcon } from "@crm/components/WorkflowNoticeParts";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { useAuth } from "../../hooks/useAuth";
@@ -80,6 +81,19 @@ export default function NotificationDropdown() {
           {!isLoading && !error && data.data.length === 0 && <li className="p-6 text-center text-theme-sm text-gray-500 dark:text-gray-400">Chưa có thông báo nào.</li>}
           {data.data.map((item) => (
             <li key={item.id}>
+              {hasWorkflowNotice(item) ? (
+                <div className={`flex items-start gap-1 rounded-lg border-b border-gray-100 px-2 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5 ${item.isRead ? "" : "bg-brand-25 dark:bg-brand-500/[0.06]"}`}>
+                  <DropdownItem
+                    onItemClick={() => void openItem(item)}
+                    baseClassName="flex min-w-0 flex-1 items-start gap-2 px-2 text-left"
+                  >
+                    <span aria-hidden="true" className={`mt-3 h-2 w-2 shrink-0 rounded-full ${item.isRead ? "bg-transparent" : "bg-brand-500"}`} />
+                    <WorkflowNoticeIcon size={32} />
+                    <WorkflowNoticeBody item={item} isCompact />
+                  </DropdownItem>
+                  <WorkflowNoticeCopyButton text={item.workflowNotice.text} />
+                </div>
+              ) : (
               <DropdownItem
                 onItemClick={() => void openItem(item)}
                 className={`flex gap-3 rounded-lg border-b border-gray-100 px-4 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5 ${item.isRead ? "" : "bg-brand-25 dark:bg-brand-500/[0.06]"}`}
@@ -95,6 +109,7 @@ export default function NotificationDropdown() {
                   </span>
                 </span>
               </DropdownItem>
+              )}
             </li>
           ))}
         </ul>

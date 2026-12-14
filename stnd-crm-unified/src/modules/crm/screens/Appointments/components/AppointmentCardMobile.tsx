@@ -13,6 +13,7 @@ import type { AppointmentView as Appointment } from '@crm/api';
 import { APPOINTMENT_TYPE_STYLES, getAppointmentActionVariant } from '../appointmentTypeStyles';
 import { CustomerStatusChip } from '@crm/components/CustomerStatusChip';
 import { CARD_CLASS, CHIP_SMALL_CLASS } from '@crm/lib/uiClasses';
+import { AppointmentAiBadge } from './AppointmentAiBadge';
 import { AppointmentMoreMenu } from './AppointmentMoreMenu';
 
 interface AppointmentCardMobileProps {
@@ -61,6 +62,8 @@ export const AppointmentCardMobile = ({ appointment }: AppointmentCardMobileProp
         </div>
         <AppointmentMoreMenu appointment={appointment} orientation="vertical" />
       </div>
+
+      <AppointmentAiBadge customerId={appointment.customer.id} aiSource={appointment.aiSource} />
 
       <div className="space-y-2 border-y border-gray-100 py-2.5 text-theme-sm text-gray-600 dark:border-white/[0.05] dark:text-gray-400">
         <div className="flex items-center justify-between gap-2">

@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
+  IsBoolean,
   IsDefined,
   IsEnum,
   IsMongoId,
@@ -32,6 +33,10 @@ export enum BulkOperationType {
   ASSIGN = 'ASSIGN',
   /** Xóa mềm hàng loạt: kiểm quyền từng khách (FR-31: Admin hoặc người tạo, không điều kiện trạng thái), cần `payload.reason`. */
   DELETE = 'DELETE',
+  /** Gán workflow của chính người thao tác và bật theo dõi (W6); chỉ khách mình là phụ trách chính, cần `payload.workflowId`. */
+  ASSIGN_WORKFLOW = 'ASSIGN_WORKFLOW',
+  /** Bật/tắt theo dõi bằng workflow (W6); chỉ khách mình là phụ trách chính, cần `payload.enabled`. */
+  SET_AGENT_CARE = 'SET_AGENT_CARE',
 }
 
 export class BulkOperationPayloadDto {
@@ -91,6 +96,22 @@ export class BulkOperationPayloadDto {
   @MaxLength(CUSTOMER_REASON_MAX_LENGTH)
   @HasVisibleChar()
   reason?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'ASSIGN_WORKFLOW: workflow của CHÍNH người thao tác (đã công bố, chưa lưu trữ); khác thì 404 WORKFLOW_NOT_FOUND cho cả lô',
+  })
+  @IsOptional()
+  @IsMongoId()
+  workflowId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'SET_AGENT_CARE: true bật, false tắt theo dõi. Bật cho khách chưa có workflow báo NO_WORKFLOW riêng từng khách',
+  })
+  @IsOptional()
+  @IsBoolean()
+  enabled?: boolean;
 }
 
 export class BulkOperationDto {

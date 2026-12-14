@@ -2,6 +2,7 @@
  * Gọi API lịch hẹn, việc hôm nay, thông báo trong app (05 §2.9, §2.10).
  */
 import type { AppointmentListQuery, AppointmentView, CareLogView, CreateAppointmentInput, DailyTask, DailyTaskScope, Paginated } from '../types';
+import type { WorkflowNoticeInfo } from '@crm/workflows/types';
 import type { AppointmentDto, DailyTaskDto, NotificationDto } from './dto';
 import { refParam, requireServerCatalogId } from './catalogIds';
 import { crmHttp } from './crmHttp';
@@ -91,6 +92,8 @@ export interface NotificationItem {
   priority: string;
   isRead: boolean;
   createdAt: string;
+  /** Chỉ có ở loại `WORKFLOW_NOTICE`: nút workflow + giờ nhắn khách (có thể vắng) + nội dung cần nhắn. */
+  workflowNotice?: WorkflowNoticeInfo;
 }
 
 export const toNotification = (dto: NotificationDto): NotificationItem => ({
@@ -104,6 +107,7 @@ export const toNotification = (dto: NotificationDto): NotificationItem => ({
   priority: dto.priority,
   isRead: dto.readAt !== null,
   createdAt: dto.createdAt,
+  ...(dto.data?.workflowNotice ? { workflowNotice: dto.data.workflowNotice } : {}),
 });
 
 export const fetchNotifications = async (query: { isRead?: boolean; page?: number; limit?: number }, signal?: AbortSignal): Promise<Paginated<NotificationItem>> => {

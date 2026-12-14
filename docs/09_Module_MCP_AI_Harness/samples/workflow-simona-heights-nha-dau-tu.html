@@ -1,0 +1,576 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Sơ đồ chăm sóc nhà đầu tư Simona Heights</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ['"Be Vietnam Pro"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'] },
+      colors: {
+        bg: 'var(--bg)', surface: 'var(--surface)', fg: 'var(--fg)', mute: 'var(--mute)', line: 'var(--line)',
+        accent: 'var(--accent)', accentsoft: 'var(--accent-soft)', accentfg: 'var(--accent-fg)',
+        sand: 'var(--sand)', sandsoft: 'var(--sand-soft)', stop: 'var(--stop)', stopsoft: 'var(--stop-soft)', scrim: 'var(--scrim)'
+      }
+    }
+  }
+};
+</script>
+<style>
+/* Layout: one vertical flow read top to bottom; every box and row opens a guide panel on the right */
+:root{--bg:#f3f7f8;--surface:#ffffff;--fg:#0e2a35;--mute:#53707c;--line:#c9d8dd;--accent:#0a7686;--accent-soft:#e1f0f2;--accent-fg:#ffffff;--sand:#a86d26;--sand-soft:#f8eddd;--stop:#8a3b2e;--stop-soft:#f7e6e2;--scrim:rgba(8,26,33,.38)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0a1a21;--surface:#102530;--fg:#e5f0f3;--mute:#8ea9b3;--line:#27495a;--accent:#45b8c8;--accent-soft:#143a45;--accent-fg:#06222a;--sand:#e0aa66;--sand-soft:#3a2c18;--stop:#e98d7c;--stop-soft:#3c1f1a;--scrim:rgba(0,0,0,.55);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a1a21;--surface:#102530;--fg:#e5f0f3;--mute:#8ea9b3;--line:#27495a;--accent:#45b8c8;--accent-soft:#143a45;--accent-fg:#06222a;--sand:#e0aa66;--sand-soft:#3a2c18;--stop:#e98d7c;--stop-soft:#3c1f1a;--scrim:rgba(0,0,0,.55);color-scheme:dark}
+body{background:var(--bg);color:var(--fg);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+h1,h2,h3{text-wrap:balance}
+#drawer{transform:translateX(100%);visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
+#drawer.open{transform:none;visibility:visible;transition:transform .22s ease}
+@media (prefers-reduced-motion: reduce){#drawer,#drawer.open{transition:none}}
+</style>
+<style type="text/tailwindcss">
+@layer components {
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.12em] text-sand; }
+  .node { @apply w-full max-w-[440px] min-w-0 rounded-lg border-[1.5px] border-line bg-surface px-4 py-3; }
+  .node h3 { @apply text-[15px] font-bold; }
+  .node > p { @apply text-sm text-mute; }
+  .node-start { @apply node max-w-[300px] rounded-full border-fg bg-fg text-center; }
+  .node-start h3 { @apply text-bg; }
+  .node-decide { @apply node border-sand bg-sandsoft text-center; }
+  .node-decide h3::before { content: ""; @apply mr-2 inline-block h-2 w-2 rotate-45 bg-sand align-[2px]; }
+  .node-end { @apply node rounded-full border-stop bg-stopsoft text-center; }
+  .node-end h3 { @apply text-stop; }
+  .node-good { @apply node rounded-full border-accent bg-accent text-center; }
+  .node-good h3, .node-good > p { @apply text-accentfg; }
+  .node-call { @apply node border-dashed border-accent; }
+  .hit { @apply cursor-pointer transition-shadow hover:shadow-[0_0_0_3px_var(--accent-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent; }
+  .hit.is-active { @apply shadow-[0_0_0_3px_var(--accent)]; }
+  .more { @apply ml-1 whitespace-nowrap text-xs font-semibold text-accent; }
+  .node-good .more { @apply text-accentfg underline; }
+  .arrow { @apply flex min-h-[34px] flex-col items-center py-0.5
+    before:min-h-[20px] before:w-0.5 before:flex-1 before:bg-line before:content-['']
+    after:h-0 after:w-0 after:border-x-[6px] after:border-t-8 after:border-x-transparent after:border-t-line after:content-['']; }
+  .arrow-lbl { @apply my-0.5 bg-bg px-2 text-xs font-semibold text-mute; }
+  .tag { @apply inline-block rounded-full border-[1.5px] bg-surface px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide; }
+  .chip { @apply rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .steps { @apply mt-2 grid gap-0.5; }
+  .row { @apply -mx-2 grid cursor-pointer grid-cols-[auto_1fr_auto] items-baseline gap-2.5 rounded-md px-2 py-1 text-left text-[13.5px] text-fg hover:bg-accentsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent; }
+  .row.is-active { @apply bg-accentsoft; }
+  .row b { @apply min-w-[64px] text-xs font-bold tabular-nums text-accent; }
+  .row::after { content: "›"; @apply font-bold text-accent; }
+  .branch { @apply relative mt-1 grid w-full gap-5 md:before:absolute md:before:top-0 md:before:h-0.5 md:before:bg-line md:before:content-['']; }
+  .branch-2 { @apply branch md:grid-cols-2 md:before:left-1/4 md:before:right-1/4; }
+  .branch-3 { @apply branch md:grid-cols-3 md:before:left-[16.6%] md:before:right-[16.6%]; }
+  .lane { @apply flex min-w-0 flex-col items-center; }
+  .phase { @apply min-w-0 rounded-[10px] border-[1.5px] border-line bg-surface p-3.5; }
+  .stops { @apply relative mt-3 before:absolute before:bottom-1.5 before:left-[29px] before:top-1.5 before:w-0.5 before:bg-line before:content-['']; }
+  .stop { @apply relative -mx-2 grid cursor-pointer grid-cols-[44px_1fr] gap-2.5 rounded-md px-2 py-1.5 hover:bg-accentsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent; }
+  .stop.is-active { @apply bg-accentsoft; }
+  .day { @apply relative z-[1] self-start rounded-md bg-accent py-[7px] text-center text-xs font-bold leading-none tabular-nums text-accentfg; }
+  .day-call { @apply day border-[1.5px] border-dashed border-accent bg-surface text-accent; }
+  .stop-t { @apply text-sm font-semibold; }
+  .stop-rest { @apply py-1; }
+  .day-rest { @apply relative z-[1] self-start rounded-md border-[1.5px] border-line bg-bg py-[5px] text-center text-xs font-semibold leading-none tabular-nums text-mute; }
+  .rest-t { @apply text-[13px] font-medium text-mute; }
+  .rest-o { @apply text-[12px] text-mute opacity-80; }
+  .stop-o { @apply text-[12.5px] text-mute; }
+  .code { @apply mr-1 text-[11px] font-bold text-sand; }
+  .sub { @apply -mx-1 cursor-pointer rounded-md border-l-[3px] border-accent py-1 pl-2.5 pr-1 hover:bg-accentsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent; }
+  .sub.is-active { @apply bg-accentsoft; }
+  .sub h4 { @apply text-[13.5px] font-bold; }
+  .sub h4::after { content: " ›"; @apply text-accent; }
+  .sub p { @apply text-[13px] text-mute; }
+  .move { @apply grid gap-1 border-t border-line py-2 text-[13.5px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-2.5; }
+  .move-to { @apply font-bold text-accent md:whitespace-nowrap; }
+  /* drawer content */
+  .dr-sec { @apply mt-5; }
+  .dr-h { @apply mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-mute; }
+  .dr-goal { @apply rounded-lg bg-accentsoft px-3.5 py-2.5 text-[14px] text-fg; }
+  .dr-ol { @apply grid list-none gap-2 p-0 [counter-reset:s]; }
+  .dr-ol li { @apply relative pl-8 text-[14px] [counter-increment:s] before:absolute before:left-0 before:top-0 before:flex before:h-6 before:w-6 before:items-center before:justify-center before:rounded-full before:bg-accent before:text-xs before:font-bold before:text-accentfg before:content-[counter(s)]; }
+  .msg { @apply rounded-lg border-[1.5px] border-line bg-bg; }
+  .msg-head { @apply flex items-center justify-between gap-2 border-b border-line px-3 py-1.5; }
+  .msg-label { @apply text-[12.5px] font-bold text-sand; }
+  .copy { @apply rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-accent hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent; }
+  .msg-body { @apply whitespace-pre-wrap px-3 py-2.5 text-[14px] leading-relaxed; }
+  .ph { @apply rounded bg-sandsoft px-0.5 text-sand; }
+  .qa { @apply grid gap-0 rounded-lg border-[1.5px] border-line; }
+  .qa > div { @apply border-t border-line px-3 py-2 first:border-t-0; }
+  .qa dt { @apply text-[13.5px] font-bold; }
+  .qa dd { @apply m-0 text-[13.5px] text-mute; }
+  .dr-tips { @apply grid list-disc gap-1 pl-5 text-[13.5px] text-mute; }
+}
+</style>
+
+<main class="mx-auto max-w-[1040px] font-sans text-[15px] leading-relaxed">
+  <p class="eyebrow">Simona Heights Quy Nhơn · Phiên bản khách đầu tư</p>
+  <h1 class="mt-1 text-[clamp(26px,4vw,36px)] font-extrabold tracking-tight">Sơ đồ chăm sóc nhà đầu tư</h1>
+  <p class="mt-2.5 max-w-[64ch] text-base text-mute">Dành cho khách mua để cho thuê hoặc chờ tăng giá. Nhà đầu tư quyết định bằng con số, nên mỗi bước đều xoay quanh vốn ban đầu, dòng tiền, khả năng cho thuê, pháp lý và thanh khoản. <strong class="text-fg">Bấm vào từng ô hoặc từng dòng</strong> để mở hướng dẫn và mẫu câu ở bên phải. Khách mua để ở dùng <a class="text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" href="https://claude.ai/artifact/1kPP8XXM5gYxDK8fsKVpNi" target="_blank" rel="noopener">sơ đồ bản để ở</a>.</p>
+  <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2.5 text-[13px] text-mute" aria-label="Chú giải">
+    <span class="inline-flex items-center gap-2"><i class="h-3 w-[18px] rounded-sm border-[1.5px] border-line bg-surface"></i>Việc cần làm</span>
+    <span class="inline-flex items-center gap-2"><i class="h-3 w-[18px] rounded-sm border-[1.5px] border-dashed border-accent bg-surface"></i>Cuộc gọi</span>
+    <span class="inline-flex items-center gap-2"><i class="h-3 w-[18px] rounded-sm border-[1.5px] border-sand bg-sandsoft"></i>Rẽ nhánh</span>
+    <span class="inline-flex items-center gap-2"><i class="h-3 w-[18px] rounded-sm border-[1.5px] border-accent bg-accent"></i>Kết quả mong muốn</span>
+    <span class="inline-flex items-center gap-2"><i class="h-3 w-[18px] rounded-sm border-[1.5px] border-stop bg-stopsoft"></i>Dừng hoặc đóng</span>
+  </div>
+
+  <!-- GIAI ĐOẠN 1 -->
+  <section class="mt-12" id="tiep-can">
+    <div class="mb-4 flex flex-wrap items-baseline gap-x-3.5 gap-y-1"><p class="eyebrow">Giai đoạn 1</p><h2 class="text-xl font-bold">Tiếp cận số mới</h2></div>
+    <div class="flex flex-col items-center">
+      <div class="node-start"><h3>Có số điện thoại khách</h3></div>
+      <div class="arrow"><span class="arrow-lbl">trong 15 phút</span></div>
+      <div class="node hit" data-k="ketban">
+        <h3>Kết bạn Zalo và gọi lần 1 <span class="more">Mẫu câu ›</span></h3>
+        <p>Gửi lời mời kết bạn kèm Z1, khách đồng ý thì gửi Z1a bản nhà đầu tư, kết bằng câu hỏi mục tiêu: cho thuê hay chờ tăng giá. Gọi ngay.</p>
+      </div>
+      <div class="arrow"></div>
+      <div class="node-decide"><h3>Khách nghe máy hoặc trả lời?</h3></div>
+
+      <div class="branch-2">
+        <div class="lane">
+          <div class="arrow"></div>
+          <span class="tag border-stop text-stop">Không</span>
+          <div class="arrow"></div>
+          <div class="node-call hit" data-k="b1">
+            <h3>Bước 1: gọi lại theo lịch <span class="more">Chi tiết ›</span></h3>
+            <p>Tối đa 6 cuộc trong 7 ngày, mỗi lần một khung giờ khác, không quá 2 cuộc một ngày.</p>
+            <div class="steps">
+              <div class="row" data-k="b1-0"><b>Ngày 0</b><span>Gọi lần 1, lần 2 cách 3 giờ. Nhắn Z2</span></div>
+              <div class="row" data-k="b1-1"><b>Ngày 1</b><span>11:30 – 12:30. Gửi SMS ngắn</span></div>
+              <div class="row" data-k="b1-2"><b>Ngày 2</b><span>19:00 – 20:00</span></div>
+              <div class="row" data-k="b1-4"><b>Ngày 4</b><span>9:00 – 10:00. Nhắn Z8 kèm con số vốn</span></div>
+              <div class="row" data-k="b1-7"><b>Ngày 7</b><span>Cuối tuần 9:00 – 11:00. Nhắn Z9</span></div>
+            </div>
+          </div>
+          <div class="arrow"></div>
+          <div class="node-decide hit" data-k="lienlac"><h3>Liên lạc được chưa? <span class="more">›</span></h3><p>Được thì chuyển sang nhánh Có.</p></div>
+          <div class="arrow"><span class="arrow-lbl">vẫn không</span></div>
+          <div class="node-end hit" data-k="dong"><h3>Đóng: không liên hệ được <span class="more">›</span></h3><p>Sau 30 ngày được thử lại 1 tin nếu có tin mới.</p></div>
+        </div>
+
+        <div class="lane">
+          <div class="arrow"></div>
+          <span class="tag border-accent text-accent">Có</span>
+          <div class="arrow"></div>
+          <div class="node-call hit" data-k="goidau">
+            <h3>Cuộc gọi đầu, 5 – 10 phút <span class="more">Kịch bản ›</span></h3>
+            <div class="steps">
+              <div class="row" data-k="goi-mo"><b>Mở đầu</b><span>Chào, nhắc nguồn số, xin phép 5 phút</span></div>
+              <div class="row" data-k="goi-khai"><b>Khai thác</b><span>Mục tiêu đầu tư, vốn, đòn bẩy, thời gian nắm giữ, cách khai thác, rủi ro</span></div>
+              <div class="row" data-k="goi-gioi"><b>Trình bày</b><span>Tối đa 3 điểm theo mục tiêu, nói bằng con số</span></div>
+              <div class="row" data-k="goi-ket"><b>Kết</b><span>Hẹn gửi bảng tính dòng tiền, mời xem dự án</span></div>
+            </div>
+          </div>
+          <div class="arrow"></div>
+          <div class="node-decide hit" data-k="phanloai">
+            <h3>Phân loại nhà đầu tư <span class="more">›</span></h3>
+            <div class="mt-2 flex flex-wrap justify-center gap-1.5">
+              <span class="chip bg-accentsoft text-accent">Nóng</span><span class="chip bg-accentsoft text-accent">Ấm</span><span class="chip bg-surface text-sand">Lạnh</span><span class="chip bg-stopsoft text-stop">Dừng</span>
+            </div>
+            <div class="mt-1.5 flex flex-wrap justify-center gap-1.5"><span class="chip bg-surface text-fg">Thuê dài hạn</span><span class="chip bg-surface text-fg">Thuê ngắn ngày</span><span class="chip bg-surface text-fg">Chờ tăng giá</span></div>
+          </div>
+          <div class="arrow"><span class="arrow-lbl">Nóng, Ấm</span></div>
+          <div class="node hit" data-k="vaolotrinh"><h3>Vào lộ trình 30 ngày <span class="more">›</span></h3><p>Lạnh: 1 tin mỗi 1 – 2 tuần. Dừng: ngừng liên hệ.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GIAI ĐOẠN 2 -->
+  <section class="mt-12" id="lo-trinh">
+    <div class="mb-4 flex flex-wrap items-baseline gap-x-3.5 gap-y-1"><p class="eyebrow">Giai đoạn 2</p><h2 class="text-xl font-bold">Lộ trình 30 ngày cho nhà đầu tư</h2></div>
+    <p class="mb-4 max-w-[64ch] text-mute">13 tin Zalo và 4 cuộc gọi. Gửi con số sớm (ngày 1), sau đó củng cố niềm tin vào khả năng cho thuê, tiến độ, pháp lý, rồi so sánh chính sách. Mục tiêu: gặp và xem dự án trước ngày 14, quyết định trước ngày 30. Ngày ghi mờ là ngày không chủ động liên hệ, bấm vào để xem việc cần làm.</p>
+    <div class="grid gap-4 md:grid-cols-3">
+      <div class="phase">
+        <h3 class="text-[15px] font-bold">Bài toán</h3><p class="text-[13px] text-mute">Khách thấy rõ vốn, căn phù hợp và nguồn khách thuê</p>
+        <div class="stops">
+          <div class="stop" data-k="T1"><span class="day">N0</span><div><p class="stop-t"><span class="code">T1</span>Tóm tắt mục tiêu, gửi giỏ 3 căn</p><p class="stop-o">Khách chọn căn quan tâm nhất</p></div></div>
+          <div class="stop" data-k="T2"><span class="day">N1</span><div><p class="stop-t"><span class="code">T2</span>Bảng vốn ban đầu</p><p class="stop-o">Khách thấy cần bỏ ra bao nhiêu, khi nào</p></div></div>
+          <div class="stop" data-k="G1"><span class="day-call">N2</span><div><p class="stop-t"><span class="code">G1</span>Gọi hỏi kỳ vọng</p><p class="stop-o">Biết kỳ vọng, thời gian nắm giữ, vốn thật</p></div></div>
+          <div class="stop" data-k="T3"><span class="day">N3</span><div><p class="stop-t"><span class="code">T3</span>Vị trí và nguồn khách thuê</p><p class="stop-o">Khách tin vào khả năng cho thuê</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N4</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T4: Full nội thất, cho thuê ngay</p></div></div>
+          <div class="stop" data-k="T4"><span class="day">N5</span><div><p class="stop-t"><span class="code">T4</span>Full nội thất, cho thuê ngay</p><p class="stop-o">Khách thấy tiết kiệm thời gian, chi phí</p></div></div>
+        </div>
+      </div>
+      <div class="phase">
+        <h3 class="text-[15px] font-bold">Niềm tin</h3><p class="text-[13px] text-mute">Khách yên tâm về tiến độ, pháp lý và cách dùng vốn</p>
+        <div class="stops">
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N6</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T5: Tiến độ và mốc có dòng tiền</p></div></div>
+          <div class="stop" data-k="T5"><span class="day">N7</span><div><p class="stop-t"><span class="code">T5</span>Tiến độ và mốc có dòng tiền</p><p class="stop-o">Khách biết khi nào bắt đầu cho thuê</p></div></div>
+          <div class="stop" data-k="G2"><span class="day-call">N8</span><div><p class="stop-t"><span class="code">G2</span>Gọi mời xem dự án và khu vực</p><p class="stop-o">Có lịch hẹn hoặc gọi video</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N9</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T6: Pháp lý và thanh khoản</p></div></div>
+          <div class="stop" data-k="T6"><span class="day">N10</span><div><p class="stop-t"><span class="code">T6</span>Pháp lý và thanh khoản</p><p class="stop-o">Khách yên tâm khả năng bán lại</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N11</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T7: So sánh 2 phương án thanh toán</p></div></div>
+          <div class="stop" data-k="T7"><span class="day">N12</span><div><p class="stop-t"><span class="code">T7</span>So sánh 2 phương án thanh toán</p><p class="stop-o">Khách chọn phương án hợp cách dùng vốn</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N13</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T8: Mời gặp trực tiếp</p></div></div>
+          <div class="stop" data-k="T8"><span class="day">N14</span><div><p class="stop-t"><span class="code">T8</span>Mời gặp trực tiếp</p><p class="stop-o">Chốt lịch gặp, rà bảng tính</p></div></div>
+        </div>
+      </div>
+      <div class="phase">
+        <h3 class="text-[15px] font-bold">Quyết định</h3><p class="text-[13px] text-mute">Gỡ rủi ro, tính đường ra, tạo lý do hành động</p>
+        <div class="stops">
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N15</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T9: Chọn cách khai thác</p></div></div>
+          <div class="stop" data-k="T9"><span class="day">N16</span><div><p class="stop-t"><span class="code">T9</span>Chọn cách khai thác</p><p class="stop-o">Dài hạn hay ngắn ngày</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N17</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị G3: Gọi hỏi rủi ro</p></div></div>
+          <div class="stop" data-k="G3"><span class="day-call">N18</span><div><p class="stop-t"><span class="code">G3</span>Gọi hỏi rủi ro</p><p class="stop-o">Biết điều khách lo nhất</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N19</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T10: Kế hoạch thoát vốn</p></div></div>
+          <div class="stop" data-k="T10"><span class="day">N20</span><div><p class="stop-t"><span class="code">T10</span>Kế hoạch thoát vốn</p><p class="stop-o">Khách nghĩ đến kịch bản bán lại</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N21</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T11: So sánh với kênh khác</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N22</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T11: So sánh với kênh khác</p></div></div>
+          <div class="stop" data-k="T11"><span class="day">N23</span><div><p class="stop-t"><span class="code">T11</span>So sánh với kênh khác</p><p class="stop-o">Khách nói thật lý do chần chừ</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N24</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T12: Chính sách ưu đãi, hạn thật</p></div></div>
+          <div class="stop" data-k="T12"><span class="day">N25</span><div><p class="stop-t"><span class="code">T12</span>Chính sách ưu đãi, hạn thật</p><p class="stop-o">Lý do hành động sớm</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N26</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị G4: Gọi đề xuất giữ chỗ</p></div></div>
+          <div class="stop" data-k="G4"><span class="day-call">N27</span><div><p class="stop-t"><span class="code">G4</span>Gọi đề xuất giữ chỗ</p><p class="stop-o">Giữ chỗ căn cụ thể</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N28</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T13: Tổng kết, hỏi kế hoạch vốn</p></div></div>
+          <div class="stop stop-rest" data-k="rest"><span class="day-rest">N29</span><div><p class="rest-t">Không chủ động liên hệ</p><p class="rest-o">Chuẩn bị T13: Tổng kết, hỏi kế hoạch vốn</p></div></div>
+          <div class="stop" data-k="T13"><span class="day">N30</span><div><p class="stop-t"><span class="code">T13</span>Tổng kết, hỏi kế hoạch vốn</p><p class="stop-o">Phân loại cho giai đoạn sau</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GIAI ĐOẠN 3 -->
+  <section class="mt-12" id="re-nhanh">
+    <div class="mb-4 flex flex-wrap items-baseline gap-x-3.5 gap-y-1"><p class="eyebrow">Giai đoạn 3</p><h2 class="text-xl font-bold">Rẽ nhánh theo phản ứng của khách</h2></div>
+    <div class="flex flex-col items-center">
+      <div class="node-decide"><h3>Sau mỗi tin, khách phản ứng thế nào?</h3></div>
+      <div class="branch-3">
+        <div class="lane">
+          <div class="arrow"></div>
+          <span class="tag border-accent text-accent">Có trả lời</span>
+          <div class="arrow"></div>
+          <div class="node hit" data-k="th1">
+            <h3>Trường hợp 1 <span class="more">Tổng quan ›</span></h3>
+            <p>Trả lời lại trong 15 phút, xếp khách vào một nhóm.</p>
+            <div class="mt-2.5 grid gap-2 text-left">
+              <div class="sub" data-k="1A"><h4>1A · Hỏi sâu</h4><p>Trả lời bằng con số, gửi bảng tính 2 – 3 căn, hẹn gặp trong 48 giờ.</p></div>
+              <div class="sub" data-k="1B"><h4>1B · Còn phân vân</h4><p>Lợi suất, thanh khoản, nguồn cung, lãi suất: hỏi gốc, trả lời bằng số liệu có nguồn.</p></div>
+              <div class="sub" data-k="1C"><h4>1C · Trả lời xã giao</h4><p>Hỏi chọn giữa 2 hướng: thuê dài hạn hay ngắn ngày, 1PN hay 2PN.</p></div>
+              <div class="sub" data-k="1D"><h4>1D · Chờ vốn, chờ thị trường</h4><p>Hỏi khách chờ tín hiệu gì, cập nhật 2 tuần một tin.</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="lane">
+          <div class="arrow"></div>
+          <span class="tag border-sand text-sand">Đọc, không trả lời</span>
+          <div class="arrow"></div>
+          <div class="node hit" data-k="th2">
+            <h3>Trường hợp 2 <span class="more">Tổng quan ›</span></h3>
+            <p>Làm cho việc trả lời dễ hơn, không nhắn nhiều hơn.</p>
+            <div class="steps">
+              <div class="row" data-k="th2-1"><b>1 tin</b><span>Gọi Zalo trong 30 phút sau khi thấy "Đã xem"</span></div>
+              <div class="row" data-k="th2-2"><b>2 tin</b><span>Đổi sang tin thoại hoặc ảnh tóm tắt 3 con số</span></div>
+              <div class="row" data-k="th2-3"><b>3 tin</b><span>Gửi tin giảm áp lực, giãn 4 – 5 ngày một tin</span></div>
+              <div class="row" data-k="th2-5"><b>5 tin</b><span>Gọi số thường khung giờ mới, rồi 2 tuần một tin</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="lane">
+          <div class="arrow"></div>
+          <span class="tag border-stop text-stop">Không tương tác</span>
+          <div class="arrow"></div>
+          <div class="node hit" data-k="th3">
+            <h3>Trường hợp 3 <span class="more">Tổng quan ›</span></h3>
+            <p>Kiểm tra tin có tới tay khách chưa, rồi đổi kênh.</p>
+            <div class="steps">
+              <div class="row" data-k="th3-3"><b>Ngày 3</b><span>Gửi lại lời mời kết bạn</span></div>
+              <div class="row" data-k="th3-4"><b>Ngày 4</b><span>SMS giới thiệu ngắn</span></div>
+              <div class="row" data-k="th3-7"><b>Ngày 7</b><span>Gọi số thường, cuối tuần</span></div>
+              <div class="row" data-k="th3-10"><b>Ngày 10</b><span>Tin một hình ảnh có con số</span></div>
+              <div class="row" data-k="th3-14"><b>Ngày 14</b><span>Gọi tối, hoặc gọi Zalo</span></div>
+              <div class="row" data-k="th3-21"><b>Ngày 21</b><span>Tin cập nhật tiến độ</span></div>
+              <div class="row" data-k="th3-30"><b>Ngày 30</b><span>Tin khép lại</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-6 rounded-[10px] border-[1.5px] border-line bg-surface px-4 py-3.5">
+      <h3 class="mb-1 text-[15px] font-bold">Khi khách đổi trạng thái</h3>
+      <div class="move border-t-0"><span>Khách không tương tác bắt đầu đọc tin</span><span class="move-to">→ Trường hợp 2</span><span class="text-mute">Gọi Zalo ngay</span></div>
+      <div class="move"><span>Khách đọc mà im lặng bỗng trả lời</span><span class="move-to">→ Trường hợp 1</span><span class="text-mute">Trả lời trong 15 phút, không nhắc chuyện im lặng</span></div>
+      <div class="move"><span>Khách 1C bắt đầu hỏi giá, hỏi lịch</span><span class="move-to">→ 1A</span><span class="text-mute">Gửi bảng tính, hẹn gặp</span></div>
+      <div class="move"><span>Khách 1A hủy hẹn hoặc im lặng 3 ngày</span><span class="move-to">→ 1B</span><span class="text-mute">Gọi hỏi điều gì làm khách chậm lại</span></div>
+      <div class="move"><span>Khách đã trả lời, rồi 3 tin liên tiếp chỉ xem</span><span class="move-to">→ Trường hợp 2</span><span class="text-mute">Đổi định dạng tin</span></div>
+    </div>
+  </section>
+
+  <!-- KẾT THÚC -->
+  <section class="mt-12" id="ket-qua">
+    <div class="mb-4 flex flex-wrap items-baseline gap-x-3.5 gap-y-1"><p class="eyebrow">Kết thúc</p><h2 class="text-xl font-bold">Ba lối ra của lộ trình</h2></div>
+    <div class="grid items-start gap-4 md:grid-cols-3">
+      <div class="node-good hit max-w-none" data-k="xemnha"><h3>Khách gặp và xem dự án <span class="more">›</span></h3><p>Rà bảng tính cùng khách, đề xuất giữ chỗ căn cụ thể.</p></div>
+      <div class="node-decide hit max-w-none" data-k="nuoiduong"><h3>Hết 30 ngày chưa quyết <span class="more">›</span></h3><p>Nuôi dưỡng: 2 tuần một tin trong 3 tháng, sau đó mỗi tháng một tin.</p></div>
+      <div class="node-end hit max-w-none" data-k="dung"><h3>Khách yêu cầu dừng <span class="more">›</span></h3><p>Cảm ơn, ghi chú lý do, không liên hệ lại.</p></div>
+    </div>
+  </section>
+
+  <footer class="mt-12 border-t border-line pt-4 text-[13px] text-mute">Phần trong ngoặc vuông thay theo từng khách. Không cam kết lợi nhuận, giá thuê hay giá bán lại. Mọi con số về giá thuê, lợi suất, chi phí hoàn thiện phải có nguồn và ghi rõ là tham khảo.</footer>
+</main>
+
+<div id="scrim" class="fixed inset-0 z-40 bg-scrim" hidden></div>
+<aside id="drawer" class="fixed inset-y-0 right-0 z-50 flex w-full max-w-[480px] flex-col border-l border-line bg-surface font-sans text-fg shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="dr-title">
+  <div class="flex items-start justify-between gap-3 border-b border-line pb-3 pt-[max(16px,env(safe-area-inset-top,0px))] pl-5 pr-[max(16px,env(safe-area-inset-right,0px))]">
+    <div class="min-w-0">
+      <p id="dr-eyebrow" class="eyebrow"></p>
+      <h2 id="dr-title" class="mt-0.5 text-lg font-bold leading-snug"></h2>
+    </div>
+    <button id="dr-close" type="button" class="shrink-0 rounded-md border border-line px-2.5 py-1 text-sm font-semibold text-mute hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" aria-label="Đóng">Đóng ✕</button>
+  </div>
+  <div id="dr-body" class="min-h-0 flex-1 overflow-y-auto pb-[max(24px,env(safe-area-inset-bottom,0px))] pl-5 pr-[max(16px,env(safe-area-inset-right,0px))] pt-1"></div>
+</aside>
+
+<script>
+// Nội dung chi tiết cho phiên bản khách đầu tư.
+// m = mẫu câu, s = các bước, t = lưu ý, q = tình huống, n = bước tiếp theo
+const D = {
+ketban:{e:'Giai đoạn 1',h:'Kết bạn Zalo và gọi lần 1',g:'Nhà đầu tư nhận ra mình là ai, và thấy ngay đây là một cơ hội có con số rõ ràng, không phải lời chào bán chung chung.',
+ s:['Tra số trên Zalo: xem bài đăng công khai để đoán khách đã từng đầu tư bất động sản hay chưa, đang ở đâu.','Gửi lời mời kết bạn kèm lời nhắn Z1.','Gọi ngay, không chờ khách đồng ý kết bạn.','Khách đồng ý kết bạn: gửi Z1a (bản cho nhà đầu tư).'],
+ m:[['Z1 · Lời mời kết bạn','Kính chào anh/chị [Tên khách], em là [Tên] – [Chức danh] dự án Simona Heights Quy Nhơn. Em xin phép kết bạn để gửi anh/chị thông tin đầu tư căn hộ ven biển ạ.'],
+  ['Z1a · Tin chào cho nhà đầu tư','Kính chào anh/chị [Tên khách],\n\nEm là [Tên], [Chức danh] dự án Simona Heights Quy Nhơn. Em nhận được thông tin anh/chị đang quan tâm dự án nên xin phép gửi trước vài điểm chính cho góc nhìn đầu tư ạ:\n- Vị trí 145A Trần Hưng Đạo, trung tâm TP. Quy Nhơn, gần biển\n- Bàn giao full nội thất, nhận nhà là có thể cho thuê ngay\n- Sở hữu lâu dài, dự án đã cất nóc\n- Tòa The Harbour: thanh toán 30% nhận nhà, 70% trả chậm 28 tháng\n\nTài liệu dự án em để ở đây: [link tài liệu dự án]\n\nAnh/chị đang tìm một khoản đầu tư để cho thuê tạo dòng tiền, hay để giữ chờ tăng giá ạ?']],
+ t:['Không gửi bảng giá chi tiết trong tin đầu.','Không dùng các cụm "lợi nhuận chắc chắn", "cam kết sinh lời".']},
+
+b1:{e:'Giai đoạn 1 · Nhánh Không',h:'Bước 1: gọi lại theo lịch',g:'Liên lạc được trong 7 ngày: tối đa 6 cuộc gọi, 3 tin nhắn. Nhà đầu tư thường bận, nên đổi khung giờ là quan trọng nhất.',
+ s:['Mỗi lần gọi một khung giờ khác nhau.','Không quá 2 cuộc trong một ngày.','Bấm từng mốc ngày để xem mẫu tin.'],
+ q:[['Sai số','Đóng ngay.'],['Thuê bao','Thử thêm 1 lần sau 24 giờ.'],['Khách bấm tắt máy ngay','Không gọi lại trong ngày, nhắn hỏi giờ tiện.'],['Khách đã kết bạn Zalo','Ưu tiên gọi Zalo và nhắn Zalo.'],['Khách đã xem tin','Gọi trong 30 phút sau khi thấy "Đã xem".']]},
+'b1-0':{e:'Bước 1 · Ngày 0',h:'Gọi lần 1, lần 2 và nhắn Z2',g:'Nói chuyện được trong ngày đầu.',
+ s:['Lần 1 trong 15 phút.','Không nghe: nhắn Z2.','Lần 2 cách ít nhất 3 giờ, khác buổi.'],
+ m:[['Z2 · Báo đã gọi','Em chào anh/chị [Tên], em vừa gọi mà chưa gặp được anh/chị. Em là [Tên], tư vấn đầu tư dự án Simona Heights Quy Nhơn. Anh/chị tiện nghe máy khung giờ nào để em gọi lại 5 phút ạ?']]},
+'b1-1':{e:'Bước 1 · Ngày 1',h:'Gọi giờ nghỉ trưa và gửi SMS',g:'Tiếp cận qua kênh khác.',
+ s:['Gọi 11:30 – 12:30.','Không nghe: gửi SMS không dấu.'],
+ m:[['SMS','Chao anh/chi [Ten], em la [Ten] tu van dau tu can ho Simona Heights Quy Nhon. Anh/chi tien nghe may luc nao de em goi lai a?']]},
+'b1-2':{e:'Bước 1 · Ngày 2',h:'Gọi buổi tối',g:'Bắt được khách sau giờ làm.',
+ s:['Gọi 19:00 – 20:00.','Đã kết bạn Zalo: gọi Zalo.','Không nhắn thêm.']},
+'b1-4':{e:'Bước 1 · Ngày 4',h:'Gọi buổi sáng và nhắn Z8',g:'Gợi tò mò bằng một con số cụ thể để khách chủ động hẹn giờ.',
+ s:['Gọi 9:00 – 10:00.','Không nghe: nhắn Z8.'],
+ m:[['Z8 · Tin gợi tò mò','Em chào anh/chị [Tên]. Em có tính sẵn phương án sở hữu căn 1PN tại Simona Heights với vốn ban đầu khoảng [số tiền], phần còn lại trả chậm 28 tháng. Anh/chị muốn em gửi bảng tính qua đây, hay em gọi giải thích 5 phút sẽ nhanh hơn ạ?']],
+ t:['Điền số tiền theo bảng giá hiện hành trước khi gửi.']},
+'b1-7':{e:'Bước 1 · Ngày 7',h:'Gọi cuối tuần và nhắn Z9',g:'Khép lại lịch sự, để cửa mở cho khách quay lại.',
+ s:['Gọi 9:00 – 11:00 thứ Bảy hoặc Chủ nhật.','Không nghe: nhắn Z9 rồi đóng.'],
+ m:[['Z9 · Tin khép lại','Em xin phép tạm dừng gọi để không làm phiền anh/chị ạ. Khi nào anh/chị cần bảng tính dòng tiền, giỏ hàng hoặc muốn xem dự án Simona Heights, cứ nhắn em qua Zalo này hoặc gọi [SĐT]. Em cảm ơn anh/chị.']]},
+lienlac:{e:'Giai đoạn 1 · Rẽ nhánh',h:'Liên lạc được chưa?',g:'Khách nghe máy ở bất kỳ lần nào thì chuyển ngay sang Cuộc gọi đầu.',
+ m:[['Câu mở đầu','Dạ em là [Tên] bên Simona Heights. Mấy hôm nay em có gọi mà chưa gặp được anh/chị. Em có một phương án đầu tư căn hộ ven biển muốn trình bày nhanh trong 5 phút, anh/chị tiện nghe bây giờ không ạ?']]},
+dong:{e:'Giai đoạn 1 · Kết thúc nhánh',h:'Đóng: không liên hệ được',g:'Đóng hồ sơ, giữ cơ hội quay lại.',
+ s:['Ghi "Không liên hệ được", ngày đóng, số lần gọi.','Sau 30 ngày thử lại 1 tin nếu có tin mới thật.','Không phản hồi thì dừng hẳn.'],
+ m:[['Tin thử lại sau 30 ngày','Em chào anh/chị [Tên], em [Tên] bên Simona Heights. Dự án vừa có [chính sách mới / giỏ hàng mới]. Nếu anh/chị vẫn đang tìm kênh đầu tư bất động sản, anh/chị quan tâm phần dòng tiền cho thuê hay phần chính sách thanh toán trước ạ?']]},
+
+goidau:{e:'Giai đoạn 1 · Nhánh Có',h:'Cuộc gọi đầu, 5 – 10 phút',g:'Hiểu mục tiêu đầu tư, vốn và khẩu vị rủi ro của khách. Hẹn được buổi gửi bảng tính hoặc gặp trực tiếp.',
+ s:['Mở đầu: chào, nhắc nguồn, xin 5 phút.','Khai thác: mục tiêu đầu tư, vốn, thời gian nắm giữ, kinh nghiệm.','Trình bày: tối đa 3 điểm theo mục tiêu của khách.','Kết: hẹn gửi bảng tính dòng tiền, mời xem dự án.'],
+ t:['Nhà đầu tư thích con số. Chuẩn bị sẵn giá căn, vốn ban đầu theo từng chính sách trước khi gọi.']},
+'goi-mo':{e:'Cuộc gọi đầu · Mở đầu',h:'Chào và xin phép thời gian',g:'Khách đồng ý nghe vì thấy cuộc gọi có giá trị.',
+ m:[['Chào và xác nhận','Alo, em chào anh/chị ạ. Có phải anh/chị [Tên] không ạ?'],
+  ['Giới thiệu','Em là [Tên], tư vấn dự án Simona Heights Quy Nhơn. Em thấy anh/chị có quan tâm dự án trên [nguồn], em gọi để chia sẻ nhanh phương án đầu tư, khoảng 5 phút thôi ạ. Anh/chị tiện nghe không ạ?'],
+  ['Nếu khách bận','Dạ vâng, em gửi trước bảng tóm tắt qua Zalo để anh/chị xem khi rảnh. Anh/chị tiện khung giờ nào để em gọi lại ạ?']]},
+'goi-khai':{e:'Cuộc gọi đầu · Khai thác',h:'Câu hỏi khai thác nhà đầu tư',g:'Biết khách thuộc nhóm nào: cho thuê dài hạn, cho thuê ngắn ngày, hay giữ chờ tăng giá. Biết vốn và thời gian nắm giữ.',
+ q:[['Mục tiêu','Với khoản đầu tư này, anh/chị ưu tiên dòng tiền cho thuê đều đặn hay giá trị tài sản tăng theo thời gian ạ?'],['Kinh nghiệm','Trước đây anh/chị đã đầu tư bất động sản nào chưa? Kinh nghiệm đó cho anh/chị bài học gì ạ?'],['Vốn','Anh/chị dự kiến dành khoảng bao nhiêu vốn tự có cho khoản đầu tư này ạ?'],['Đòn bẩy','Anh/chị có tính dùng vốn vay hoặc chính sách trả chậm để tối ưu vốn không ạ?'],['Thời gian nắm giữ','Anh/chị hình dung sẽ giữ tài sản này trong bao lâu ạ?'],['Cách khai thác','Anh/chị muốn tự cho thuê, hay giao cho đơn vị quản lý vận hành ạ?'],['Khách thuê mục tiêu','Anh/chị nhắm đến khách thuê dài hạn như người đi làm, chuyên gia, hay khách du lịch ngắn ngày ạ?'],['So sánh kênh','Ngoài bất động sản, anh/chị đang cân nhắc kênh nào khác ạ?'],['Rủi ro','Điều gì khiến anh/chị lo nhất khi đầu tư căn hộ ở một thành phố biển ạ?'],['Người quyết định','Khoản đầu tư này anh/chị tự quyết, hay có người cùng góp vốn ạ?']],
+ m:[['Khi khách trả lời chung chung','Để em tính phương án sát nhất, anh/chị chia sẻ thêm giúp em: một khoản đầu tư như thế nào thì anh/chị coi là thành công ạ?']]},
+'goi-gioi':{e:'Cuộc gọi đầu · Trình bày',h:'Trình bày theo mục tiêu của khách',g:'Tối đa 3 điểm, nói bằng con số khi có thể.',
+ m:[['Khách ưu tiên dòng tiền','Với mục tiêu cho thuê, có 3 điểm em nghĩ anh/chị sẽ quan tâm: căn bàn giao full nội thất nên nhận nhà là cho thuê được ngay; vị trí trung tâm, gần biển, dễ tìm khách thuê; và căn 1PN khoảng 44 m² có mức vốn vừa phải.'],
+  ['Khách ưu tiên tăng giá','Nếu anh/chị ưu tiên tăng giá, điểm đáng chú ý là vị trí ngay trục Trần Hưng Đạo, sở hữu lâu dài, và chính sách The Harbour chỉ cần 30% để nhận nhà, phần còn lại trả chậm 28 tháng, nên vốn bỏ ra ban đầu không quá lớn.']],
+ t:['Không đưa ra con số lợi suất hay mức tăng giá như một lời hứa. Nếu nêu, nói rõ là ví dụ tham khảo và nguồn.']},
+'goi-ket':{e:'Cuộc gọi đầu · Kết',h:'Hẹn bước tiếp theo',g:'Khách đồng ý nhận bảng tính và hẹn trao đổi lại.',
+ m:[['Đề xuất','Em gửi anh/chị bảng tính dòng tiền cho 2 phương án thanh toán và 2 – 3 căn phù hợp qua Zalo nhé. Sau khi anh/chị xem, mình hẹn 15 phút trao đổi kỹ, anh/chị tiện tối mai hay sáng thứ Bảy ạ?'],
+  ['Z3 · Tin sau cuộc gọi','Em cảm ơn anh/chị đã dành thời gian. Theo mục tiêu [cho thuê dài hạn, vốn khoảng ...], em gửi anh/chị:\n- Giỏ căn phù hợp: [ảnh hoặc link]\n- Bảng tính 2 phương án thanh toán: [ảnh]\n\nAnh/chị xem thử, phương án nào gần với cách anh/chị muốn phân bổ vốn hơn ạ?']]},
+phanloai:{e:'Giai đoạn 1 · Rẽ nhánh',h:'Phân loại nhà đầu tư',g:'Xếp khách theo mức độ sẵn sàng và theo mục tiêu đầu tư để chọn căn, chính sách và nội dung tin phù hợp.',
+ q:[['Nóng','Có vốn, đã hỏi căn cụ thể hoặc bảng tính. Gửi bảng tính trong ngày, hẹn gặp trong 48 giờ.'],['Ấm','Quan tâm, đang so sánh kênh hoặc dự án. Đi theo lộ trình 30 ngày.'],['Lạnh','Chờ vốn hoặc chờ thị trường. 1 tin mỗi 2 tuần.'],['Dừng','Từ chối rõ ràng. Ngừng liên hệ.'],['Cho thuê dài hạn','Ưu tiên căn 1PN, 2PN, nói về vị trí, nội thất, nhu cầu thuê.'],['Cho thuê ngắn ngày','Ưu tiên căn view biển, nói về du lịch và quản lý vận hành.'],['Giữ chờ tăng giá','Ưu tiên chính sách trả chậm, nói về vị trí, tiến độ, sở hữu lâu dài.']]},
+vaolotrinh:{e:'Giai đoạn 1 → 2',h:'Vào lộ trình 30 ngày',g:'Khách Nóng và Ấm đi theo lộ trình. Khách Nóng có thể nhảy thẳng đến bảng so sánh chính sách (T7) và lời mời gặp (T8).',n:'T1'},
+
+T1:{e:'Lộ trình · Ngày 0',h:'T1 · Tóm tắt mục tiêu, gửi giỏ căn',g:'Khách xác nhận mục tiêu đầu tư và chọn căn quan tâm nhất.',
+ m:[['T1','Em cảm ơn anh/chị [Tên] đã chia sẻ. Em hiểu anh/chị đang tìm [căn để cho thuê dài hạn, vốn khoảng ...]. Em lọc được 3 căn phù hợp nhất [ảnh mặt bằng, đánh dấu vị trí căn]:\n- [Mã căn 1]: [diện tích, view, giá]\n- [Mã căn 2]: ...\n- [Mã căn 3]: ...\n\nNếu là anh/chị đi thuê, anh/chị sẽ chọn căn nào trong ba căn này, và vì sao ạ?']],
+ t:['Hỏi theo góc nhìn người thuê giúp khách tự đánh giá khả năng cho thuê.'],n:'T2'},
+T2:{e:'Lộ trình · Ngày 1',h:'T2 · Bảng vốn ban đầu',g:'Khách thấy rõ cần bỏ ra bao nhiêu và khi nào.',
+ m:[['T2','Em tính sẵn cho căn [mã căn] anh/chị đang để ý [ảnh bảng tính]:\n- Vốn để nhận nhà theo chính sách The Harbour: 30% là khoảng [số tiền]\n- 70% còn lại chia trong 28 tháng: khoảng [số tiền]/tháng\n\nVới cách phân bổ vốn của anh/chị, mức thanh toán hàng tháng như vậy anh/chị thấy cần điều chỉnh ở đâu ạ?']],
+ t:['Dùng bảng giá và chính sách hiện hành. Ghi rõ "bảng tính tham khảo".'],n:'G1'},
+G1:{e:'Lộ trình · Ngày 2',h:'G1 · Gọi hỏi kỳ vọng',g:'Biết kỳ vọng lợi nhuận, thời gian nắm giữ và mức vốn thật.',
+ m:[['Kỳ vọng','Xem bảng tính, anh/chị kỳ vọng khoản đầu tư này mang lại điều gì sau 2 – 3 năm ạ?'],['Thời gian nắm giữ','Anh/chị định giữ tài sản trong bao lâu thì cân nhắc bán ạ?'],['Vốn','Để em tính đúng, anh/chị thoải mái nhất với mức vốn ban đầu khoảng bao nhiêu ạ?']],n:'T3'},
+T3:{e:'Lộ trình · Ngày 3',h:'T3 · Vị trí và nguồn khách thuê',g:'Khách tin vào khả năng tìm khách thuê.',
+ m:[['T3','Anh/chị [Tên] ơi, em gửi bản đồ khu vực quanh Simona Heights [ảnh]. Từ dự án ra biển khoảng [x phút], quanh đây có [trường học, bệnh viện, văn phòng, khu du lịch]. Đây là những nhóm hay thuê căn hộ trung tâm.\n\nTheo anh/chị, nhóm khách thuê nào ở Quy Nhơn sẽ ổn định nhất ạ?']],
+ t:['Kiểm tra khoảng cách và tiện ích thực tế trước khi gửi.'],n:'T4'},
+T4:{e:'Lộ trình · Ngày 5',h:'T4 · Full nội thất = cho thuê ngay',g:'Khách thấy được lợi thế tiết kiệm thời gian và chi phí hoàn thiện.',
+ m:[['T4','Một điểm nhiều nhà đầu tư hay bỏ qua: căn hộ thô thường mất thêm [x tháng] và khoảng [số tiền] để hoàn thiện trước khi cho thuê. Simona Heights bàn giao full nội thất theo danh mục này [link Danh mục bàn giao], nhận nhà là có thể đón khách thuê.\n\nNếu bắt đầu có khách thuê sớm hơn vài tháng, anh/chị sẽ dùng dòng tiền đó cho việc gì ạ?']],
+ t:['Điền số tháng và chi phí hoàn thiện ước tính có nguồn.'],n:'T5'},
+T5:{e:'Lộ trình · Ngày 7',h:'T5 · Tiến độ và mốc có dòng tiền',g:'Khách tin vào tiến độ và biết khi nào bắt đầu có dòng tiền.',
+ m:[['T5','Em gửi anh/chị ảnh công trường tuần này [ảnh]. Hai tòa đã cất nóc. The Sea dự kiến bàn giao 12/2026, The Harbour dự kiến 05/2027. Đó cũng là mốc anh/chị có thể bắt đầu cho thuê.\n\nVới kế hoạch vốn của anh/chị, mốc bàn giao nào hợp hơn ạ?']],n:'G2'},
+G2:{e:'Lộ trình · Ngày 8',h:'G2 · Gọi mời xem dự án',g:'Có lịch xem dự án, nhà mẫu và khu vực xung quanh.',
+ m:[['Mời xem','Con số trên giấy là một chuyện, đứng ở căn thật nhìn ra biển và đi một vòng khu xung quanh mới thấy được khả năng cho thuê. Anh/chị muốn em sắp xếp buổi sáng hay chiều cuối tuần này ạ?'],['Khách ở xa','Nếu anh/chị chưa tiện ra Quy Nhơn, em gọi video dẫn anh/chị xem căn và khu xung quanh. Anh/chị rảnh tối nào trong tuần ạ?']],n:'T6'},
+T6:{e:'Lộ trình · Ngày 10',h:'T6 · Pháp lý và thanh khoản',g:'Khách yên tâm về quyền sở hữu và khả năng chuyển nhượng sau này.',
+ m:[['T6','Với nhà đầu tư, pháp lý quyết định khả năng bán lại. Em gửi anh/chị bộ hồ sơ: giấy phép xây dựng, giấy chứng nhận quyền sử dụng đất, thông báo đủ điều kiện bán hàng [link Pháp lý]. Dự án sở hữu lâu dài.\n\nKhi đánh giá pháp lý một dự án, anh/chị thường kiểm tra kỹ nhất điểm nào ạ?']],n:'T7'},
+T7:{e:'Lộ trình · Ngày 12',h:'T7 · So sánh hai phương án thanh toán',g:'Khách chọn được phương án hợp với cách dùng vốn của mình.',
+ m:[['T7','Em đặt hai phương án cạnh nhau để anh/chị dễ so sánh [ảnh bảng]:\n- The Sea: chiết khấu khi thanh toán bằng vốn tự có, giãn tiến độ 12 tháng, hỗ trợ lãi suất 0%, bàn giao dự kiến 12/2026\n- The Harbour: 30% nhận nhà, 70% trả chậm 28 tháng, chiết khấu thanh toán sớm đến 18%, bàn giao dự kiến 05/2027\n\nAnh/chị ưu tiên giữ vốn mỏng để linh hoạt, hay thanh toán nhanh để lấy chiết khấu ạ?']],
+ t:['Điền con số cụ thể cho căn khách quan tâm theo bảng giá hiện hành.'],n:'T8'},
+T8:{e:'Lộ trình · Ngày 14',h:'T8 · Mời gặp trực tiếp',g:'Chốt lịch gặp và xem dự án.',
+ m:[['T8','Cuối tuần này em có thể dành 45 phút cho anh/chị: xem căn [mã căn], đi một vòng khu xung quanh và rà lại bảng tính cùng nhau.\n\nSáng thứ Bảy [9:00] hay chiều Chủ nhật [15:00] thì tiện cho anh/chị hơn ạ?']],n:'T9'},
+T9:{e:'Lộ trình · Ngày 16',h:'T9 · Chọn cách khai thác',g:'Khách hình dung cách vận hành tài sản và nói ra lựa chọn của mình.',
+ m:[['T9','Có hai cách khai thác căn hộ phổ biến, em tóm tắt để anh/chị so sánh:\n- Cho thuê dài hạn: khách ổn định, ít công quản lý\n- Cho thuê ngắn ngày: tận dụng mùa du lịch, cần quản lý vận hành\n\nVới thời gian anh/chị có thể dành cho việc quản lý, cách nào hợp với anh/chị hơn ạ?']],
+ t:['Nếu dự án hoặc đối tác có dịch vụ quản lý vận hành thì giới thiệu thêm. Không nêu thu nhập cho thuê nếu chưa có số liệu kiểm chứng.'],n:'G3'},
+G3:{e:'Lộ trình · Ngày 18',h:'G3 · Gọi hỏi rủi ro',g:'Biết rủi ro khách lo nhất để xử lý đúng.',
+ m:[['Rủi ro','Với khoản đầu tư này, điều gì khiến anh/chị còn chần chừ nhất ạ?'],['Điều kiện quyết định','Nếu giải quyết được điều đó, anh/chị cần thêm thông tin gì để ra quyết định ạ?'],['Thời điểm','Anh/chị đang dự tính giải ngân vào khoảng thời gian nào ạ?']],n:'T10'},
+T10:{e:'Lộ trình · Ngày 20',h:'T10 · Kế hoạch thoát vốn',g:'Khách nghĩ đến kịch bản bán lại, từ đó thấy giá trị của vị trí và pháp lý.',
+ m:[['T10','Nhà đầu tư giỏi thường tính đường ra trước khi vào. Với căn hộ trung tâm, sở hữu lâu dài, đầy đủ nội thất, người mua lại có thể là nhà đầu tư khác hoặc gia đình mua để ở.\n\nNếu đến lúc muốn chốt lời, anh/chị hình dung sẽ bán cho nhóm khách nào ạ?']],
+ t:['Không hứa hẹn mức giá bán lại.'],n:'T11'},
+T11:{e:'Lộ trình · Ngày 23',h:'T11 · So sánh với kênh khác',g:'Khách nói thật lý do chần chừ.',
+ m:[['T11','Em đoán anh/chị cũng đang cân nhắc vài kênh khác như gửi tiết kiệm, đất nền hay dự án khác, đó là cách làm rất nên ạ.\n\nNếu đặt Simona Heights cạnh các lựa chọn đó, anh/chị thấy điểm nào còn chưa thuyết phục ạ?']],
+ t:['Khách nêu lo ngại: xử lý theo nhóm 1B.'],n:'T12'},
+T12:{e:'Lộ trình · Ngày 25',h:'T12 · Chính sách và hạn thật',g:'Tạo lý do hành động sớm dựa trên hạn thật.',
+ m:[['T12','Em cập nhật cho anh/chị: [chính sách, ví dụ chiết khấu thanh toán sớm đến 18% tại The Harbour] áp dụng đến [ngày]. Với căn [mã căn], phần chiết khấu khoảng [số tiền], tương đương [x tháng] tiền thuê dự kiến.\n\nNếu tính khoản này vào bài toán, anh/chị thấy bài toán thay đổi thế nào ạ?']],
+ t:['Chỉ nêu hạn chót và số căn còn lại khi đúng thực tế. Số tháng tiền thuê phải dựa trên giá thuê có nguồn.'],n:'G4'},
+G4:{e:'Lộ trình · Ngày 27',h:'G4 · Gọi đề xuất giữ chỗ',g:'Giữ chỗ căn cụ thể hoặc có lịch gặp.',
+ m:[['Đề xuất giữ chỗ','Căn [mã căn] anh/chị chọn đang có thêm khách hỏi. Anh/chị muốn em giữ chỗ để mình rà lại bảng tính lần cuối, hay xem thêm một căn thay thế ạ?']],
+ t:['Chỉ nói "đang có thêm khách hỏi" khi đúng thực tế.'],n:'T13'},
+T13:{e:'Lộ trình · Ngày 30',h:'T13 · Tổng kết và hỏi kế hoạch vốn',g:'Biết kế hoạch vốn của khách để phân loại cho giai đoạn sau.',
+ m:[['T13','Anh/chị [Tên] ơi, cảm ơn anh/chị đã dành thời gian tìm hiểu Simona Heights trong tháng qua. Để em gửi thông tin đúng lúc, anh/chị chia sẻ giúp em kế hoạch phân bổ vốn của mình trong vài tháng tới đang như thế nào ạ?']]},
+
+th1:{e:'Giai đoạn 3',h:'Trường hợp 1: khách có trả lời',g:'Trả lời trong 15 phút, xếp khách vào nhóm 1A – 1D.',
+ q:[['1A · Hỏi sâu','Hỏi giá căn cụ thể, bảng tính, giá thuê, lịch xem.'],['1B · Còn phân vân','Lo về lợi suất, thanh khoản, nguồn cung, lãi suất.'],['1C · Trả lời xã giao','"Ok em", sticker.'],['1D · Để sau','Chờ vốn, chờ thị trường.']]},
+'1A':{e:'Trường hợp 1',h:'1A · Khách hỏi sâu: gửi số, hẹn gặp',g:'Gặp hoặc gọi video trong 48 giờ, có bảng tính cho căn cụ thể.',
+ s:['Trả lời đúng câu hỏi bằng con số.','Gửi bảng tính 2 phương án cho 2 – 3 căn, so sánh giá/m², view, tầng.','Gọi trong 30 phút để giải thích bảng tính.','Hẹn gặp hoặc gọi video trong 48 giờ.'],
+ m:[['1A · Trả lời câu hỏi giá','Dạ căn [mã căn] giá [giá], đã gồm full nội thất. Theo chính sách The Harbour, vốn để nhận nhà khoảng [số tiền]. Em gửi kèm 2 căn so sánh [bảng].\n\nAnh/chị muốn em đi sâu vào căn nào trước, để mình rà bảng tính chi tiết trong 15 phút ạ?']]},
+'1B':{e:'Trường hợp 1',h:'1B · Khách còn phân vân',g:'Hiểu và gỡ được lo ngại chính bằng bằng chứng.',
+ s:['Công nhận lo ngại là hợp lý.','Hỏi một câu mở để hiểu gốc.','Trả lời bằng tài liệu, số liệu có nguồn, không bằng lời hứa.'],
+ m:[['Hỏi gốc lo ngại','Dạ em hiểu, với một khoản đầu tư thì thận trọng là đúng ạ. Anh/chị chia sẻ thêm giúp em: điều gì trong bài toán làm anh/chị chưa thật sự yên tâm ạ?']],
+ q:[['"Lợi suất cho thuê thấp"','Hỏi khách đang so với kênh nào. Đưa số liệu giá thuê khu trung tâm có nguồn. Nhấn vào chi phí hoàn thiện tiết kiệm được và chính sách trả chậm giúp giảm vốn bỏ ra.'],['"Khó bán lại"','Nêu sở hữu lâu dài, pháp lý đầy đủ, vị trí trung tâm. Hỏi khách định giữ bao lâu.'],['"Nguồn cung căn hộ nhiều"','Hỏi khách đang so với dự án nào. So sánh vị trí, nội thất, tiến độ (đã cất nóc).'],['"Lãi suất vay cao"','Giới thiệu hỗ trợ lãi suất 0% (The Sea) hoặc trả chậm 28 tháng (The Harbour).'],['"Sợ chậm tiến độ"','Đã cất nóc, mốc bàn giao dự kiến 12/2026 và 05/2027. Mời xem công trường.']],
+ t:['Không cam kết lợi nhuận hay giá thuê.']},
+'1C':{e:'Trường hợp 1',h:'1C · Khách trả lời xã giao',g:'Khách nói thêm một câu về mục tiêu của mình.',
+ s:['Đáp lại nhẹ nhàng.','Đưa hai lựa chọn để khách chọn và nói lý do.'],
+ m:[['1C · Chọn giữa hai hướng','Dạ không có gì ạ. Em hỏi nhanh một câu để gửi đúng thông tin: anh/chị nghiêng về cho thuê dài hạn cho người đi làm, hay cho thuê ngắn ngày cho khách du lịch ạ? Mỗi hướng em sẽ gợi ý một loại căn khác.'],
+  ['Biến thể: 1PN hay 2PN','Em có hai căn ở hai mức vốn khác nhau [ảnh 1PN] [ảnh 2PN]. Anh/chị thấy căn nào dễ cho thuê hơn ở Quy Nhơn ạ?']]},
+'1D':{e:'Trường hợp 1',h:'1D · Khách chờ vốn hoặc chờ thị trường',g:'Biết tín hiệu khách đang chờ, giữ quan hệ.',
+ s:['Cảm ơn, không thuyết phục ngay.','Hỏi khách đang chờ tín hiệu gì.','Xin phép cập nhật, nhịp 2 tuần một tin. Gọi lại đúng mốc.'],
+ m:[['1D · Hỏi tín hiệu','Dạ em hiểu ạ. Để em gửi thông tin đúng lúc, anh/chị đang chờ tín hiệu gì để quyết định: thời điểm có vốn, chính sách mới, hay diễn biến thị trường ạ?'],
+  ['Khi đến mốc','Anh/chị [Tên] ơi, hôm trước anh/chị có nói sẽ xem lại vào khoảng [mốc]. Kế hoạch vốn của anh/chị giờ thế nào rồi ạ?']]},
+
+th2:{e:'Giai đoạn 3',h:'Trường hợp 2: đọc nhưng không trả lời',g:'Làm cho việc trả lời dễ hơn. Với nhà đầu tư, một con số ngắn gọn thường hiệu quả hơn tin dài.',
+ t:['Bấm từng mốc để xem việc cụ thể.']},
+'th2-1':{e:'Trường hợp 2 · 1 tin',h:'Gọi Zalo trong 30 phút',g:'Gọi đúng lúc khách đang cầm điện thoại.',
+ m:[['Câu mở đầu','Dạ em [Tên] bên Simona Heights. Em thấy anh/chị vừa xem bảng tính, em gọi 2 phút để giải thích nhanh chỗ nào anh/chị thấy chưa rõ ạ.']]},
+'th2-2':{e:'Trường hợp 2 · 2 tin',h:'Đổi sang tin thoại hoặc ảnh tóm tắt',g:'Tạo cảm giác gần gũi, dễ tiếp nhận.',
+ m:[['2A · Tin nhắn thoại (nói)','Anh/chị [Tên] ơi, em [Tên] đây ạ. Em tóm tắt nhanh: căn [mã căn], vốn để nhận nhà khoảng [số tiền], phần còn lại trả trong 28 tháng, nhận nhà là cho thuê được ngay vì đã có nội thất. Anh/chị thấy phần nào cần em làm rõ thêm thì nhắn em nhé.'],
+  ['2B · Ảnh tóm tắt 3 dòng','[Ảnh thẻ tóm tắt: Vốn nhận nhà · Trả hàng tháng · Mốc bàn giao] Em gói bài toán vào một tấm ảnh để anh/chị xem nhanh. Con số nào anh/chị muốn em tính lại theo cách khác ạ?']]},
+'th2-3':{e:'Trường hợp 2 · 3 tin',h:'Tin giảm áp lực, giãn nhịp',g:'Gỡ cảm giác bị ép. Giãn còn 4 – 5 ngày một tin.',
+ m:[['2C · Giảm áp lực','Em biết anh/chị đang cân nhắc nhiều kênh, nên anh/chị không cần trả lời ngay đâu ạ. Khi nào cần tính lại bảng số theo vốn mới, anh/chị chỉ cần nhắn em một chữ "?" là em gửi liền.'],
+  ['2D · Nhờ cho ý kiến','Anh/chị [Tên] ơi, em đang làm tài liệu cho nhà đầu tư và muốn hỏi người có kinh nghiệm: theo anh/chị, khi mua căn hộ để cho thuê, điều gì quan trọng nhất mà người mới hay bỏ qua ạ?']]},
+'th2-5':{e:'Trường hợp 2 · 5 tin',h:'Gọi số thường, rồi nuôi dưỡng',g:'Thử kênh gọi điện; không được thì 2 tuần một tin.',
+ m:[['2E · Gợi tò mò (khi có tin thật)','Em vừa có thông tin về [chính sách mới / căn mới mở] có thể làm bài toán của anh/chị thay đổi. Anh/chị tiện nghe 2 phút lúc nào ạ?']]},
+
+th3:{e:'Giai đoạn 3',h:'Trường hợp 3: khách không tương tác',g:'Kiểm tra tin có tới được tay khách, rồi đổi kênh.',
+ s:['Khách đã đồng ý kết bạn chưa?','Tin hiện "Đã nhận" hay chỉ "Đã gửi"?','Số có đổ chuông không?','Có người giới thiệu thì nhờ nhắc khách.']},
+'th3-3':{e:'Trường hợp 3 · Ngày 3',h:'Gửi lại lời mời kết bạn',g:'Vào danh sách bạn bè Zalo.',
+ m:[['Lời nhắn kèm lời mời','Em chào anh/chị [Tên], em [Tên] bên Simona Heights Quy Nhơn. Em gửi lại lời kết bạn để chia sẻ bảng tính đầu tư căn hộ anh/chị đã quan tâm ạ.']]},
+'th3-4':{e:'Trường hợp 3 · Ngày 4',h:'SMS giới thiệu',g:'Khách biết mình là ai.',
+ m:[['3A · SMS','Chao anh/chi [Ten], em la [Ten] du an Simona Heights Quy Nhon. Em co bang tinh dau tu can ho ven bien muon gui anh/chi. Anh/chi tien nghe may luc nao a? [SDT]']]},
+'th3-7':{e:'Trường hợp 3 · Ngày 7',h:'Gọi cuối tuần',g:'Nói chuyện được lần đầu.',
+ m:[['Câu mở đầu','Dạ em chào anh/chị [Tên], em là [Tên] bên Simona Heights Quy Nhơn. Em có một phương án đầu tư căn hộ ven biển muốn chia sẻ trong 5 phút, anh/chị tiện nghe không ạ?']]},
+'th3-10':{e:'Trường hợp 3 · Ngày 10',h:'Tin một hình ảnh có con số',g:'Khách mở tin vì thấy con số đáng chú ý.',
+ s:['Thiết kế 1 ảnh đơn giản: ảnh view biển kèm 2 – 3 con số lớn (vốn nhận nhà, trả hàng tháng, mốc bàn giao).','Gửi ảnh trước, câu chữ sau, tối đa 2 câu.','Gửi vào 19:30 – 21:00.'],
+ m:[['3B · Tin hình ảnh','[Ảnh: view biển + "Vốn nhận nhà từ [số tiền] · Trả chậm 28 tháng · Full nội thất"] Em tóm tắt bài toán căn hộ cho thuê ở Simona Heights trong một ảnh ạ. Anh/chị thấy con số nào đáng chú ý nhất ạ?']]},
+'th3-14':{e:'Trường hợp 3 · Ngày 14',h:'Gọi tối hoặc gọi Zalo',g:'Nghe máy.',
+ m:[['Tin sau cuộc gọi nhỡ','Em vừa gọi anh/chị mà chưa gặp được ạ. Không gấp đâu ạ, khi nào tiện anh/chị nhắn em giờ rảnh nhé.']]},
+'th3-21':{e:'Trường hợp 3 · Ngày 21',h:'Tin cập nhật',g:'Khách mở tin vì có thông tin mới.',
+ m:[['Tin cập nhật','Em cập nhật nhanh: [tiến độ / chính sách mới]. Anh/chị đang ưu tiên tiêu chí nào nhất khi chọn kênh đầu tư lúc này ạ?']]},
+'th3-30':{e:'Trường hợp 3 · Ngày 30',h:'Tin khép lại',g:'Khép lại lịch sự.',
+ m:[['3C · Tin khép lại','Anh/chị [Tên] ơi, em đã thử liên hệ vài lần nhưng chưa gặp được. Em xin phép dừng làm phiền ạ. Khi nào anh/chị cần bảng tính đầu tư căn hộ ven biển Quy Nhơn, em vẫn ở đây: [SĐT]. Chúc anh/chị một tuần nhiều thuận lợi ạ.']]},
+
+xemnha:{e:'Kết thúc',h:'Khách gặp và xem dự án',g:'Buổi gặp có đủ người quyết định, có bảng tính in sẵn, và có đề xuất giữ chỗ.',
+ s:['Đưa 2 lựa chọn thời gian cụ thể.','Hỏi có ai cùng góp vốn để mời cùng đi.','Chuẩn bị bảng tính in sẵn cho 2 – 3 căn, 2 phương án thanh toán.','Nhắc lịch trước 1 ngày và trước 2 giờ.','Sau buổi gặp: nhắn tóm tắt trong ngày.'],
+ m:[['Z6 · Nhắc lịch','Em nhắc anh/chị lịch hẹn [giờ, ngày] tại [địa chỉ]. Em đã chuẩn bị bảng tính cho căn [mã căn]. Số em: [SĐT] ạ.'],
+  ['Sau buổi gặp','Em cảm ơn anh/chị đã dành thời gian hôm nay. Em gửi lại bảng tính đã rà cùng nhau [ảnh]. Sau buổi xem, căn nào anh/chị thấy bài toán hợp lý nhất ạ?']]},
+nuoiduong:{e:'Kết thúc',h:'Hết 30 ngày chưa quyết: nuôi dưỡng',g:'Giữ liên lạc bằng thông tin có giá trị cho nhà đầu tư.',
+ s:['Tháng 1 – 3: 1 tin mỗi 2 tuần. Từ tháng 4: 1 tin mỗi tháng.','Nội dung: tiến độ, chính sách mới, mốc bàn giao, tin hạ tầng khu vực có nguồn.','Khách phản hồi: gọi trong 30 phút.','Dừng ngay khi khách yêu cầu.'],
+ m:[['Z7 · Tin nuôi dưỡng','Em cập nhật anh/chị: [tin tiến độ / chính sách / hạ tầng]. Kế hoạch phân bổ vốn của anh/chị dạo này có gì thay đổi không ạ?']]},
+dung:{e:'Kết thúc',h:'Khách yêu cầu dừng',g:'Tôn trọng yêu cầu, để lại ấn tượng tốt.',
+ s:['Xin lỗi, cảm ơn.','Ghi lý do, đánh dấu "Dừng".','Không liên hệ lại.'],
+ m:[['Tin phản hồi','Dạ em xin lỗi nếu đã làm phiền anh/chị. Em sẽ không liên hệ nữa ạ. Chúc anh/chị nhiều thành công.']]}
+};
+
+
+D.rest = {e:'Lộ trình · Ngày không chủ động liên hệ',h:'Ngày không chủ động liên hệ',
+ g:'Cho khách khoảng nghỉ để không thấy bị làm phiền, nhưng vẫn sẵn sàng phản hồi ngay khi khách có tín hiệu.',
+ s:['Khách nhắn tin: trả lời trong 15 phút, xử lý theo Trường hợp 1.','Thấy khách vừa "Đã xem" tin trước: gọi Zalo trong 30 phút.','Chuẩn bị nội dung cho lần liên hệ kế tiếp (xem dòng gợi ý dưới mỗi ngày).','Khách đang ở Trường hợp 2 hoặc 3: làm theo lịch riêng của trường hợp đó.','Cập nhật bảng theo dõi khách: lần liên hệ gần nhất, nhóm, bước tiếp theo.'],
+ t:['Không gửi tin "hỏi thăm" chỉ để giữ liên lạc. Mỗi tin gửi đi phải có thông tin mới.']};
+
+const drawer = document.getElementById('drawer');
+const scrim = document.getElementById('scrim');
+const body = document.getElementById('dr-body');
+let opener = null;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = s => esc(s).replace(/\[([^\]]+)\]/g, '<span class="ph">[$1]</span>');
+
+function render(k) {
+  const d = D[k];
+  if (!d) return;
+  document.getElementById('dr-eyebrow').textContent = d.e || '';
+  document.getElementById('dr-title').textContent = d.h;
+  let html = '';
+  if (d.g) html += `<div class="dr-sec"><p class="dr-h">Mục tiêu</p><p class="dr-goal">${fmt(d.g)}</p></div>`;
+  if (d.s) html += `<div class="dr-sec"><p class="dr-h">Cách làm</p><ol class="dr-ol">${d.s.map(x => `<li>${fmt(x)}</li>`).join('')}</ol></div>`;
+  if (d.m) html += `<div class="dr-sec"><p class="dr-h">Mẫu câu</p><div class="grid gap-3">${d.m.map((x, i) =>
+    `<div class="msg"><div class="msg-head"><span class="msg-label">${esc(x[0])}</span><button type="button" class="copy" data-copy="${i}">Sao chép</button></div><div class="msg-body" id="msg-${i}">${fmt(x[1])}</div></div>`).join('')}</div></div>`;
+  if (d.q) html += `<div class="dr-sec"><p class="dr-h">Theo từng tình huống</p><dl class="qa">${d.q.map(x => `<div><dt>${fmt(x[0])}</dt><dd>${fmt(x[1])}</dd></div>`).join('')}</dl></div>`;
+  if (d.t) html += `<div class="dr-sec"><p class="dr-h">Lưu ý</p><ul class="dr-tips">${d.t.map(x => `<li>${fmt(x)}</li>`).join('')}</ul></div>`;
+  if (d.n && D[d.n]) html += `<div class="dr-sec"><button type="button" class="w-full rounded-lg border-[1.5px] border-accent px-3 py-2.5 text-left text-sm font-semibold text-accent hover:bg-accentsoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" data-next="${esc(d.n)}">Bước tiếp theo: ${esc(D[d.n].h)} ›</button></div>`;
+  body.innerHTML = html;
+  body.scrollTop = 0;
+  body.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', () => copyMsg(btn, d.m[+btn.dataset.copy][1])));
+  const nx = body.querySelector('[data-next]');
+  if (nx) nx.addEventListener('click', () => { const t = document.querySelector(`[data-k="${nx.dataset.next}"]`); setActive(t); render(nx.dataset.next); });
+}
+
+function copyMsg(btn, text) {
+  const done = () => { btn.textContent = 'Đã chép'; setTimeout(() => { btn.textContent = 'Sao chép'; }, 1500); };
+  const fallback = () => {
+    const el = btn.closest('.msg').querySelector('.msg-body');
+    const r = document.createRange(); r.selectNodeContents(el);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    btn.textContent = 'Đã chọn, nhấn Ctrl+C';
+    setTimeout(() => { btn.textContent = 'Sao chép'; }, 2500);
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  } catch (e) { fallback(); }
+}
+
+function setActive(el) {
+  document.querySelectorAll('[data-k].is-active').forEach(x => x.classList.remove('is-active'));
+  if (el) el.classList.add('is-active');
+}
+
+function open(k, el) {
+  opener = el;
+  setActive(el);
+  render(k);
+  scrim.hidden = false;
+  drawer.classList.add('open');
+  document.getElementById('dr-close').focus({ preventScroll: true });
+}
+function close() {
+  drawer.classList.remove('open');
+  scrim.hidden = true;
+  setActive(null);
+  if (opener) opener.focus({ preventScroll: true });
+}
+
+document.querySelectorAll('[data-k]').forEach(el => {
+  el.setAttribute('tabindex', '0');
+  el.setAttribute('role', 'button');
+});
+document.querySelector('main').addEventListener('click', e => {
+  if (e.target.closest('a')) return;
+  const el = e.target.closest('[data-k]');
+  if (el) open(el.dataset.k, el);
+});
+document.querySelector('main').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target.closest('[data-k]');
+  if (el && el === e.target) { e.preventDefault(); open(el.dataset.k, el); }
+});
+document.getElementById('dr-close').addEventListener('click', close);
+scrim.addEventListener('click', close);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) close(); });
+</script>
+
+</body></html>

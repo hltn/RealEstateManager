@@ -46,6 +46,7 @@ const buildService = (before: { careTeam: any[]; __v: number }) => {
     { dispatch } as never,
     { consume: jest.fn().mockResolvedValue(undefined) } as never,
     {} as never,
+    {} as never,
   );
   return { service, dispatch };
 };

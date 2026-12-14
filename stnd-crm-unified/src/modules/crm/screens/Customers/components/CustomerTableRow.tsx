@@ -14,6 +14,7 @@ import { formatProjectSummary } from '@crm/lib/customerAdapters';
 import { formatVnDate, formatVnDateTime, formatVnRelative } from '@crm/lib/dateTime';
 import { CHECKBOX_CLASS, PROJECT_CHIP_CLASS } from '@crm/lib/uiClasses';
 import { useCrmActions } from '@crm/store';
+import { WatchBadge } from './WatchBadge';
 
 interface CustomerTableRowProps {
   customer: CustomerListItem;
@@ -51,7 +52,10 @@ export const CustomerTableRow = ({ customer, isSelected, onToggleSelect, showPri
           {customer.phoneMasked ? <span className="tabular-nums">{customer.phoneMasked}</span> : !customer.customerCode && <span>Chưa có SĐT</span>}
           <CustomerCodeBadge code={customer.customerCode} isCopyable isCompact />
         </p>
-        <div className="pt-1.5 2xl:hidden">{projectSummary && <span className={PROJECT_CHIP_CLASS}>{projectSummary}</span>}</div>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+          {projectSummary && <span className={`${PROJECT_CHIP_CLASS} 2xl:hidden`}>{projectSummary}</span>}
+          <WatchBadge agentCare={customer.agentCare} />
+        </div>
       </td>
       <td className="px-4 py-4">
         <CustomerStatusChip status={customer.status} />

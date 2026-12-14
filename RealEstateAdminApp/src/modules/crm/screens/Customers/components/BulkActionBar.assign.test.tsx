@@ -14,6 +14,9 @@ const useCareTeamInvitees = vi.fn();
 const actor = { current: { userId: 'admin', role: 'ADMIN' as 'ADMIN' | 'MANAGER' | 'STAFF', teamId: null as string | null, managedTeamIds: [] as string[] } };
 const emptyCatalogs: CrmCatalogs = { statuses: [], leadSources: [], areas: [], projects: [], tags: [], contactResults: [] };
 
+// Luồng workflow hàng loạt cần QueryClient; test này không chạm tới nó (đã có test riêng ở BulkActionBar.workflow.test.tsx).
+vi.mock('./BulkWorkflowFlow', () => ({ BulkWorkflowFlow: () => null }));
+
 vi.mock('@crm/api', async () => {
   const real = await vi.importActual<typeof import('@crm/api')>('@crm/api');
   return {

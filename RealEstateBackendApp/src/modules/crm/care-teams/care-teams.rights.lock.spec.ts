@@ -55,6 +55,7 @@ const build = (customer = buildCustomer()) => {
     { dispatch } as never,
     { consume: jest.fn().mockResolvedValue(undefined) } as never,
     buildUserDirectory().ownerTeam,
+    {} as never,
   );
   return { service, customer, updates, audit, dispatch };
 };
@@ -200,6 +201,7 @@ describe('CareTeamService.addMembers: mời thành viên (FR-31 a, c, e; ô A12)
       { dispatch: jest.fn().mockResolvedValue(undefined) } as never,
       { consume: jest.fn().mockResolvedValue(undefined) } as never,
       buildUserDirectory({ deletedTeamIds: [TEAM_A] }).ownerTeam,
+      {} as never,
     );
     await expect(
       service.addMembers(jwtOf('MANAGER_OWNER'), String(customer._id), {

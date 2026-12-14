@@ -24,4 +24,9 @@ describe('resolveNotificationPath: thông báo còn dùng vẫn điều hướng
     expect(resolveNotificationPath({ deepLink: '/crm/customers/CUST-009', customerId: 'CUST-009' })).toBe('/crm/customers/CUST-009');
     expect(resolveNotificationPath({ type: 'SECURITY_ALERT', deepLink: '/crm/audit-logs' })).toBeNull();
   });
+
+  it('AGENT_APPOINTMENT_CREATED: có nhãn riêng và giữ deepLink tới nút MEETING (kèm node, version)', () => {
+    expect(getNotificationTypeLabel('AGENT_APPOINTMENT_CREATED')).toBe('Agent tạo lịch hẹn');
+    expect(resolveNotificationPath({ type: 'AGENT_APPOINTMENT_CREATED', deepLink: '/crm/customers/CUST-020/workflow?node=G2&version=2', customerId: 'CUST-020', appointmentId: 'APT-1' })).toBe('/crm/customers/CUST-020/workflow?node=G2&version=2');
+  });
 });

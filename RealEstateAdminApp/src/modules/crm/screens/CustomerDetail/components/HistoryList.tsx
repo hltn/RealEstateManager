@@ -67,6 +67,10 @@ const HistoryEntryList = ({ entries }: HistoryEntryListProps) =>
                 {formatVnDateTime(entry.createdAt)}
               </time>
               {entry.source === 'IMPORT' && <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.gray}`}>Nhập file</span>}
+              {/* Thao tác do agent AI làm bằng token của người này: tên token cho biết "AI nào" đã làm (bản ghi AI cũ chưa có tên thì chỉ hiện "qua AI"). */}
+              {entry.source === 'AI' && (
+                <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.brand}`}>{entry.agentCredentialName ? `qua AI: ${entry.agentCredentialName}` : 'qua AI'}</span>
+              )}
               {isAutoByProgress && <span className={`${CHIP_SMALL_CLASS} ${CHIP_TONE_CLASS.gray}`}>Tự động theo tiến độ</span>}
             </div>
             {changes.length > 0 && (

@@ -1,5 +1,30 @@
 import { ErrorCode } from '../../../common/exceptions/error-codes';
-import { normalizeOptionalPhoneOrThrow } from './customer.errors';
+import { CreatedVia } from './customer.constants';
+import {
+  normalizeOptionalPhoneOrThrow,
+  resolveClientSource,
+} from './customer.errors';
+
+describe('resolveClientSource', () => {
+  it.each([
+    ['mobile', CreatedVia.MOBILE, 'MOBILE'],
+    ['MOBILE', CreatedVia.MOBILE, 'MOBILE'],
+    // AI tính createdVia = WEB (không thêm giá trị CreatedVia mới), chỉ audit mang nguồn AI.
+    ['ai', CreatedVia.WEB, 'AI'],
+    ['AI', CreatedVia.WEB, 'AI'],
+    ['web', CreatedVia.WEB, 'WEB'],
+    [undefined, CreatedVia.WEB, 'WEB'],
+    ['gì-đó-lạ', CreatedVia.WEB, 'WEB'],
+  ])(
+    'X-Client-Type %s => createdVia %s, auditSource %s',
+    (input, via, source) => {
+      expect(resolveClientSource(input)).toEqual({
+        createdVia: via,
+        auditSource: source,
+      });
+    },
+  );
+});
 
 describe('normalizeOptionalPhoneOrThrow (FR-01)', () => {
   it.each([

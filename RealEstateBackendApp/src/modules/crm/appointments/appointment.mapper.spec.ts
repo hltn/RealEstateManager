@@ -239,3 +239,38 @@ describe('toAppointmentResponse: canEdit và canDelete (FR-32) cùng hàm với 
     },
   );
 });
+
+describe('toAppointmentResponse: aiSource', () => {
+  const workflowId = new Types.ObjectId();
+  const build = (extra: Record<string, unknown>) =>
+    toAppointmentResponse(
+      { ...row, ...extra },
+      customer({}),
+      maps,
+      actor,
+      noProjects,
+    );
+
+  it('lịch cũ/lịch nhân viên tạo (thiếu hoặc null): aiSource là null', () => {
+    expect(build({}).aiSource).toBeNull();
+    expect(build({ aiSource: null }).aiSource).toBeNull();
+  });
+
+  it('lịch do agent tạo: trả tên token, workflow, version, nút; không lộ credentialId', () => {
+    const response = build({
+      aiSource: {
+        credentialId: new Types.ObjectId(),
+        tokenName: 'Dify chăm sóc',
+        workflowId,
+        version: 2,
+        nodeCode: 'N07',
+      },
+    });
+    expect(response.aiSource).toEqual({
+      tokenName: 'Dify chăm sóc',
+      workflowId: String(workflowId),
+      version: 2,
+      nodeCode: 'N07',
+    });
+  });
+});

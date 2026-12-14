@@ -11,6 +11,9 @@ import { toResult } from './http/crmHttp';
 import { toApiError } from './http/crmErrors';
 import * as customerApi from './http/customerApi';
 import * as scheduling from './http/schedulingApi';
+import * as workflowApi from './http/workflowApi';
+import { toBulkAgentCareReport } from './http/workflowMappers';
+import type { BulkAgentCareReport, SetAgentCareInput } from '@crm/workflows/types';
 import type {
   ApiResult,
   BulkOperation,
@@ -114,6 +117,20 @@ export const createHttpCrmApi = ({ invalidate, getPersonaFields }: HttpCrmApiDep
 
     // --- Hàng loạt, thẻ ----------------------------------------------------------------------------------------------
     bulkOperation: (operation: BulkOperation): Promise<ApiResult<BulkResult>> => write(() => care.postBulkOperation(operation)),
+    // --- Workflow chăm sóc (W9/W10) -------------------------------------------------------------------------------------
+    uploadWorkflow: (file: File) => write(() => workflowApi.postWorkflow(file)),
+    uploadWorkflowVersion: (workflowId: string, file: File) => write(() => workflowApi.postWorkflowVersion(workflowId, file)),
+    publishWorkflow: (workflowId: string) => write(() => workflowApi.postWorkflowPublish(workflowId)),
+    archiveWorkflow: (workflowId: string) => write(() => workflowApi.postWorkflowArchive(workflowId)),
+    /** Bật/tắt theo dõi, chọn workflow, tự gửi trên MỘT khách (chỉ phụ trách chính). */
+    setCustomerAgentCare: (customerId: string, input: SetAgentCareInput) => write(() => workflowApi.putAgentCare(customerId, input)),
+    switchCustomerWorkflowVersion: (customerId: string, version?: number) => write(() => workflowApi.postSwitchWorkflowVersion(customerId, version)),
+    /** Hàng loạt: từng khách không làm được vào `skipped` kèm mã lý do (không phải lỗi cả lô). */
+    bulkAssignWorkflow: (customerIds: string[], workflowId: string): Promise<ApiResult<BulkAgentCareReport>> =>
+      write(async () => toBulkAgentCareReport(await care.postBulkOperation({ type: 'ASSIGN_WORKFLOW', customerIds, workflowId }))),
+    bulkSetAgentCare: (customerIds: string[], input: { enabled: boolean }): Promise<ApiResult<BulkAgentCareReport>> =>
+      write(async () => toBulkAgentCareReport(await care.postBulkOperation({ type: 'SET_AGENT_CARE', customerIds, enabled: input.enabled }))),
+
     createTag: (body: { name: string; category: string }) => write(() => admin.createTag(body), { shouldIncludeCatalogs: true }),
     // Sửa/gộp/xóa thẻ đổi cả danh mục `tags` (bộ lọc, gắn hàng loạt, form chân dung) lẫn thẻ gắn trên khách -> làm mới cả danh mục và dữ liệu.
     updateTag: (id: string, body: admin.TagPatchBody) => write(() => admin.patchTag(id, body), { shouldIncludeCatalogs: true }),

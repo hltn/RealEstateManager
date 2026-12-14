@@ -72,6 +72,14 @@ export class User extends Document {
   @Prop({ type: [Types.ObjectId], ref: 'Team', default: [] })
   teamIds: Types.ObjectId[];
 
+  /**
+   * Cho phép AI tự chăm MỌI khách đang watch của người này (workflow CSKH, tài liệu 03 mục 3.1). Thêm sau nên tài khoản
+   * cũ không có trường (đọc ra `undefined`, coi là `false`). Hiện chỉ lưu: chế độ hiệu lực luôn là NOTIFY cho tới khi
+   * có kênh gửi thật (`isAutoCareAvailable()`, W5).
+   */
+  @Prop({ type: Boolean, default: false })
+  agentAutoCare: boolean;
+
   @Prop({ type: Date, default: null })
   lastLoginAt: Date | null;
 

@@ -17,13 +17,15 @@ const fillTemplate = (template: string, vars: Record<string, string>): string =>
   template.replace(/\{([^{}]*)\}/g, (_m, name: string) => vars[name] ?? '');
 
 describe('push-catalog', () => {
-  describe('danh sách đóng 4 loại (FR-43)', () => {
-    it('FR-43: đúng 4 loại theo thứ tự của Plan', () => {
+  describe('danh sách đóng 6 loại (FR-43)', () => {
+    it('FR-43: đúng 6 loại theo thứ tự của Plan (4 loại của Plan + WORKFLOW_NOTICE của W7 + AGENT_APPOINTMENT_CREATED của W7b)', () => {
       expect(PUSH_CATALOG.map((e) => e.type)).toEqual([
         NotificationType.CUSTOMER_ASSIGNED,
         NotificationType.CARE_LOG_ADDED,
         NotificationType.APPOINTMENT_DUE,
         NotificationType.CUSTOMER_STATUS_AUTO_CHANGED,
+        NotificationType.WORKFLOW_NOTICE,
+        NotificationType.AGENT_APPOINTMENT_CREATED,
       ]);
     });
 
@@ -77,6 +79,8 @@ describe('push-catalog', () => {
         NotificationType.CUSTOMER_ASSIGNED,
         NotificationType.CARE_LOG_ADDED,
         NotificationType.CUSTOMER_STATUS_AUTO_CHANGED,
+        NotificationType.WORKFLOW_NOTICE,
+        NotificationType.AGENT_APPOINTMENT_CREATED,
       ]) {
         expect(pick(t)).toMatchObject({ urgency: 'normal', ttlSeconds: 86400 });
       }
@@ -110,17 +114,39 @@ describe('push-catalog', () => {
         bodyTemplate:
           'Khách {customerName} đã chuyển sang "{newStatusLabel}" theo tiến độ.',
       });
+      // W7: không có biến nào mang nội dung tin; nội dung cần nhắn chỉ nằm ở hộp thông báo.
+      expect(
+        getPushCatalogEntry(NotificationType.WORKFLOW_NOTICE),
+      ).toMatchObject({
+        titleTemplate: 'Đến lượt chăm khách theo workflow',
+        bodyTemplate: 'Nhắn khách {customerName} {noticeTimeLabel}.',
+        allowedVars: ['customerName', 'noticeTimeLabel'],
+      });
+      // W7b: chỉ dùng biến sẵn có của lịch hẹn, không có nội dung tự do nào của AI.
+      expect(
+        getPushCatalogEntry(NotificationType.AGENT_APPOINTMENT_CREATED),
+      ).toMatchObject({
+        titleTemplate: 'Agent vừa tạo lịch hẹn',
+        bodyTemplate:
+          'Agent đã đặt lịch {appointmentTypeLabel} với khách {customerName} lúc {appointmentTimeLabel}.',
+        allowedVars: [
+          'appointmentTypeLabel',
+          'customerName',
+          'appointmentTimeLabel',
+        ],
+      });
     });
   });
 
   describe('biến cho phép (FR-06)', () => {
-    it('FR-06: danh sách biến đóng đúng 5 tên của Plan', () => {
+    it('FR-06: danh sách biến đóng đúng 6 tên (5 của Plan + noticeTimeLabel của W7)', () => {
       expect([...PUSH_ALLOWED_VARS]).toEqual([
         'customerName',
         'actorName',
         'appointmentTypeLabel',
         'appointmentTimeLabel',
         'newStatusLabel',
+        'noticeTimeLabel',
       ]);
     });
 
@@ -155,6 +181,7 @@ describe('push-catalog', () => {
       appointmentTypeLabel: 'Xem nhà',
       appointmentTimeLabel: '09:30 05/11',
       newStatusLabel: 'Khách net',
+      noticeTimeLabel: 'lúc 09:00 ngày 12/12',
     };
 
     it('FR-06: mẫu đã điền dữ liệu sạch không bị bộ che PII thay đổi', () => {
@@ -176,7 +203,7 @@ describe('push-catalog', () => {
       }
     });
 
-    it('FR-06: dữ liệu bẫy (SĐT, email, 12 số) trong tên khách bị bộ che PII phát hiện ở cả 4 mẫu', () => {
+    it('FR-06: dữ liệu bẫy (SĐT, email, 12 số) trong tên khách bị bộ che PII phát hiện ở cả 6 mẫu', () => {
       for (const bad of ['Lan 0912345678', 'a.b@mail.com', '012345678901']) {
         for (const entry of PUSH_CATALOG) {
           const out = fillTemplate(entry.bodyTemplate, {
@@ -247,11 +274,13 @@ describe('push-catalog', () => {
       ).toBe(false);
     });
 
-    it('FR-43: 3 loại còn lại luôn có push', () => {
+    it('FR-43: các loại còn lại luôn có push', () => {
       for (const t of [
         NotificationType.CARE_LOG_ADDED,
         NotificationType.APPOINTMENT_DUE,
         NotificationType.CUSTOMER_STATUS_AUTO_CHANGED,
+        NotificationType.WORKFLOW_NOTICE,
+        NotificationType.AGENT_APPOINTMENT_CREATED,
       ]) {
         expect(shouldSendPush(t)).toBe(true);
         expect(shouldSendPush(t, { careRole: 'PRIMARY' })).toBe(true);

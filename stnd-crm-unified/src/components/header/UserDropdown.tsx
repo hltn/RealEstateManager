@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { useAuth } from "../../hooks/useAuth";
-import { rolesOf } from "../../utils/userRoles";
+import { Link } from "react-router-dom";
+import { hasCrmRole, rolesOf } from "../../utils/userRoles";
+import { ACCOUNT_AI_TOKENS_PATH, ACCOUNT_WORKFLOWS_PATH } from "@crm/workflows/links";
 import { logout } from "../../api/auth.api";
 import toast from "react-hot-toast";
 import MockAccountSwitcher, { resetPrototypeData } from "./MockAccountSwitcher";
@@ -88,6 +90,26 @@ export default function UserDropdown() {
             Vai trò: <span className="font-medium text-gray-700 dark:text-gray-300" data-testid="user-menu-roles">{roleLabel}</span>
           </li>
         </ul>
+        {/* Cài đặt cá nhân của vai trò CRM: workflow chăm sóc và token AI (EDITOR thuần không có) */}
+        {hasCrmRole(user ?? {}) && (
+          <ul className="flex flex-col gap-1 py-3 border-b border-gray-200 dark:border-gray-800">
+            {[
+              { to: ACCOUNT_WORKFLOWS_PATH, label: "Cài đặt workflow", testId: "user-menu-workflows" },
+              { to: ACCOUNT_AI_TOKENS_PATH, label: "Token AI", testId: "user-menu-ai-tokens" },
+            ].map((item) => (
+              <li key={item.to}>
+                <Link
+                  to={item.to}
+                  onClick={closeDropdown}
+                  data-testid={item.testId}
+                  className="flex items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         {/* [Prototype] Đổi tài khoản mẫu để duyệt giao diện theo vai trò */}
         <MockAccountSwitcher
           onDone={closeDropdown}

@@ -1,6 +1,6 @@
 /**
  * Bộ lọc nâng cao danh sách khách (X3): tình trạng, nguồn, dự án (tìm không dấu), khu vực, người phụ trách
- * (bất kỳ ai trong nhóm) / phụ trách chính, tiến độ, ngày cập nhật, nghề nghiệp, thẻ.
+ * (bất kỳ ai trong nhóm) / phụ trách chính, tiến độ, ngày cập nhật, nghề nghiệp, thẻ, theo dõi bằng workflow (Tất cả/Đang watch/Không watch).
  * - Web: vỏ `components/ui/modal` của Admin; App: `BottomSheet`.
  * Bản nháp giữ cục bộ; chỉ ghi vào store khi bấm "Áp dụng" hoặc "Thiết lập lại".
  */
@@ -69,6 +69,30 @@ const ChipGroup = <T extends string | number>({ title, options, selected, onTogg
   </section>
 );
 
+/** Lọc theo chăm sóc bằng workflow: chọn một trong ba (Tất cả = không gửi tham số `agentCare`). */
+const WATCH_OPTIONS: { value: boolean | undefined; label: string }[] = [
+  { value: undefined, label: 'Tất cả' },
+  { value: true, label: 'Đang watch' },
+  { value: false, label: 'Không watch' },
+];
+
+const WatchFilter = ({ value, onChange }: { value: boolean | undefined; onChange: (value: boolean | undefined) => void }) => (
+  <section className="space-y-2.5">
+    <span className={CAPTION_CLASS}>Theo dõi bằng workflow</span>
+    <div role="group" aria-label="Theo dõi bằng workflow" className="flex flex-wrap gap-2">
+      {WATCH_OPTIONS.map((option) => {
+        const isSelected = option.value === value;
+        return (
+          <button key={option.label} type="button" aria-pressed={isSelected} onClick={() => onChange(option.value)} className={`${CHIP_BASE_CLASS} ${isSelected ? PILL_ACTIVE_CLASS : PILL_IDLE_CLASS}`}>
+            {isSelected && <Check size={14} aria-hidden="true" />}
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  </section>
+);
+
 export const AdvancedFilterModal = ({ filters, variant, onApply, onReset, onClose }: AdvancedFilterModalProps) => {
   const { catalogs } = useCatalogs();
   const staffOptions = useAssigneeFilterOptions();
@@ -88,7 +112,7 @@ export const AdvancedFilterModal = ({ filters, variant, onApply, onReset, onClos
     onClose();
   };
   const handleReset = () => {
-    setDraft({ ...draft, statusIds: [], sourceIds: [], projectIds: [], areaIds: [], assigneeIds: [], primaryAssigneeIds: [], progress: [], updatedFrom: '', updatedTo: '', occupation: '', tagIds: [] });
+    setDraft({ ...draft, statusIds: [], sourceIds: [], projectIds: [], areaIds: [], assigneeIds: [], primaryAssigneeIds: [], progress: [], updatedFrom: '', updatedTo: '', occupation: '', tagIds: [], agentCare: undefined });
     setProjectKeyword('');
     onReset();
   };
@@ -156,6 +180,7 @@ export const AdvancedFilterModal = ({ filters, variant, onApply, onReset, onClos
         selected={draft.tagIds}
         onToggle={(value) => toggle('tagIds', value)}
       />
+      <WatchFilter value={draft.agentCare} onChange={(agentCare) => setDraft((current) => ({ ...current, agentCare }))} />
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="space-y-1.5">

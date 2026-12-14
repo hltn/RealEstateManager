@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck } from 'lucide-react';
 import { Pagination } from '../../../../components/common/Pagination';
 import { useNotificationActions, useNotifications, type NotificationItem } from '@crm/api';
+import { hasWorkflowNotice, WorkflowNoticeBody, WorkflowNoticeCopyButton, WorkflowNoticeIcon } from '@crm/components/WorkflowNoticeParts';
 import { CrmUnavailable } from '@crm/components/CrmUnavailable';
 import { formatVnDateTime, formatVnRelative } from '@crm/lib/dateTime';
 import { getNotificationTypeLabel, resolveNotificationPath } from '@crm/lib/notifications';
@@ -98,6 +99,24 @@ export const NotificationsScreen = () => {
           <ul className="flex flex-col gap-2">
             {data.data.map((item) => (
               <li key={item.id}>
+                {hasWorkflowNotice(item) ? (
+                  <div
+                    data-testid="workflow-notice-item"
+                    className={`${CARD_CLASS} flex w-full items-start gap-2 p-4 transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.04] ${item.isRead ? '' : 'border-brand-200 bg-brand-25 dark:border-brand-500/30 dark:bg-brand-500/[0.06]'}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void open(item)}
+                      aria-label={`Mở nút ${item.workflowNotice.nodeCode} của workflow: ${item.title}`}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                    >
+                      <span aria-hidden="true" className={`mt-3 h-2 w-2 shrink-0 rounded-full ${item.isRead ? 'bg-transparent' : 'bg-brand-500'}`} />
+                      <WorkflowNoticeIcon />
+                      <WorkflowNoticeBody item={item} />
+                    </button>
+                    <WorkflowNoticeCopyButton text={item.workflowNotice.text} />
+                  </div>
+                ) : (
                 <button
                   type="button"
                   onClick={() => void open(item)}
@@ -115,6 +134,7 @@ export const NotificationsScreen = () => {
                     <span className="block text-theme-sm text-gray-600 dark:text-gray-400">{item.body}</span>
                   </span>
                 </button>
+                )}
               </li>
             ))}
           </ul>

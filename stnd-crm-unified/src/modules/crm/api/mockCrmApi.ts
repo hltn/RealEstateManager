@@ -13,6 +13,7 @@ import { checkImportLimits } from '@crm/lib/importCustomers';
 import { normalizePhone } from '@crm/lib/phone';
 import type { CrmAction, CrmState } from '@crm/store/crmReducer';
 import type { AuditLog, Customer } from '@crm/types/crm';
+import { DEFAULT_AGENT_CARE } from '@crm/workflows/types';
 import { canExportCustomers, canImportCustomers, type CrmActor } from './access';
 import { buildCustomerExport, type CustomerExportFile } from './exports';
 import type { ApiResult, CustomerListQuery } from './types';
@@ -123,6 +124,7 @@ export const createMockCrmApi = ({ getState, dispatch, getActor, now = () => new
           notes: row.notes?.trim() ?? '',
           lastCareLogAt: null,
           nextAppointmentAt: null,
+          agentCare: { ...DEFAULT_AGENT_CARE },
           searchText: buildSearchText({ fullName, phone, customerCode }),
           createdAt: timestamp,
           createdBy: actor.userId,

@@ -296,6 +296,7 @@ const build = (
     fakeOwnerTeam(
       actor.role === UserRole.MANAGER ? [actor.userId] : [],
     ) as never,
+    {} as never,
   );
   return {
     service,
@@ -683,6 +684,7 @@ describe('BulkOperationsService ASSIGN + giới hạn 10 MEMBER (FR-17, FR-13)',
       {
         hasOwnerRights: jest.fn().mockResolvedValue(true),
       } as never,
+      {} as never,
     );
     return { bulk, store, careCtx, bulkRateLimit, manager };
   };

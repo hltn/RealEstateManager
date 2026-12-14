@@ -1,6 +1,6 @@
 /**
  * Bộ lọc nâng cao danh sách khách (X3): tình trạng, nguồn, dự án (tìm không dấu), khu vực, người phụ trách
- * (bất kỳ ai trong nhóm) / phụ trách chính, tiến độ, ngày cập nhật, nghề nghiệp, thẻ, trường chân dung lọc được (FR-49).
+ * (bất kỳ ai trong nhóm) / phụ trách chính, tiến độ, ngày cập nhật, nghề nghiệp, thẻ, theo dõi bằng workflow (Tất cả/Đang watch/Không watch), trường chân dung lọc được (FR-49).
  * - Web: vỏ `components/ui/modal` của Admin; App: `BottomSheet`.
  * Bản nháp giữ cục bộ; chỉ ghi vào store khi bấm "Áp dụng" hoặc "Thiết lập lại".
  */
@@ -79,6 +79,30 @@ const ChipGroup = <T extends string | number>({ title, options, selected, onTogg
   </section>
 );
 
+/** Lọc theo chăm sóc bằng workflow: chọn một trong ba (Tất cả = không gửi tham số `agentCare`). */
+const WATCH_OPTIONS: { value: boolean | undefined; label: string }[] = [
+  { value: undefined, label: 'Tất cả' },
+  { value: true, label: 'Đang watch' },
+  { value: false, label: 'Không watch' },
+];
+
+const WatchFilter = ({ value, onChange }: { value: boolean | undefined; onChange: (value: boolean | undefined) => void }) => (
+  <section className="space-y-2.5">
+    <span className={CAPTION_CLASS}>Theo dõi bằng workflow</span>
+    <div role="group" aria-label="Theo dõi bằng workflow" className="flex flex-wrap gap-2">
+      {WATCH_OPTIONS.map((option) => {
+        const isSelected = option.value === value;
+        return (
+          <button key={option.label} type="button" aria-pressed={isSelected} onClick={() => onChange(option.value)} className={`${CHIP_BASE_CLASS} ${isSelected ? PILL_ACTIVE_CLASS : PILL_IDLE_CLASS}`}>
+            {isSelected && <Check size={14} aria-hidden="true" />}
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  </section>
+);
+
 export const AdvancedFilterModal = ({ filters, variant, isShowingPrimaryFilter = false, onApply, onReset, onClose }: AdvancedFilterModalProps) => {
   const { catalogs, personaFields } = useCatalogs();
   const tagGroups = useMemo(() => groupTagsByCategory(catalogs.tags.filter((tag) => tag.isActive)), [catalogs.tags]);
@@ -101,7 +125,7 @@ export const AdvancedFilterModal = ({ filters, variant, isShowingPrimaryFilter =
     onClose();
   };
   const handleReset = () => {
-    setDraft({ ...draft, statusIds: [], sourceIds: [], projectIds: [], areaIds: [], assigneeIds: [], primaryAssigneeIds: [], progress: [], updatedFrom: '', updatedTo: '', occupation: '', tagIds: [], personaFilters: [] });
+    setDraft({ ...draft, statusIds: [], sourceIds: [], projectIds: [], areaIds: [], assigneeIds: [], primaryAssigneeIds: [], progress: [], updatedFrom: '', updatedTo: '', occupation: '', tagIds: [], personaFilters: [], agentCare: undefined });
     setProjectKeyword('');
     onReset();
   };
@@ -180,6 +204,8 @@ export const AdvancedFilterModal = ({ filters, variant, isShowingPrimaryFilter =
           </ChipGroup>
         ))
       )}
+
+      <WatchFilter value={draft.agentCare} onChange={(agentCare) => setDraft((current) => ({ ...current, agentCare }))} />
 
       {personaFilterFields.length > 0 && (
         <div className="space-y-6" data-testid="persona-filter-block">

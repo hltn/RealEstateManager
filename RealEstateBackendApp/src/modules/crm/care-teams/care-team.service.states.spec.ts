@@ -62,6 +62,7 @@ const build = () => {
     { dispatch: jest.fn().mockResolvedValue({ created: 0 }) } as never,
     { consume: jest.fn().mockResolvedValue(undefined) } as never,
     {} as never,
+    {} as never,
   );
   return { service, refs };
 };

@@ -2,6 +2,7 @@
  * Kiểu response THÔ của backend CRM (đối chiếu DTO ở `RealEstateBackendApp/src/modules/crm/**` và tài liệu 05 §1.6).
  * Chỉ dùng trong lớp `api/http`; UI làm việc với view-type ở `../types.ts` (qua mapper).
  */
+import type { CareLogSource, AppointmentAiSource, CareLogWorkflowRef, CustomerAgentCare, WorkflowNoticeInfo } from '@crm/workflows/types';
 import type { AppointmentStatus, AppointmentType, ContactChannel, DailyTaskGroup, DailyTaskKind, ListGroup, PersonaFieldType, TagCategory } from '@crm/types/crm';
 
 export interface RefDto {
@@ -215,6 +216,8 @@ export interface CustomerListItemDto {
   lastCareLogAt: string | null;
   lastUpdatedAt: string;
   personaCompleteness: number;
+  /** Backend cũ chưa trả field này nên optional (mapper mặc định: tắt, không workflow). */
+  agentCare?: CustomerAgentCare;
 }
 
 /** Phần tử của `GET /crm/deleted-customers`: khách + thông tin xóa. */
@@ -282,6 +285,8 @@ export interface HistoryEntryDto {
   changes: { field: string; from: unknown; to: unknown }[];
   reason: string | null;
   source: string;
+  /** Token AI đã thực hiện thao tác (null nếu người dùng tự làm; bản ghi cũ có thể thiếu). */
+  agentCredentialName?: string | null;
   createdAt: string;
 }
 
@@ -305,7 +310,9 @@ export interface CareLogDto {
   contactChannel: ContactChannel;
   contactResult: CatalogRefDto | null;
   nextAction: { suggestion: string | null; dueAt: string | null; appointmentId: string | null } | null;
-  source: 'MANUAL' | 'IMPORT' | 'SYSTEM';
+  source: CareLogSource;
+  /** Chỉ có ở `AGENT_NOTICE`; backend cũ vắng field này. */
+  workflowRef?: CareLogWorkflowRef | null;
   editedAt: string | null;
   canEdit: boolean;
 }
@@ -330,6 +337,8 @@ export interface AppointmentDto {
   completedAt: string | null;
   outcome: string | null;
   createdBy: UserRefDto;
+  /** Có khi lịch do agent tạo ở nút MEETING của workflow; thiếu (backend cũ) hoặc null = nhân viên tự tạo. */
+  aiSource?: AppointmentAiSource | null;
   version: number;
   /** Thiếu thì mapper dùng `canDelete` (cùng luật, FR-32). */
   canEdit?: boolean;
@@ -394,7 +403,7 @@ export interface NotificationDto {
   type: string;
   title: string;
   body: string;
-  data: { customerId?: string; appointmentId?: string; requestId?: string; deepLink: string };
+  data: { customerId?: string; appointmentId?: string; requestId?: string; deepLink: string; workflowNotice?: WorkflowNoticeInfo };
   priority: string;
   readAt: string | null;
   createdAt: string;

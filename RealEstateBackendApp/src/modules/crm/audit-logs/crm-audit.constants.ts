@@ -21,6 +21,12 @@ export enum CrmAuditEntityType {
   CARE_TEAM_REQUEST = 'CARE_TEAM_REQUEST',
   /** Thêm ở M4: thẻ sở thích/nghề nghiệp. */
   TAG = 'TAG',
+  /** Thêm ở MCP bước 1: thông tin xác thực của AI (Agent credential). */
+  AGENT_CREDENTIAL = 'AGENT_CREDENTIAL',
+  /** Thêm ở MCP Giai đoạn 1: nhắc việc do AI tạo cho nhân viên. */
+  REMINDER = 'REMINDER',
+  /** Thêm ở workflow CSKH (W1): workflow chăm sóc do nhân viên tải lên. */
+  WORKFLOW = 'WORKFLOW',
 }
 
 /** Hành động audit thuộc phạm vi M1 (danh mục, dự án, nhóm, cài đặt). */
@@ -92,9 +98,31 @@ export enum CrmAuditAction {
   APPOINTMENT_UPDATED = 'APPOINTMENT_UPDATED',
   APPOINTMENT_STATUS_CHANGED = 'APPOINTMENT_STATUS_CHANGED',
   APPOINTMENT_DELETED = 'APPOINTMENT_DELETED',
+  // --- MCP bước 1: Agent credential (audit KHÔNG chứa token/hash) ---
+  AGENT_CREDENTIAL_CREATED = 'AGENT_CREDENTIAL_CREATED',
+  AGENT_CREDENTIAL_ROTATED = 'AGENT_CREDENTIAL_ROTATED',
+  /** Chỉ còn để đọc log cũ: mô hình token theo tài khoản dùng DISABLED/DELETED thay cho thu hồi một chiều. */
+  AGENT_CREDENTIAL_REVOKED = 'AGENT_CREDENTIAL_REVOKED',
+  // --- Token AI theo tài khoản (kế hoạch 02 mục 3.4): audit KHÔNG chứa token/hash ---
+  AGENT_CREDENTIAL_UPDATED = 'AGENT_CREDENTIAL_UPDATED',
+  AGENT_CREDENTIAL_ENABLED = 'AGENT_CREDENTIAL_ENABLED',
+  AGENT_CREDENTIAL_DISABLED = 'AGENT_CREDENTIAL_DISABLED',
+  AGENT_CREDENTIAL_DELETED = 'AGENT_CREDENTIAL_DELETED',
+  // --- MCP Giai đoạn 1: nhắc việc do AI tạo (audit chỉ ghi id người nhận, giờ nhắc, nội dung nhắc; không có SĐT/CCCD) ---
+  REMINDER_CREATED = 'REMINDER_CREATED',
+  // --- Workflow CSKH (audit ghi tên, số hiệu bản, hash file; không ghi nội dung đồ thị) ---
+  WORKFLOW_CREATED = 'WORKFLOW_CREATED',
+  WORKFLOW_VERSION_UPLOADED = 'WORKFLOW_VERSION_UPLOADED',
+  WORKFLOW_PUBLISHED = 'WORKFLOW_PUBLISHED',
+  WORKFLOW_ARCHIVED = 'WORKFLOW_ARCHIVED',
+  /** Bật/tắt theo dõi, chọn/đổi workflow, tự gửi trên một khách; cũng ghi khi đổi phụ trách chính làm tắt theo dõi. */
+  AGENT_CARE_CHANGED = 'AGENT_CARE_CHANGED',
+  /** Agent (token của chủ workflow) ghi một bước chăm theo workflow; audit chỉ ghi mã nút, loại, cách gửi, không ghi nội dung tin. */
+  WORKFLOW_STEP_RECORDED = 'WORKFLOW_STEP_RECORDED',
 }
 
-export type CrmAuditSource = 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM';
+/** `AI`: thao tác của AI chạy bằng token của chủ (ghi kèm id + tên token), gán ở backend theo claim JWT, không tin header. */
+export type CrmAuditSource = 'WEB' | 'MOBILE' | 'IMPORT' | 'SYSTEM' | 'AI';
 
 export interface CrmAuditChange {
   field: string;

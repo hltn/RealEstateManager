@@ -58,6 +58,10 @@ import { CustomerTeamSyncModule } from './customer-team-sync.module';
 import { CustomersController } from './customers.controller';
 import { CustomersRepository } from './customers.repository';
 import { CustomersService } from './customers.service';
+import {
+  CareWorkflow,
+  CareWorkflowSchema,
+} from '../workflows/schemas/care-workflow.schema';
 import { Customer, CustomerSchema } from './schemas/customer.schema';
 
 /** Khách hàng lõi (M2): hồ sơ, tra/xem SĐT, CCCD, tình trạng, tiêu chí, đồng ý dữ liệu, vòng đời, lịch sử. */
@@ -77,6 +81,8 @@ import { Customer, CustomerSchema } from './schemas/customer.schema';
       { name: Tag.name, schema: TagSchema },
       // Thông báo gắn với khách bị xóa khi ẩn danh hóa (M5).
       { name: Notification.name, schema: NotificationSchema },
+      // Chỉ để dịch TÊN workflow đang gán cho khách ở danh sách/chi tiết (một truy vấn `$in` mỗi trang).
+      { name: CareWorkflow.name, schema: CareWorkflowSchema },
     ]),
     // Model danh mục/dự án (CustomerStatus, CatalogItem, Area, Project) để dịch nhãn và khóa ghi.
     CatalogsModule,

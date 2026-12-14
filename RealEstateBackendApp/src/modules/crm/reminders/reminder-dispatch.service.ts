@@ -30,6 +30,14 @@ import { CareLog, CareLogDocument } from '../care-logs/schemas/care-log.schema';
 import { CustomerOwnerTeamService } from '../customers/customer-owner-team.service';
 import { CustomersRepository } from '../customers/customers.repository';
 import {
+  CustomerWorkflowProgress,
+  CustomerWorkflowProgressDocument,
+} from '../workflows/schemas/customer-workflow-progress.schema';
+import {
+  buildNoticeTimeLabel,
+  buildWorkflowNodeDeepLink,
+} from '../workflows/workflow-notice';
+import {
   PersonaField,
   PersonaFieldDocument,
 } from '../persona/schemas/persona-field.schema';
@@ -114,6 +122,8 @@ export class ReminderDispatchService {
     private readonly notifications: NotificationDispatcher,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly ownerTeam: CustomerOwnerTeamService,
+    @InjectModel(CustomerWorkflowProgress.name)
+    private readonly progressModel: Model<CustomerWorkflowProgressDocument>,
   ) {}
 
   async dispatchDue(now = new Date()): Promise<DispatchResult> {
@@ -256,6 +266,10 @@ export class ReminderDispatchService {
         return this.evaluateOccasion(reminder, customer, session);
       case ReminderType.STALE_CUSTOMER:
         return this.evaluateStale(reminder, customer);
+      case ReminderType.CUSTOM:
+        return this.evaluateCustom(reminder, customer, session);
+      case ReminderType.WORKFLOW_NOTICE:
+        return this.evaluateWorkflowNotice(reminder, customer, session);
     }
   }
 
@@ -442,6 +456,88 @@ export class ReminderDispatchService {
   }
 
   /**
+   * Nhắc việc tự do do trợ lý AI tạo (`ReminderType.CUSTOM`): gửi cho ĐÚNG người được chỉ định, nhưng chỉ khi lúc gửi
+   * người đó vẫn còn trong tập người chăm sóc HIỆN TẠI (thành viên `careTeam` ACTIVE hoặc Manager ACTIVE nhóm chủ;
+   * QT8/FR-18/FR-19). Khác `APPOINTMENT_DUE`, KHÔNG nhận người tạo khách làm ngoại lệ vì luật tạo nhắc không cho.
+   * Dùng lại `FOLLOW_UP_DUE` (loại đã có nhãn trong Admin App) nên không thêm loại thông báo mới; nguồn AI hiện ở
+   * tiêu đề + nội dung (tên tài khoản AI chép lúc tạo). Vẫn đi qua `NotificationDispatcher`, không có đường gửi riêng.
+   */
+  private async evaluateCustom(
+    reminder: ReminderLean,
+    customer: DispatchCustomer,
+    session: ClientSession,
+  ): Promise<Decision> {
+    if (!reminder.assigneeId || !reminder.message) {
+      return { action: 'CANCEL' };
+    }
+    const isInCareTeam = (customer.careTeam ?? []).some((member) =>
+      member.userId.equals(reminder.assigneeId),
+    );
+    if (!isInCareTeam) {
+      const { ownerManagers } = await this.ownerTeam.buildOwnerRefs(
+        customer,
+        session,
+      );
+      const isOwnerManager = ownerManagers.some(
+        (ref) => ref.userId === String(reminder.assigneeId),
+      );
+      if (!isOwnerManager) return { action: 'CANCEL' };
+    }
+    const author = reminder.createdByName ?? 'Trợ lý AI';
+    return this.buildDecision(
+      reminder,
+      customer,
+      {
+        type: NotificationType.FOLLOW_UP_DUE,
+        title: 'Trợ lý AI nhắc việc',
+        body: `${author} nhắc về khách ${customer.fullName}: ${reminder.message}`,
+      },
+      [reminder.assigneeId],
+    );
+  }
+
+  /**
+   * Thông báo workflow hẹn giờ (`WORKFLOW_NOTICE`): gửi cho cả nhóm chăm sóc HIỆN TẠI đúng giờ nhắn khách. Chỉ gửi khi
+   * tiến độ đã ghi nhận bước này vẫn còn mở; khách đã tắt theo dõi, đổi workflow/bản hay đổi phụ trách chính thì tiến độ
+   * đã đóng, nội dung hẹn giờ không còn đúng nên hủy. Nội dung cần nhắn chỉ nằm ở hộp thông báo, không vào push.
+   */
+  private async evaluateWorkflowNotice(
+    reminder: ReminderLean,
+    customer: DispatchCustomer,
+    session: ClientSession,
+  ): Promise<Decision> {
+    if (!reminder.workflow || !reminder.message || !reminder.refId) {
+      return { action: 'CANCEL' };
+    }
+    const isStillOpen = await this.progressModel
+      .exists({
+        _id: reminder.refId,
+        customerId: reminder.customerId,
+        endedAt: null,
+      })
+      .session(session);
+    if (!isStillOpen) return { action: 'CANCEL' };
+    const { nodeCode, version } = reminder.workflow;
+    const noticeTime = reminder.dueAt ?? reminder.fireAt;
+    return this.buildDecision(reminder, customer, {
+      type: NotificationType.WORKFLOW_NOTICE,
+      title: 'Đến lượt chăm khách theo workflow',
+      body: `Nhắn khách ${customer.fullName} lúc ${formatVnDateTime(noticeTime)}: ${reminder.message}`,
+      vars: {
+        customerName: customer.fullName,
+        noticeTimeLabel: buildNoticeTimeLabel(noticeTime),
+      },
+      workflow: {
+        customerName: customer.fullName,
+        nodeCode,
+        version,
+        scheduledAt: noticeTime,
+        text: reminder.message,
+      },
+    });
+  }
+
+  /**
    * Người nhận mặc định = MỌI thành viên `careTeam` còn ACTIVE (đã lọc ở `withActiveCareTeam`; FR-19: PRIMARY lẫn
    * MEMBER đều nhận, không phụ thuộc người ghi nhật ký; người đã rời nhóm không nhận); dùng cho `FOLLOW_UP`,
    * `OCCASION`, `STALE_CUSTOMER`. `recipientIds` (chỉ `APPOINTMENT_DUE`, FR-33) thay danh sách đó bằng đúng người thực
@@ -457,6 +553,7 @@ export class ReminderDispatchService {
       body: string;
       appointmentId?: Types.ObjectId;
       vars?: NotificationRequest['vars'];
+      workflow?: NotificationRequest['data']['workflow'];
     },
     recipientIds?: readonly Types.ObjectId[],
   ): Decision {
@@ -472,7 +569,13 @@ export class ReminderDispatchService {
 
     const deepLink = content.appointmentId
       ? `/crm/customers/${String(customer._id)}?appointmentId=${String(content.appointmentId)}`
-      : `/crm/customers/${String(customer._id)}`;
+      : content.workflow
+        ? buildWorkflowNodeDeepLink(
+            String(customer._id),
+            content.workflow.nodeCode,
+            content.workflow.version,
+          )
+        : `/crm/customers/${String(customer._id)}`;
     return {
       action: 'SEND',
       notifications: [...wanted.values()].map((userId) => ({
@@ -492,6 +595,7 @@ export class ReminderDispatchService {
           ...(content.appointmentId && {
             appointmentId: content.appointmentId,
           }),
+          ...(content.workflow && { workflow: content.workflow }),
           deepLink,
         },
         dedupeKey: reminder.dedupeKey,

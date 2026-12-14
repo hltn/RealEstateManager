@@ -3,7 +3,7 @@
  * Chữ ký `{ data, isLoading }` giữ như bản mock để UI không phải đổi; thêm `error`/`isError`/`refetch` cho trạng thái lỗi.
  * Báo cáo, nhập/xuất (phase 2, M8) vẫn dùng mock có cờ ở `mockHooks.ts`.
  */
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useDebouncedValue } from '@crm/hooks/useDebouncedValue';
@@ -15,11 +15,14 @@ import type { CrmActor } from './access';
 import * as admin from './http/adminApi';
 import * as catalogApi from './http/catalogApi';
 import { toResult } from './http/crmHttp';
-import { isNotFoundError, toApiError } from './http/crmErrors';
+import { CrmApiException, isNotFoundError, toApiError } from './http/crmErrors';
 import { crmRoleOf } from '../../../utils/userRoles';
 import * as care from './http/careApi';
 import * as customerApi from './http/customerApi';
 import * as scheduling from './http/schedulingApi';
+import * as workflowApi from './http/workflowApi';
+import { toBulkAgentCareReport, type WorkflowGuideDto } from './http/workflowMappers';
+import type { CareWorkflow, CustomerWorkflowView, SetAgentCareInput, WorkflowDetail, WorkflowStatus } from '@crm/workflows/types';
 import { createHttpCrmApi, type CrmApi } from './httpCrmApi';
 import type {
   ApiError,
@@ -117,6 +120,9 @@ const EMPTY_ADMIN_USERS: AdminUser[] = [];
 const EMPTY_ADMIN_TAGS: AdminTag[] = [];
 const EMPTY_ADMIN_PERSONA_FIELDS: AdminPersonaField[] = [];
 const EMPTY_TEAMS: (Team & { code: string; memberCount: number; isActive: boolean })[] = [];
+
+/** Chỉ danh sách nhóm, dùng chung khóa cache với `useCatalogs`: cho màn chỉ cần chọn nhóm mà không phải tải cả bộ danh mục. */
+export const useTeamOptions = (enabled = true) => useQuery(catalogQuery('teams', catalogApi.fetchTeams, enabled));
 
 /** Danh mục + nhóm + cấu hình chân dung (không còn danh sách người dùng: mời dùng `useCareTeamInvitees`, lọc dùng `useAssigneeFilterOptions`). `isLoading` = còn danh mục bắt buộc chưa tải xong. */
 export const useCatalogs = () => {
@@ -631,6 +637,159 @@ export const useNotificationActions = () => {
         if (result.ok) await refresh();
         return result;
       },
+    };
+  }, [queryClient]);
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Workflow chăm sóc khách (W9/W10)
+// ---------------------------------------------------------------------------------------------------------------------
+
+const EMPTY_WORKFLOWS: CareWorkflow[] = [];
+const EMPTY_WORKFLOW_NAMES: ReadonlyMap<string, string> = new Map();
+/** Hướng dẫn (prompt + file mẫu) gần như bất biến trong một phiên. */
+const WORKFLOW_GUIDE_STALE_MS = 10 * 60 * 1000;
+
+/** `GET /crm/workflows` — workflow CỦA TÔI (mới cập nhật trước; mặc định ẩn đã lưu trữ). */
+export const useWorkflows = (status?: WorkflowStatus, isEnabled = true): QueryState<CareWorkflow[]> => {
+  const result = useQuery({
+    queryKey: [...crmKeys.data, 'workflows', status ?? 'visible'],
+    queryFn: async ({ signal }) => (await workflowApi.fetchWorkflows(status, signal)).data,
+    enabled: isEnabled,
+    staleTime: DATA_STALE_MS,
+    retry: retryTransient,
+  });
+  return stateOf(result, EMPTY_WORKFLOWS);
+};
+
+/** `GET /crm/workflows/:id` — thông tin + bản hiện hành + bản xem trước + danh sách bản. 404 khi không phải của tôi (`data` null). */
+export const useWorkflow = (workflowId: string | null | undefined): QueryState<WorkflowDetail | null> => {
+  const result = useQuery({
+    queryKey: [...crmKeys.data, 'workflow', workflowId],
+    queryFn: ({ signal }) => workflowApi.fetchWorkflow(workflowId as string, signal),
+    enabled: Boolean(workflowId),
+    staleTime: DATA_STALE_MS,
+    retry: retryTransient,
+  });
+  return stateOf(result, null);
+};
+
+/** `GET /crm/workflows/guide` — prompt chuyển đổi và danh sách file hướng dẫn. */
+export const useWorkflowGuide = (isEnabled = true): QueryState<WorkflowGuideDto | null> => {
+  const result = useQuery({
+    queryKey: [...crmKeys.catalogs, 'workflow-guide'],
+    queryFn: ({ signal }) => workflowApi.fetchWorkflowGuide(signal),
+    enabled: isEnabled,
+    staleTime: WORKFLOW_GUIDE_STALE_MS,
+    retry: retryTransient,
+    refetchOnWindowFocus: false,
+  });
+  return stateOf(result, null);
+};
+
+/**
+ * `GET /crm/customers/:id/workflow` — bản đang chạy, tiến độ, bước kế, `canEdit` (phụ trách chính), `canAct` (chủ workflow).
+ * Ai xem được khách cũng đọc được; `data` null khi đang tải hoặc lỗi (404 ngoài phạm vi).
+ */
+export const useCustomerWorkflow = (customerId: string | null | undefined): QueryState<CustomerWorkflowView | null> & { isNotFound: boolean } => {
+  const result = useQuery({
+    queryKey: [...crmKeys.data, 'customer-workflow', customerId],
+    queryFn: ({ signal }) => workflowApi.fetchCustomerWorkflow(customerId as string, signal),
+    enabled: Boolean(customerId),
+    staleTime: DATA_STALE_MS,
+    retry: retryTransient,
+  });
+  const state = stateOf(result, null);
+  return { ...state, isNotFound: Boolean(state.error && isNotFoundError(state.error)) };
+};
+
+/**
+ * Bảng id -> tên cho workflow CỦA TÔI. Danh sách khách chỉ mang `agentCare.workflowId` và backend không lộ tên workflow của người khác,
+ * nên workflow của người khác không có trong bảng: UI hiện nhãn chung thay vì đoán.
+ */
+export const useWorkflowNames = (): ReadonlyMap<string, string> => {
+  const { data } = useWorkflows();
+  return useMemo(() => (data.length === 0 ? EMPTY_WORKFLOW_NAMES : new Map(data.map((workflow) => [workflow.id, workflow.name]))), [data]);
+};
+
+/**
+ * Thao tác ghi workflow ở màn "Cài đặt workflow". Nhẹ như `useNotificationActions`: KHÔNG kéo danh mục (`useCrmApi` nạp dự án/trường chân dung
+ * mà màn này không dùng). Ghi xong luôn làm mới dữ liệu CRM, kể cả khi lỗi, để màn khớp với trạng thái thật ở máy chủ.
+ */
+export const useWorkflowActions = () => {
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const write = async <T,>(run: () => Promise<T>) => {
+      const result = await toResult(run);
+      await invalidateCrm(queryClient);
+      return result;
+    };
+    return {
+      uploadWorkflow: (file: File) => write(() => workflowApi.postWorkflow(file)),
+      uploadWorkflowVersion: (workflowId: string, file: File) => write(() => workflowApi.postWorkflowVersion(workflowId, file)),
+      publishWorkflow: (workflowId: string) => write(() => workflowApi.postWorkflowPublish(workflowId)),
+      archiveWorkflow: (workflowId: string) => write(() => workflowApi.postWorkflowArchive(workflowId)),
+    };
+  }, [queryClient]);
+};
+
+/** Khóa cache của `useCustomerWorkflow`: dùng chung để cập nhật lạc quan đúng bản ghi. */
+const customerWorkflowKey = (customerId: string) => [...crmKeys.data, 'customer-workflow', customerId] as const;
+
+/**
+ * Ghi theo dõi workflow trên MỘT khách (`PUT agent-care`): bật/tắt, chọn workflow, chuyển bản. Có Optimistic UI cho công tắc
+ * (chỉ đổi `enabled`) vì đây là thao tác lặp, nhẹ, dễ hoàn tác. Lỗi (vd 403 không phải phụ trách chính) -> khôi phục bản cũ.
+ * Đổi workflow/chuyển bản KHÔNG cập nhật lạc quan: tiến độ mới (nút đầu, bước kế) chỉ backend mới biết, nên chờ phản hồi thật.
+ * Xong luôn làm mới dữ liệu CRM (kể cả lỗi) để màn khớp với máy chủ.
+ */
+export const useAgentCareMutations = (customerId: string) => {
+  const queryClient = useQueryClient();
+  const key = customerWorkflowKey(customerId);
+  const unwrap = async <T,>(run: () => Promise<T>): Promise<T> => {
+    const result = await toResult(run);
+    if (!result.ok) throw new CrmApiException(result.error);
+    return result.data;
+  };
+  const setAgentCare = useMutation({
+    mutationFn: (input: SetAgentCareInput) => unwrap(() => workflowApi.putAgentCare(customerId, input)),
+    onMutate: async (input) => {
+      const previous = queryClient.getQueryData<CustomerWorkflowView>(key);
+      // Chỉ công tắc thuần (không đổi workflow) mới đáng cập nhật lạc quan.
+      if (previous && input.enabled !== undefined && input.workflowId === undefined) {
+        await queryClient.cancelQueries({ queryKey: key });
+        queryClient.setQueryData<CustomerWorkflowView>(key, {
+          ...previous,
+          agentCare: { ...previous.agentCare, enabled: input.enabled },
+          // Tắt: tiến độ đóng ngay. Bật: giữ nguyên, tiến độ mới do backend dựng rồi làm mới.
+          ...(input.enabled ? {} : { state: { kind: 'OFF' as const }, progress: null, nextNodes: [] }),
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSettled: () => invalidateCrm(queryClient),
+  });
+  const switchVersion = useMutation({
+    mutationFn: (version?: number) => unwrap(() => workflowApi.postSwitchWorkflowVersion(customerId, version)),
+    onSettled: () => invalidateCrm(queryClient),
+  });
+  return { setAgentCare, switchVersion };
+};
+
+/** Thao tác hàng loạt theo dõi workflow (danh sách khách): trả báo cáo theo từng khách, nhẹ như `useWorkflowActions`. */
+export const useBulkAgentCareActions = () => {
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const write = async <T,>(run: () => Promise<T>) => {
+      const result = await toResult(run);
+      await invalidateCrm(queryClient);
+      return result;
+    };
+    return {
+      assignWorkflow: (customerIds: string[], workflowId: string) => write(async () => toBulkAgentCareReport(await care.postBulkOperation({ type: 'ASSIGN_WORKFLOW', customerIds, workflowId }))),
+      setAgentCare: (customerIds: string[], enabled: boolean) => write(async () => toBulkAgentCareReport(await care.postBulkOperation({ type: 'SET_AGENT_CARE', customerIds, enabled }))),
     };
   }, [queryClient]);
 };

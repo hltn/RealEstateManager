@@ -28,6 +28,7 @@ const customer = (overrides: Partial<CustomerListItem> = {}): CustomerListItem =
   careTeamSize: 0,
   nextAppointmentAt: null,
   lastCareLogAt: null,
+  agentCare: { enabled: false, workflowId: null, version: null, autoSend: false },
   lastUpdatedAt: '2026-10-24T01:00:00.000Z',
   personaCompleteness: 0,
   ...overrides,

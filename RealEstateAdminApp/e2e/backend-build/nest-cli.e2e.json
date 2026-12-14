@@ -8,6 +8,9 @@
     "assets": [
       {
         "include": "modules/news-fire-crawl-manager/constants/*.json"
+      },
+      {
+        "include": "modules/crm/workflows/assets/*.json"
       }
     ]
   }

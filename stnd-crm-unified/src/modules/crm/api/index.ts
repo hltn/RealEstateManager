@@ -26,3 +26,23 @@ export { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_PER_NOTE } from
 export { APPOINTMENT_VERSION_CONFLICT_GUIDE, describeWriteError, isNotFoundError, isVersionConflict, toApiError } from './http/crmErrors';
 export type { AssigneeStat, BreakdownItem, DashboardDateField, DashboardQuery, DashboardReport, DashboardSummary } from './dashboard';
 export { buildDashboardReportRows } from './dashboard';
+export * from './workflows';
+export type {
+  AdvanceProgressInput,
+  BulkAgentCareReport,
+  BulkAssignWorkflowReport,
+  CareWorkflow,
+  CareWorkflowVersion,
+  CustomerAgentCare,
+  CustomerWorkflowProgress,
+  CustomerWorkflowState,
+  CustomerWorkflowView,
+  EffectiveMode,
+  NextNodeOption,
+  SetAgentCareInput,
+  WorkflowDetail,
+  WorkflowSummary,
+  WorkflowUploadPreview,
+  WorkflowUploadResult,
+  WorkflowVersionSummary,
+} from '@crm/workflows/types';

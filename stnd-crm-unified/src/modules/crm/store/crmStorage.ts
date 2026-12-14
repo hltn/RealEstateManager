@@ -6,16 +6,20 @@
  *   (`roles[]`, `teamIds[]`), nhóm có `code/isActive`, khách xóa mềm, thông báo trong app.
  * - v7 (v1.0.5): khách có `customerCode` (`KH-000123`, nullable) và `phone` có thể `null`. Dữ liệu v6 được NÂNG CẤP (không xóa): cấp mã khách tuần tự
  *   theo `createdAt`, giữ nguyên SĐT; bản v6 gốc giữ ở khóa `stnd_crm_proto_data_backup_v6`.
+ * - v8 (workflow chăm sóc): thêm `workflows`, `workflowVersions`, `workflowProgress` và `customers[].agentCare` (mặc định tắt); nhật ký có thể có
+ *   `source: 'AGENT_NOTICE'`. Dữ liệu v7 được NÂNG CẤP không mất gì (điền mặc định, bản v7 gốc giữ ở `stnd_crm_proto_data_backup_v7`); workflow mẫu
+ *   chỉ có sau khi bấm "Đặt lại dữ liệu mẫu" (không chèn khách/workflow mẫu vào dữ liệu người dùng đã sửa).
  * - Dữ liệu cũ hơn v6 / payload hỏng nặng: không tương thích -> xoá và nạp lại seed (bản gốc giữ ở khóa `_corrupt_` để cứu thủ công).
  * - Một khách hỏng KHÔNG làm mất cả CSDL: khách hỏng bị loại riêng (kèm dữ liệu con), bản gốc lưu ở `stnd_crm_proto_data_corrupt_<timestamp>`.
  */
 import { nextCustomerCode } from '@crm/lib/customerCode';
 import { buildSearchText } from '@crm/lib/customerRules';
 import { pruneNationalIds } from '@crm/lib/nationalIdVault';
+import { DEFAULT_AGENT_CARE } from '@crm/workflows/types';
 import type { CrmDataState, CrmSession } from './crmReducer';
 
-export const CRM_SCHEMA_VERSION = 7;
-/** Version cũ nhất còn nâng cấp được (v6 -> v7). Cũ hơn: xóa và nạp lại seed. */
+export const CRM_SCHEMA_VERSION = 8;
+/** Version cũ nhất còn nâng cấp được (v6 -> v7 -> v8). Cũ hơn: xóa và nạp lại seed. */
 export const CRM_MIN_MIGRATABLE_VERSION = 6;
 export const CRM_STORAGE_KEY = 'stnd_crm_proto_data';
 export const CRM_SESSION_STORAGE_KEY = 'stnd_crm_proto_session_v1';
@@ -48,6 +52,9 @@ const DATA_ARRAY_KEYS: (keyof CrmDataState)[] = [
   'careTeamRequests',
   'auditLogs',
   'notifications',
+  'workflows',
+  'workflowVersions',
+  'workflowProgress',
 ];
 
 const CATALOG_KEYS = ['statuses', 'leadSources', 'areas', 'projects', 'tags', 'contactResults'] as const;
@@ -64,6 +71,9 @@ const CRITERIA_FIELDS = ['demand', 'motivation', 'finance', 'timing'];
 const isCriteria = (value: unknown): boolean =>
   isRecord(value) && CRITERIA_FIELDS.every((key) => isRecord(value[key]) && typeof (value[key] as Record<string, unknown>).isDone === 'boolean');
 
+const isAgentCare = (value: unknown): boolean =>
+  isRecord(value) && typeof value.enabled === 'boolean' && typeof value.autoSend === 'boolean' && isNullableString(value.workflowId) && (value.version === null || typeof value.version === 'number');
+
 const isCareTeamMember = (value: unknown): boolean => isRecord(value) && isString(value.userId) && (value.role === 'PRIMARY' || value.role === 'MEMBER');
 
 /** Kiểm tra đủ sâu 1 khách v4: mọi trường mà selector/UI truy cập trực tiếp (criteria, careTeam, persona...). */
@@ -79,6 +89,7 @@ const isCustomerV3 = (value: unknown): boolean =>
   isString(value.searchText) &&
   isCriteria(value.criteria) &&
   isArrayOf(value.careTeam, isCareTeamMember) &&
+  isAgentCare(value.agentCare) &&
   isArrayOf(value.persona, (item) => isRecord(item) && isString(item.fieldKey)) &&
   isArrayOf(value.occasions, isRecord) &&
   isStringArray(value.interestedProjectIds) &&
@@ -134,6 +145,14 @@ const isStatusV3 = (value: unknown): boolean =>
 const isSettingsV3 = (value: unknown): boolean =>
   isRecord(value) && typeof value.staleCustomerDays === 'number';
 
+const isWorkflowV8 = (value: unknown): boolean => isRecord(value) && isString(value.id) && isString(value.ownerId) && isString(value.name) && typeof value.currentVersion === 'number';
+
+const isWorkflowVersionV8 = (value: unknown): boolean =>
+  isRecord(value) && isString(value.id) && isString(value.workflowId) && typeof value.version === 'number' && Array.isArray(value.nodes) && Array.isArray(value.edges);
+
+const isWorkflowProgressV8 = (value: unknown): boolean =>
+  isRecord(value) && isString(value.id) && isString(value.customerId) && isString(value.workflowId) && typeof value.version === 'number' && isString(value.currentNode) && Array.isArray(value.visited);
+
 /** Kiểm tra cấu trúc dữ liệu v3 (sâu tới các trường UI/selector dùng trực tiếp). Sai -> nạp seed. */
 export const isCrmDataState = (value: unknown): value is CrmDataState => {
   if (!isRecord(value)) return false;
@@ -154,7 +173,10 @@ export const isCrmDataState = (value: unknown): value is CrmDataState => {
     isArrayOf(value.nationalIdViews, isRecord) &&
     isArrayOf(value.careTeamRequests, isCareTeamRequestV3) &&
     isArrayOf(value.auditLogs, hasId) &&
-    isArrayOf(value.notifications, (item) => hasId(item) && isString((item as Record<string, unknown>).userId))
+    isArrayOf(value.notifications, (item) => hasId(item) && isString((item as Record<string, unknown>).userId)) &&
+    isArrayOf(value.workflows, isWorkflowV8) &&
+    isArrayOf(value.workflowVersions, isWorkflowVersionV8) &&
+    isArrayOf(value.workflowProgress, isWorkflowProgressV8)
   );
 };
 
@@ -176,6 +198,7 @@ const normalizeCustomer = (value: unknown): unknown =>
         tagIds: withDefault(value.tagIds, isStringArray, []),
         interestedProjectIds: withDefault(value.interestedProjectIds, isStringArray, []),
         careTeam: withDefault(value.careTeam, Array.isArray, []),
+        agentCare: withDefault(value.agentCare, isAgentCare, DEFAULT_AGENT_CARE),
         version: withDefault(value.version, (item) => typeof item === 'number', 1),
         notes: withDefault(value.notes, isString, ''),
         email: withDefault(value.email, isString, ''),
@@ -261,6 +284,9 @@ const normalizeCrmData = (value: unknown): unknown => {
     changeLogs: normalizeChangeLogs(value.changeLogs),
     auditLogs: Array.isArray(value.auditLogs) ? value.auditLogs : [],
     notifications: Array.isArray(value.notifications) ? value.notifications : [],
+    workflows: Array.isArray(value.workflows) ? value.workflows : [],
+    workflowVersions: Array.isArray(value.workflowVersions) ? value.workflowVersions : [],
+    workflowProgress: Array.isArray(value.workflowProgress) ? value.workflowProgress : [],
   };
 };
 
@@ -350,6 +376,9 @@ const salvageCrmData = (data: unknown): { data: CrmDataState; droppedCount: numb
     changeLogs: keepOnly(data.changeLogs, isChangeLogV3),
     nationalIdViews: keepOnly(data.nationalIdViews, isRecord),
     careTeamRequests: keepOnly(data.careTeamRequests, isCareTeamRequestV3),
+    workflows: Array.isArray(data.workflows) ? data.workflows.filter(isWorkflowV8) : data.workflows,
+    workflowVersions: Array.isArray(data.workflowVersions) ? data.workflowVersions.filter(isWorkflowVersionV8) : data.workflowVersions,
+    workflowProgress: keepOnly(data.workflowProgress, isWorkflowProgressV8),
     auditLogs: Array.isArray(data.auditLogs) ? data.auditLogs.filter(hasId) : data.auditLogs,
     catalogs: isRecord(catalogs) && Array.isArray(catalogs.projects) ? { ...catalogs, projects: catalogs.projects.filter(isProjectEntry) } : catalogs,
   };
@@ -358,7 +387,7 @@ const salvageCrmData = (data: unknown): { data: CrmDataState; droppedCount: numb
   const projectCount = (value: unknown): number => (isRecord(value) ? count(value.projects) : 0);
   const droppedCount =
     count(data.customers) - healthy.length +
-    (['careLogs', 'appointments', 'changeLogs', 'nationalIdViews', 'careTeamRequests', 'auditLogs'] as const).reduce((sum, key) => sum + count(data[key]) - count(candidate[key]), 0) +
+    (['careLogs', 'appointments', 'changeLogs', 'nationalIdViews', 'careTeamRequests', 'auditLogs', 'workflows', 'workflowVersions', 'workflowProgress'] as const).reduce((sum, key) => sum + count(data[key]) - count(candidate[key]), 0) +
     projectCount(catalogs) - projectCount(candidate.catalogs);
   return droppedCount > 0 ? { data: candidate, droppedCount } : null;
 };
@@ -377,9 +406,10 @@ export const loadCrmData = (): CrmDataState | null => {
     const parsed: unknown = JSON.parse(raw);
     if (isRecord(parsed)) {
       const version = parsed.schemaVersion;
-      if (version === CRM_SCHEMA_VERSION || version === CRM_MIN_MIGRATABLE_VERSION) {
+      if (typeof version === 'number' && Number.isInteger(version) && version >= CRM_MIN_MIGRATABLE_VERSION && version <= CRM_SCHEMA_VERSION) {
         const isMigrating = version !== CRM_SCHEMA_VERSION;
-        const result = salvageCrmData(normalizeCrmData(isMigrating ? migrateV6ToV7(parsed.data) : parsed.data));
+        // v6 cần cấp mã khách; v7 -> v8 chỉ điền mặc định (đã làm trong normalizeCrmData).
+        const result = salvageCrmData(normalizeCrmData(version === 6 ? migrateV6ToV7(parsed.data) : parsed.data));
         if (result) {
           const isPatched = result.droppedCount > 0;
           if (isPatched) {
@@ -387,7 +417,7 @@ export const loadCrmData = (): CrmDataState | null => {
             pruneNationalIds(new Set(result.data.customers.map((customer) => customer.id)));
           }
           if (isMigrating) {
-            // Giữ bản v6 gốc để quay lại được, rồi ghi dữ liệu đã nâng cấp dưới version mới.
+            // Giữ bản gốc (v6/v7) để quay lại được, rồi ghi dữ liệu đã nâng cấp dưới version mới.
             setItemWithQuotaRetry(storage, `${CRM_BACKUP_KEY_PREFIX}${version}`, raw);
           }
           if (isPatched || isMigrating) {

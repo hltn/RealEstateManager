@@ -1,13 +1,23 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppointments } from '@crm/api';
 import { renderCrm, signOut } from '../../../../../test/renderCrm';
 import { withoutPhone } from '../../../../../test/crmHarness';
 import { AppointmentCardDesktop } from './AppointmentCardDesktop';
 import { AppointmentCardMobile } from './AppointmentCardMobile';
 
-afterEach(signOut);
+// Dữ liệu mẫu của harness dựng quanh 11/11/2026 còn `useAppointments` lọc theo cửa sổ ngày thật (-14/+45 ngày):
+// không khóa đồng hồ thì từ 26/11/2026 lịch mẫu rơi khỏi cửa sổ và mọi thẻ biến mất (đã gặp ngày 09/12/2026).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-11T05:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  signOut();
+});
 
 /** Vẽ thẻ cho mọi lịch hẹn của CUST-001 trong khoảng mặc định (lịch hẹn mẫu của khách này nằm hôm nay/tuần này). */
 const Cards = ({ variant }: { variant: 'desktop' | 'mobile' }) => {

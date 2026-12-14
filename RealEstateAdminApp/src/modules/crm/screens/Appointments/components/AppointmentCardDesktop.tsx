@@ -26,6 +26,7 @@ import { CustomerStatusChip } from '@crm/components/CustomerStatusChip';
 import { formatAssigneeNames } from '@crm/lib/appointmentAssignees';
 import { CARD_CLASS, CHIP_CLASS } from '@crm/lib/uiClasses';
 import { hasPhone } from '@crm/lib/phone';
+import { AppointmentAiBadge } from './AppointmentAiBadge';
 import { AppointmentMoreMenu } from './AppointmentMoreMenu';
 
 interface AppointmentCardDesktopProps {
@@ -92,6 +93,8 @@ export const AppointmentCardDesktop = ({ appointment }: AppointmentCardDesktopPr
               </span>
             )}
           </div>
+
+          <AppointmentAiBadge customerId={appointment.customer.id} aiSource={appointment.aiSource} />
 
           <div className="grid grid-cols-1 gap-x-4 gap-y-2 pt-1 text-theme-sm text-gray-600 sm:grid-cols-2 dark:text-gray-400">
             <InfoRow icon={<UserRound size={16} />}>

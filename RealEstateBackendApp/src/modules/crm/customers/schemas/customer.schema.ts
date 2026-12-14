@@ -151,6 +151,27 @@ export class CustomerOccasion {
 const OccasionSchema = SchemaFactory.createForClass(CustomerOccasion);
 
 /**
+ * Cấu hình theo dõi bằng AI (workflow CSKH, tài liệu 03 mục 3.1). Mặc định tắt; chỉ người chăm chính đổi được (W5).
+ * `autoSend` hiện chỉ lưu: chế độ hiệu lực luôn là NOTIFY cho tới khi có kênh gửi thật (`isAutoCareAvailable()`, W5).
+ */
+@Schema({ _id: false })
+export class CustomerAgentCare {
+  @Prop({ type: Boolean, default: false })
+  enabled: boolean;
+
+  @Prop({ type: Types.ObjectId, default: null })
+  workflowId: Types.ObjectId | null;
+
+  /** Số hiệu bản workflow khách đang chạy (gắn cố định, bản mới không tự áp). */
+  @Prop({ type: Number, default: null })
+  version: number | null;
+
+  @Prop({ type: Boolean, default: false })
+  autoSend: boolean;
+}
+const CustomerAgentCareSchema = SchemaFactory.createForClass(CustomerAgentCare);
+
+/**
  * Khách hàng (`customers`, tài liệu 04 mục 3.2) — collection trung tâm của CRM.
  *
  * Giữ NGUYÊN tên collection và field `statusId`, `sourceId`, `areaId`, `interestedProjectIds`:
@@ -319,6 +340,14 @@ export class Customer {
   @Prop({ type: Date, default: null })
   purgingAt: Date | null;
 
+  /**
+   * Theo dõi bằng workflow AI. Thêm sau nên khách cũ KHÔNG có trường này: đọc ra `undefined`, người đọc phải coi là
+   * `{ enabled: false, workflowId: null, version: null, autoSend: false }` (`DEFAULT_AGENT_CARE`). Cố ý
+   * `default: undefined` để không ghi thêm gì vào khách chưa bật, và lọc `agentCare.enabled = true` chỉ gặp khách đã bật.
+   */
+  @Prop({ type: CustomerAgentCareSchema, default: undefined })
+  agentCare?: CustomerAgentCare;
+
   __v: number;
   createdAt: Date;
   updatedAt: Date;
@@ -378,6 +407,11 @@ CustomerSchema.index(
   { partialFilterExpression: { deletedAt: null } },
 );
 CustomerSchema.index({ progress: 1 });
+// Lọc nhanh khách đang được AI theo dõi (tham số `agentCare=true`, W5). Partial nên khách chưa bật không tốn chỗ index.
+CustomerSchema.index(
+  { 'agentCare.enabled': 1, primaryAssigneeId: 1 },
+  { partialFilterExpression: { 'agentCare.enabled': true } },
+);
 CustomerSchema.index({ nextAppointmentAt: 1 });
 // Sort tên đúng thứ tự tiếng Việt (query sort tên phải truyền cùng collation).
 CustomerSchema.index({ fullName: 1 }, { collation: { locale: 'vi' } });

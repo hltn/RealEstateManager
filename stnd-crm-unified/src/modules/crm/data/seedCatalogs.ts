@@ -141,4 +141,5 @@ export const DEFAULT_SETTINGS: CrmSettings = {
   careLogEditWindowHours: 24,
   careLogNotifyDebounceMinutes: 10,
   phoneViewAlertPerHour: 200,
+  workflowNoticeEnabled: true,
 };

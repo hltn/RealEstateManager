@@ -10,8 +10,9 @@ import { CustomerStatusChip } from '@crm/components/CustomerStatusChip';
 import { ProgressDots } from '@crm/components/ProgressDots';
 import { formatProjectSummary } from '@crm/lib/customerAdapters';
 import { formatVnDate, formatVnRelative } from '@crm/lib/dateTime';
-import { CARD_CLASS, PROJECT_CHIP_CLASS } from '@crm/lib/uiClasses';
+import { CARD_CLASS, CHECKBOX_CLASS, PROJECT_CHIP_CLASS } from '@crm/lib/uiClasses';
 import { useCrmActions } from '@crm/store';
+import { WatchBadge } from './WatchBadge';
 
 const FIELD_LABEL_CLASS = 'shrink-0 text-theme-xs text-gray-400 dark:text-gray-500';
 
@@ -19,16 +20,20 @@ interface CustomerCardProps {
   customer: CustomerListItem;
   /** Dòng "Chăm sóc: <tên>": chỉ Quản trị/Quản lý (FR-09). */
   showPrimaryAssignee: boolean;
+  /** Chế độ "Chọn nhiều" (thao tác workflow hàng loạt): có hàm này thì thẻ hiện ô chọn. */
+  onToggleSelect?: (customerId: string) => void;
+  isSelected?: boolean;
 }
 
-export const CustomerCard = ({ customer, showPrimaryAssignee }: CustomerCardProps) => {
+export const CustomerCard = ({ customer, showPrimaryAssignee, onToggleSelect, isSelected = false }: CustomerCardProps) => {
   const { selectCustomer } = useCrmActions();
   const projectSummary = formatProjectSummary(customer.projects);
 
   return (
-    <article className={`${CARD_CLASS} p-4`}>
+    <article className={`${CARD_CLASS} p-4 ${isSelected ? 'ring-2 ring-brand-500/40' : ''}`}>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        {onToggleSelect && <input type="checkbox" checked={isSelected} onChange={() => onToggleSelect(customer.id)} aria-label={`Chọn ${customer.fullName}`} className={`${CHECKBOX_CLASS} mt-1`} />}
+        <div className="min-w-0 flex-1">
           <button type="button" onClick={() => selectCustomer(customer.id)} className="flex min-w-0 items-baseline gap-1.5 text-left">
             <span className="truncate text-base font-semibold text-gray-800 transition-colors hover:text-brand-500 dark:text-white/90 dark:hover:text-brand-400">
               {customer.fullName}
@@ -38,6 +43,11 @@ export const CustomerCard = ({ customer, showPrimaryAssignee }: CustomerCardProp
             {customer.phoneMasked ? <span className="font-mono">{customer.phoneMasked}</span> : !customer.customerCode && <span>Chưa có SĐT</span>}
             <CustomerCodeBadge code={customer.customerCode} isCopyable />
           </p>
+          {customer.agentCare.enabled && (
+            <div className="pt-1.5">
+              <WatchBadge agentCare={customer.agentCare} />
+            </div>
+          )}
         </div>
         <CustomerStatusChip status={customer.status} />
       </div>

@@ -72,10 +72,24 @@ export class MarkNotificationsReadDto {
   before?: string;
 }
 
+/** Nội dung có cấu trúc của thông báo `WORKFLOW_NOTICE` (khớp `WorkflowNoticeInfo` của prototype). */
+export class WorkflowNoticeDto {
+  @ApiProperty() customerName: string;
+  @ApiProperty() nodeCode: string;
+  @ApiProperty() version: number;
+  @ApiPropertyOptional({
+    description: 'Giờ nhắn khách; vắng mặt khi nhắn ngay',
+  })
+  scheduledAt?: string;
+  @ApiProperty({ description: 'Nội dung cần nhắn khách' }) text: string;
+}
+
 export class NotificationDataDto {
   @ApiPropertyOptional() customerId?: string;
   @ApiPropertyOptional() appointmentId?: string;
   @ApiPropertyOptional() requestId?: string;
+  @ApiPropertyOptional({ type: WorkflowNoticeDto })
+  workflowNotice?: WorkflowNoticeDto;
   @ApiProperty({ example: '/crm/customers/66f1a2b3c4d5e6f708192a3b' })
   deepLink: string;
 }

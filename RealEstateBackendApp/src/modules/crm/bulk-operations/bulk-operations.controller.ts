@@ -46,7 +46,7 @@ export class BulkOperationsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Thao tác hàng loạt (≤ 200 khách, đồng bộ, mỗi khách một transaction): CHANGE_STATUS, ASSIGN (Quản trị/Quản lý, và từng khách phải là chủ khách: Quản trị, người tạo, Quản lý nhóm chủ), ADD_TAGS, REMOVE_TAGS, DELETE (xóa mềm; từng khách chỉ Quản trị hoặc người tạo xóa được, không điều kiện trạng thái; cần payload.reason). Giới hạn 10 lần/phút/người. Hỗ trợ X-Idempotency-Key',
+      'Thao tác hàng loạt (≤ 200 khách, đồng bộ, mỗi khách một transaction): CHANGE_STATUS, ASSIGN (Quản trị/Quản lý, và từng khách phải là chủ khách: Quản trị, người tạo, Quản lý nhóm chủ), ADD_TAGS, REMOVE_TAGS, DELETE (xóa mềm; từng khách chỉ Quản trị hoặc người tạo xóa được, không điều kiện trạng thái; cần payload.reason), ASSIGN_WORKFLOW (payload.workflowId, workflow của chính người gọi, gán và bật theo dõi) và SET_AGENT_CARE (payload.enabled) chỉ cho khách mình là phụ trách chính (khách khác vào failed[] với NOT_PRIMARY_ASSIGNEE; bật khi chưa có workflow: NO_WORKFLOW). Giới hạn 10 lần/phút/người. Hỗ trợ X-Idempotency-Key',
   })
   @ApiHeader({ name: 'X-Idempotency-Key', required: false })
   @ApiDataResponse(BulkOperationResponseDto)
