@@ -88,6 +88,12 @@ jobs:
           check /env.js "__APP_CONFIG__"
           check / "<div id=\"root\""
 
+      # Dọn build cache BuildKit (đã từng làm deploy hỏng vì đĩa còn < 5 GB). Chỉ xóa cache build, KHÔNG xóa image nào;
+      # đổi lại lần build kế tiếp chậm hơn vài phút. Chạy cả khi smoke test lỗi; lỗi dọn không làm hỏng lượt CD.
+      - name: Dọn build cache (không đụng image)
+        if: always()
+        run: docker builder prune -f || echo "::warning::Không dọn được build cache"
+
   # PRODUCTION: dừng chờ Oniichan duyệt ở Environment `production` TRƯỚC khi job bắt đầu (chưa duyệt thì không có runner, không có secret).
   # Chạy trên staging-runner (máy staging ở trong tailnet) rồi ssh tới VPS production; dựng image mới từ commit trên main.
   deploy-production:
