@@ -61,6 +61,7 @@
 #   DEPLOY_ALLOW_DOWNGRADE  1 = cho phép CỐ Ý deploy bản có version thấp hơn DB (bỏ qua migrate, không hạ version); mặc định 0
 #   DEPLOY_ENFORCE_IMAGE_ID  1 = image ID lệch release.env là LỖI (cổng cứng); mặc định 0 = chỉ cảnh báo (Q-06)
 #   DEPLOY_ALLOW_NEW_MONGO_VOLUME  1 = cho phép CỐ Ý tạo volume Mongo trống dù có volume Mongo của project khác tên (Q-03); mặc định 0 = dừng
+#   DEPLOY_KEEP_IMAGES  N > 0 = sau deploy thành công giữ N image mới nhất mỗi vai trò, xóa thẻ release/pre-* của image cũ hơn (không đụng current, image đang dùng); mặc định 0 = tắt (production)
 #   DEPLOY_CD_RUN_ID    mã lần chạy CD (ghi vào manifest); không đặt thì lấy GITHUB_RUN_ID nếu có
 #   MONGO_CONTAINER, BACKEND_CONTAINER, FRONTEND_CONTAINER  tên container (mặc định realestate_mongo, realestate_backend, realestate_frontend; chỉ đổi khi thử nghiệm)
 #   DEPLOY_ENV_FILE, DEPLOY_LOGS_DIR, DEPLOY_BACKUP_DIR, NINE_ROUTER_CONTAINER  CHỈ cho staging local (ops/staging.sh đặt; bị gỡ ở T-46).
@@ -113,6 +114,7 @@ ALLOW_DOWNGRADE="${DEPLOY_ALLOW_DOWNGRADE:-0}"  # 1 = chấp nhận CỐ Ý vers
 ENFORCE_IMAGE_ID="${DEPLOY_ENFORCE_IMAGE_ID:-0}"            # 1 = image ID lệch release.env là lỗi (cổng cứng, Q-06)
 ALLOW_NEW_MONGO_VOLUME="${DEPLOY_ALLOW_NEW_MONGO_VOLUME:-0}"  # 1 = cho phép tạo volume Mongo trống dù có volume project khác (Q-03)
 CD_RUN_ID="${DEPLOY_CD_RUN_ID:-${GITHUB_RUN_ID:-}}"        # mã chạy CD (nếu có), ghi vào manifest
+KEEP_IMAGES="${DEPLOY_KEEP_IMAGES:-0}"          # >0 = SAU deploy thành công, giữ N image mới nhất mỗi vai trò, xóa thẻ release/pre-* của image cũ hơn (0 = tắt; chỉ bật ở staging)
 PLAN_ONLY=0       # =1 khi có --plan-only: chạy đến hết `reconcile` dry-run rồi thoát (không backup, không tag, không up)
 DOWNGRADE_ACTIVE=0     # =1 khi runner báo downgrade và DEPLOY_ALLOW_DOWNGRADE=1: bỏ qua migrate và việc ghi version
 FRESH_INSTALL=0        # =1 khi chưa có container Mongo (triển khai mới, DB trống): 6b/8b không chạy được, bước 8a bù bằng reconcile sau liveness (T-19)
@@ -175,7 +177,7 @@ Downgrade CỐ Ý (khôi phục image cũ): DEPLOY_ALLOW_DOWNGRADE=1 bash deploy
 
 KHÔNG dùng cho lần nâng cấp standalone đầu tiên (xem mục 5 tài liệu).
 Biến tùy chọn: MONGO_TIMEOUT, HEALTH_TIMEOUT (giây, mặc định 120), HEALTH_URL, DEPLOY_MIN_FREE_GB, DUMP_TIMEOUT, DEPLOY_AUTO_MIGRATE (1|0, mặc định 1),
-DEPLOY_ALLOW_DOWNGRADE (1|0, mặc định 0), DEPLOY_ENFORCE_IMAGE_ID (1|0, mặc định 0), DEPLOY_ALLOW_NEW_MONGO_VOLUME (1|0, mặc định 0), DEPLOY_CD_RUN_ID. Chi tiết: tài liệu mục 11 và 11.1.
+DEPLOY_ALLOW_DOWNGRADE (1|0, mặc định 0), DEPLOY_ENFORCE_IMAGE_ID (1|0, mặc định 0), DEPLOY_ALLOW_NEW_MONGO_VOLUME (1|0, mặc định 0), DEPLOY_KEEP_IMAGES (số, mặc định 0 = không dọn image cũ), DEPLOY_CD_RUN_ID. Chi tiết: tài liệu mục 11 và 11.1.
 EOF
 }
 
@@ -558,6 +560,33 @@ promote_release_images() {
   docker tag "$FE_NAME:$FE_TAG" "$FE_NAME:current" || die "Không promote được $FE_NAME:$FE_TAG thành current."
   PROMOTED_FE=1
   log "Đã promote $BE_NAME:$BE_TAG và $FE_NAME:$FE_TAG thành current."
+}
+
+# Dọn image cũ sau deploy thành công (chỉ khi DEPLOY_KEEP_IMAGES > 0). Mặc định TẮT vì thẻ `pre-<TS>` là đường lui của restore.sh/manifest: production giữ nguyên.
+# Chỉ đụng thẻ `<ver>-<commit>` và `pre-<TS>` của đúng hai repo BE/FE; không bao giờ đụng `current`, `latest` hay image mà container nào (kể cả đã dừng) đang dùng.
+# Image mới nhất (theo ngày tạo) được giữ N cái; xóa bằng `docker rmi <repo>:<thẻ>` KHÔNG ép (-f), nên image còn thẻ khác thì Docker không xóa. Lỗi chỉ cảnh báo, không làm deploy chết.
+prune_old_images() {
+  local keep="$KEEP_IMAGES" repo id tag protect seen n cids
+  (( keep > 0 )) || return 0
+  cids="$(docker ps -aq 2>/dev/null || true)"
+  protect=" "
+  # shellcheck disable=SC2086  # cids là danh sách ID container, cần tách từ
+  [[ -z "$cids" ]] || protect=" $(docker inspect -f '{{.Image}}' $cids 2>/dev/null | tr -s '[:space:]' ' ') "
+  for repo in "$BE_NAME" "$FE_NAME"; do
+    [[ -n "$repo" ]] || continue
+    local cur; cur="$(docker image inspect -f '{{.Id}}' "$repo:current" 2>/dev/null || true)"
+    local prot="$protect $cur "
+    seen=" "; n=0
+    # `docker images` liệt kê image mới nhất trước.
+    while read -r id tag; do
+      [[ "$tag" =~ ^(pre-[0-9]{8}-[0-9]{6}|[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]+)$ ]] || continue
+      [[ "$prot" == *" $id "* ]] && continue
+      if [[ "$seen" != *" $id "* ]]; then seen+="$id "; n=$((n + 1)); fi
+      (( n > keep )) || continue
+      if docker rmi "$repo:$tag" >/dev/null 2>&1; then log "Đã xóa image cũ $repo:$tag"; else warn "Không xóa được $repo:$tag (bỏ qua)."; fi
+    done < <(docker images --no-trunc --format '{{.ID}} {{.Tag}}' "$repo" 2>/dev/null)
+  done
+  return 0
 }
 
 # Daily News Crawler (leftover Lượt 8): bật/tắt + lịch lưu ở volume backend_state (/app/state/cron.env). Lần ĐẦU (file chưa có) backend lấy DAILY_CRAWLER_* từ .env làm giá trị khởi tạo
@@ -1037,6 +1066,7 @@ main() {
   [[ "$ALLOW_DOWNGRADE" =~ ^[01]$ ]] || die "DEPLOY_ALLOW_DOWNGRADE phải là 0 hoặc 1 (nhận '$ALLOW_DOWNGRADE')."
   [[ "$ENFORCE_IMAGE_ID" =~ ^[01]$ ]] || die "DEPLOY_ENFORCE_IMAGE_ID phải là 0 hoặc 1 (nhận '$ENFORCE_IMAGE_ID')."
   [[ "$ALLOW_NEW_MONGO_VOLUME" =~ ^[01]$ ]] || die "DEPLOY_ALLOW_NEW_MONGO_VOLUME phải là 0 hoặc 1 (nhận '$ALLOW_NEW_MONGO_VOLUME')."
+  [[ "$KEEP_IMAGES" =~ ^[0-9]+$ ]] || die "DEPLOY_KEEP_IMAGES phải là số nguyên không âm (nhận '$KEEP_IMAGES')."
   [[ "$MONGO_TIMEOUT" =~ ^[0-9]+$ ]]  || die "MONGO_TIMEOUT phải là số nguyên (giây)."
   [[ "$HEALTH_TIMEOUT" =~ ^[0-9]+$ ]] || die "HEALTH_TIMEOUT phải là số nguyên (giây)."
   [[ "$DUMP_TIMEOUT" =~ ^[0-9]+$ && "$OPS_EXEC_TIMEOUT" =~ ^[0-9]+$ ]] || die "DUMP_TIMEOUT/OPS_EXEC_TIMEOUT phải là số nguyên (giây)."
@@ -1093,6 +1123,7 @@ main() {
   if [[ -n "$NINE_ROUTER_CONTAINER" && "$(inspect_field "$NINE_ROUTER_CONTAINER" '{{.State.Status}}')" != "running" ]]; then
     warn "Container $NINE_ROUTER_CONTAINER không chạy (AI qua 9Router sẽ lỗi). Xem: docker compose --env-file $ENV_FILE logs nine-router"
   fi
+  prune_old_images || true
   log "Deploy xong: bản ${RELEASE_VERSION} (commit ${RELEASE_COMMIT}). Image dự phòng: ${BACKEND_PRE_IMAGE:-không có} / ${FRONTEND_PRE_IMAGE:-không có}. Backup: ${BACKUP_FILE:-không có}."
 }
 

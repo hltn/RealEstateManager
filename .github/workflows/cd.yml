@@ -62,6 +62,7 @@ jobs:
 
       # Chạy qua systemd --user để restart runner giữa chừng không giết deploy.sh (Architecture Q-36).
       # DEPLOY_ENFORCE_IMAGE_ID=1: image ID lệch release.env là lỗi (cùng một Docker daemon nên phải khớp).
+      # DEPLOY_KEEP_IMAGES=3: sau deploy thành công chỉ giữ 3 image mới nhất mỗi vai trò (đĩa staging nhỏ, đã đầy nhiều lần). Production KHÔNG đặt biến này.
       # PHẢI dùng đường dẫn TUYỆT ĐỐI: systemd-run tìm file chạy theo thư mục hiện tại của runner (là checkout, cũng có deploy.sh),
       # không theo --working-directory. Dùng `./deploy.sh` sẽ chạy nhầm bản trong checkout và báo "Thiếu ./.env".
       - name: deploy.sh (kiểm image ID và .env, backup, migrate, up, health)
@@ -69,6 +70,7 @@ jobs:
           systemd-run --user --wait --collect --pipe \
             --working-directory="$DEPLOY_PATH" \
             --setenv=DEPLOY_ENFORCE_IMAGE_ID=1 \
+            --setenv=DEPLOY_KEEP_IMAGES=3 \
             --setenv=DEPLOY_CD_RUN_ID="$GITHUB_RUN_ID" \
             "$DEPLOY_PATH/deploy.sh"
 

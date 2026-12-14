@@ -4,9 +4,9 @@ Bản tóm tắt thay đổi theo phiên bản, theo kiểu [Keep a Changelog](h
 
 Nguồn chính và đầy đủ: [`docs/08_Quan_Ly_Phien_Ban/README.md`](docs/08_Quan_Ly_Phien_Ban/README.md). Mã `PT-NNN` là mã mục trong file kế hoạch v1.0.3.
 
-## [1.0.7] - 2026-12-11 (chuẩn bị phát hành; chưa đặt thẻ git, chưa lên production)
+## [1.0.7] - 2026-12-14 (đã lên production)
 
-Số phiên bản do Oniichan chốt 2026-12-11. Backend và Web admin nâng lên 1.0.7 (mobile `RealEstateApp/` không đổi).
+Số phiên bản do Oniichan chốt 2026-12-11. Backend và Web admin nâng lên 1.0.7 (mobile `RealEstateApp/` không đổi). Production lên v1.0.7 ngày 2026-12-14 qua CD (merge PR #37, chạy tay CD trên `main` run 49232980256, Oniichan duyệt ở Environment `production`): image `realestatemanager-backend:1.0.7-1ce74f0` gắn thẻ `current`, readiness `ok`. Thẻ git `v1.0.7` đặt trên commit `1ce74f0`.
 
 ### Tính năng
 - Workflow chăm sóc khách (W0 đến W11): JSON Schema và validator file workflow, engine đồ thị, API upload/xem trước/công bố/lưu trữ, gán workflow và bật/tắt theo dõi hàng loạt, agent ghi bước nhắn khách và tạo lịch hẹn ở nút MEETING; màn Cài đặt workflow, sơ đồ workflow, khu chăm sóc theo workflow ở hồ sơ khách (Admin App và prototype `stnd-crm-unified`).
@@ -17,6 +17,8 @@ Số phiên bản do Oniichan chốt 2026-12-11. Backend và Web admin nâng lê
 
 ### CI/CD và bảo mật (FR-24, FR-25, FR-29)
 - GitHub Actions: `ci.yml`, `_tests.yml`, `cd.yml` (deploy staging khi push vào `claude-code`; job production cho `main` có công tắc `PROD_DEPLOY_ENABLED` và chờ duyệt), `dependabot.yml`; lint Admin (oxlint) và Backend (ESLint) thành cổng chặn.
+- CD production đi qua Tailscale SSH: runner staging đăng nhập `vboxuser@100.105.172.57` bằng danh tính máy theo ACL của tailnet (rule `accept`), không dùng khóa SSH riêng; host key production ghim bằng secret `PROD_SSH_KNOWN_HOSTS`, `BatchMode=yes` để lỗi ngay nếu ACL đòi `check`. Đã chạy end-to-end thành công 2026-12-14.
+- `deploy.sh` có tùy chọn `DEPLOY_KEEP_IMAGES=N` (mặc định 0 = tắt): sau deploy thành công giữ N image mới nhất mỗi vai trò, xóa thẻ release và `pre-*` của image cũ hơn, không đụng `current`, `latest` hay image đang được container dùng. CD staging đặt N=3 (đĩa staging nhỏ, đã đầy nhiều lần); production không đặt nên giữ nguyên đường lui `pre-*`.
 - Vá lỗ hổng phụ thuộc bằng `npm audit fix` (Backend 69 xuống 30, Admin 21 xuống 6, prototype 5 xuống 2; không còn mức high); `@fastify/static` nâng lên 10.x kèm `overrides` cho `@nestjs/serve-static`.
 - Backend: token Google Drive mặc định `select: false`; đổi 136 biến boolean theo quy ước tiền tố.
 
