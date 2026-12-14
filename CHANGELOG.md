@@ -26,9 +26,9 @@ Số phiên bản do Oniichan chốt 2026-12-11. Backend và Web admin nâng lê
 ### Còn lại của kế hoạch v1.0.7 (chưa làm)
 - Gỡ staging local (FR-26); bật chặn quét bảo mật theo ngưỡng; cải thiện cấu trúc Backend/Frontend (hoãn từ v1.0.6).
 
-## [1.0.6] - chưa phát hành (đã nghiệm thu staging, chưa lên production)
+## [1.0.6] - 2026-11-19 (đã lên production)
 
-Đã nghiệm thu trên staging (T-62, 2026-11-18); chưa lên production, Oniichan quyết deploy riêng. Production hiện chạy v1.0.5.
+Đã nghiệm thu trên staging (T-62, 2026-11-18), deploy production 2026-11-19 (xác minh lại 2026-12-14 trên VPS: image `realestatemanager-backend:1.0.6-9a8ca59` gắn thẻ `current`, ngày tạo image khớp 2026-11-19). Mục này trước đây ghi nhầm "chưa lên production, production hiện chạy v1.0.5" — đã sửa.
 
 Thống nhất môi trường và dọn cấu trúc (không thêm tính năng nghiệp vụ): build một lần chạy mọi nơi, dev/staging/production chỉ khác file `.env`. Chưa có thẻ git; số phiên bản Backend và Web admin đã nâng lên 1.0.6 (ứng dụng mobile `RealEstateApp/` không đổi trong đợt này).
 
